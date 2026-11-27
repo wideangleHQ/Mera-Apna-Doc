@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> Submitted : patient uploads file
+  Submitted --> Rejected : fails validation
+  Submitted --> Accepted : passes validation
+  Accepted --> DoctorAndPatientAccess : consultation open
+  DoctorAndPatientAccess --> DoctorOnlyAccess : consultation closed
+  DoctorOnlyAccess --> Deleted : 7 days after closure
+  Rejected --> [*]
+  Deleted --> [*]
+  note right of DoctorOnlyAccess : Patient loses media access at closure (RET-01)

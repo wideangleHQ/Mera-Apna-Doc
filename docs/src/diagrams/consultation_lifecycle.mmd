@@ -1,0 +1,12 @@
+stateDiagram-v2
+  [*] --> NOT_ACTIVATED : consultation started from referral link
+  NOT_ACTIVATED --> ACTIVE : payment SUCCESSFUL
+  ACTIVE --> AWAITING_RESULTS : doctor requests tests, 7-day window opens
+  AWAITING_RESULTS --> ACTIVE : patient uploads results
+  AWAITING_RESULTS --> CLOSED_AUTO : no upload within 7 days
+  ACTIVE --> CLOSED_DOCTOR : doctor ends consultation
+  ACTIVE --> CLOSED_NO_ACTION : No action needed – Close consult
+  CLOSED_AUTO --> [*]
+  CLOSED_DOCTOR --> [*]
+  CLOSED_NO_ACTION --> [*]
+  note right of AWAITING_RESULTS : Window start and restart pending (CON-13)

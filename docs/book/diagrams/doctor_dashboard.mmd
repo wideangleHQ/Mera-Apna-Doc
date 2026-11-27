@@ -1,0 +1,16 @@
+flowchart TD
+  A(["Doctor logs in<br/>mobile number + password (REG-10)"]) --> B["Dashboard"]
+  B --> AC["Active consultations<br/>many concurrent, each own ID and status (CON-12)"]
+  B --> CR["Closed consultations<br/>visible for 7 days after closure (RET-02)"]
+  B --> SS["Subscription status, plan, dues"]
+  B --> RL["Generate / share referral link (REF-01)<br/>UI placement not specified"]
+  NEW["Verified ₹101 payment"] --> AUTO["Consultation appears directly as ACTIVE<br/>no approval list (CON-03)"]
+  AUTO --> AC
+  AC --> RV["Open consultation:<br/>review · tests · prescription · advice · close"]
+  RV -. "not allowed (BR-02)" .-> RJ["Reject or cancel paid consultation"]
+  SS --> ST{"Subscription state"}
+  ST -- "Normal" --> OK["New consultations allowed"]
+  ST -- "1-day buffer / hard pause" --> BL["New consultations blocked<br/>existing continue"]
+  BANK["Bank details missing"] --> REM["Reminders only, no hard pause (REG-04)"]
+  classDef blocked fill:#fee2e2,stroke:#ef4444,stroke-dasharray:3 3,color:#1f2937
+  class RJ blocked

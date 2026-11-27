@@ -1,0 +1,26 @@
+sequenceDiagram
+  autonumber
+  actor U as Patient / Doctor / Verifier
+  participant C as Client (responsive web)
+  participant G as Auth and role guard (mechanism TBD)
+  participant M as Domain module
+  participant DB as Database / file storage
+  participant A as Audit log
+  participant N as Notification service
+  U->>C: Action
+  C->>G: Request over HTTPS/TLS (NFR-01)
+  G->>G: Authenticate (patient method pending, OI-10)
+  G->>G: Authorise, own records only (NFR-02)
+  alt Not permitted
+    G-->>C: Rejected
+  else Permitted
+    G->>M: Forward
+    M->>DB: Read / write
+    opt Sensitive action - payment, verification, deletion, closure
+      M->>A: Audit entry (NFR-07)
+    end
+    opt Event to notify
+      M->>N: Event (in-software / browser)
+    end
+    M-->>C: Response
+  end

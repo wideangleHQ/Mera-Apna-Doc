@@ -1,0 +1,68 @@
+erDiagram
+  DOCTOR ||--o{ CONSULTATION : attends
+  PATIENT ||--o{ FAMILY_MEMBER : adds
+  PATIENT ||--o{ CONSULTATION : starts
+  FAMILY_MEMBER |o--o{ CONSULTATION : "is subject of"
+  CONSULTATION ||--o{ SUBMISSION_AND_FILES : contains
+  CONSULTATION ||--o{ TEST_REQUEST : has
+  CONSULTATION ||--o{ PRESCRIPTION : "has versions"
+  DOCTOR {
+    concept id
+    concept name
+    concept department
+    concept mobile
+    concept email
+    concept registration_number
+    concept state_authority
+    concept signature
+    concept photo
+    concept bank_details
+    concept password_hash
+    concept status
+    concept trial_and_plan_dates
+  }
+  PATIENT {
+    concept id
+    concept mobile_number
+    concept preferred_language
+    concept created_date
+  }
+  FAMILY_MEMBER {
+    concept id
+    concept patient_id
+    concept name
+    concept basic_details
+  }
+  CONSULTATION {
+    concept unique_id
+    concept doctor
+    concept patient
+    concept family_member
+    concept status
+    concept closure_reason
+    concept created_and_closed_dates
+    concept seven_day_window_dates
+  }
+  SUBMISSION_AND_FILES {
+    concept problem
+    concept symptoms
+    concept uploaded_files
+    concept file_type
+    concept check_result
+    concept upload_date
+  }
+  TEST_REQUEST {
+    concept consultation_id
+    concept requested_tests
+    concept requested_date
+    concept due_date
+    concept result_files
+  }
+  PRESCRIPTION {
+    concept consultation_id
+    concept english_text
+    concept patient_language_text
+    concept advice
+    concept follow_up
+    concept version_history
+  }

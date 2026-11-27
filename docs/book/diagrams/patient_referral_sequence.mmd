@@ -1,0 +1,26 @@
+sequenceDiagram
+  autonumber
+  actor D as Doctor
+  participant WA as WhatsApp (manual)
+  actor P as Patient
+  participant UI as Patient interface
+  participant BE as MeraApnaDoc backend
+  D->>BE: Generate referral link (REF-01)
+  BE-->>D: Link with embedded doctor code
+  D->>WA: Share with prewritten message, English + selected languages
+  WA-->>P: Link
+  P->>UI: Open link
+  UI->>BE: Resolve doctor code
+  BE-->>UI: Doctor code, locked (REF-02)
+  P->>UI: Enter mobile number (REF-03)
+  Note over UI,BE: Authentication step pending (REF-07 / OI-10)
+  UI->>BE: Create or open patient profile
+  P->>UI: Start new consultation (REF-04)
+  UI->>BE: Check doctor availability
+  alt Doctor in buffer or hard pause
+    BE-->>UI: Not accepting
+    UI-->>P: Currently Unavailable (REF-05)
+  else Accepting
+    BE->>BE: Consultation record, NOT_ACTIVATED
+    BE-->>UI: Proceed to ₹101 payment
+  end

@@ -1,0 +1,26 @@
+sequenceDiagram
+  autonumber
+  actor D as Doctor
+  participant BE as Consultation engine
+  participant S as Scheduler
+  participant N as Notification service
+  actor P as Patient
+  D->>BE: Request tests, with or without prescription
+  BE->>BE: Consultation to AWAITING_RESULTS
+  BE->>S: Open 7-day window (start point pending, CON-13)
+  BE->>N: Test requested
+  N-->>P: In-software notification (NOT-05)
+  alt Patient uploads within 7 days
+    P->>BE: Upload results, per-file validation
+    BE->>BE: Consultation back to ACTIVE
+    BE-->>D: Results ready for review (CON-06)
+    opt More tests needed
+      D->>BE: Request additional tests in same file
+      Note over BE,S: Window restart behaviour pending (CON-13)
+    end
+  else No upload within 7 days
+    S->>BE: Window expired
+    BE->>BE: Consultation to CLOSED_AUTO (CON-07)
+    BE->>N: Auto-closed
+    N-->>P: In-app notification (NOT-07)
+  end

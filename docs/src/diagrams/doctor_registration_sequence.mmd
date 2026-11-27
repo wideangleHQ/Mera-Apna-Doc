@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  actor D as Doctor
+  participant UI as Doctor interface
+  participant BE as MeraApnaDoc backend
+  participant N as Notification service
+  actor O as Deepak Rohella
+  actor V as Backend verifier
+  participant NMC as NMC online register
+  D->>UI: Fill registration form
+  UI->>UI: Review and edit (REG-03)
+  D->>UI: Submit
+  UI->>BE: Registration details
+  BE->>BE: Check registration number and authority present (REG-02)
+  BE->>BE: Create doctor account, start 30-day trial (SUB-01)
+  BE-->>UI: Account usable immediately (REG-05)
+  BE->>N: New-registration event
+  N-->>O: In-software / browser notification (NOT-01)
+  opt Bank details missing
+    BE->>N: Bank-details reminder, repeats until provided (NOT-08)
+  end
+  V->>NMC: Look up registration online
+  NMC-->>V: Registration record
+  V->>BE: Record result and reason (REG-07)
+  alt Verified
+    BE->>BE: Profile remains active
+  else Rejected
+    BE->>N: Rejection with specific reason (NOT-02)
+    Note over BE,N: Delivery after deletion is pending (REG-09 / OI-05)
+    BE->>BE: Delete doctor account (REG-08)
+  end

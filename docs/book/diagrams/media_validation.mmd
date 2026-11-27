@@ -1,0 +1,20 @@
+flowchart TD
+  A(["Patient uploads one or more files"]) --> F["Validate each file independently (UPL-04)"]
+  F --> V{"Video?"}
+  V -- Yes --> RJ1["Reject this file: video disabled (UPL-01)"]
+  V -- No --> FM{"Approved document / image format?<br/>list pending (UPL-06)"}
+  FM -- No --> RJ2["Reject this file"]
+  FM -- Yes --> CC["Automated pornographic-content check (UPL-02)"]
+  CC --> FL{"Flagged?"}
+  FL -- No --> AC["Accept file"]
+  FL -- Yes --> MR{"Patient confirms medical relevance? (UPL-03)"}
+  MR -- Yes --> AC2["Accept file, no manual review"]
+  MR -- No --> RJ3["Reject this file only"]
+  RJ1 --> NX["Continue with remaining valid files"]
+  RJ2 --> NX
+  RJ3 --> NX
+  AC --> NX
+  AC2 --> NX
+  U18["Under-18 media handling<br/>ON HOLD (BR-27 · UPL-05)"]
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class U18,FM pending

@@ -1,0 +1,10 @@
+flowchart LR
+  CL(["Consultation closed<br/>any closure path"]) --> DA["Doctor access: media + generated documents<br/>7 days after closure (RET-02)"]
+  DA --> DX["After 7 days: media deleted (RET-03)<br/>documents leave doctor dashboard"]
+  DX --> ZIP["Documents still feed monthly ZIP (RET-08)"]
+  CL --> PM["Patient access to own media ends<br/>at closure (RET-01)"]
+  CL --> PD["Patient access to doctor-generated PDFs<br/>90 days (RET-04), start point pending (RET-05)"]
+  CL --> LG["Ledger: consultation ID + basic payment details<br/>retained (RET-06)"]
+  LG --> BK["Backup / audit retention<br/>pending (RET-11)"]
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class PD,BK pending

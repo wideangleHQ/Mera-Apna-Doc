@@ -1,0 +1,24 @@
+flowchart LR
+  subgraph DoctorSide["Doctor side — English only"]
+    D1["Create referral invitation<br/>English + selected extra languages (REF-06)"]
+    D2["Review submission"]
+    D3["Write prescription, tests, advice<br/>in English (LANG-02)"]
+  end
+  subgraph PatientSide["Patient side — selected language"]
+    P1["Open invitation / app"]
+    P2["Select preferred language (LANG-01)"]
+    P3["Screens in selected language"]
+    P4["Submit problem and symptoms"]
+    P5["Receive prescription<br/>English + selected language (LANG-03)"]
+  end
+  TR["Produce patient-language version<br/>method pending (LANG-04)"]
+  D1 --> P1
+  P1 --> P2
+  P2 --> P3
+  P3 --> P4
+  P4 -- "language of free text: HOI-07" --> D2
+  D2 --> D3
+  D3 --> TR
+  TR --> P5
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class TR pending

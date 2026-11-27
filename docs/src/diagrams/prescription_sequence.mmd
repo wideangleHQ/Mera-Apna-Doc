@@ -1,0 +1,20 @@
+sequenceDiagram
+  autonumber
+  actor D as Doctor
+  participant BE as Consultation engine
+  participant L as Patient-language output (method pending)
+  participant G as Document generation
+  participant N as Notification service
+  actor P as Patient
+  D->>BE: Write prescription in English (LANG-02)
+  D->>BE: Add advice and follow-up (CON-08)
+  D->>BE: Review / edit in same file, version kept
+  D->>BE: Send to patient
+  BE->>L: Produce selected-language version (LANG-04 pending)
+  L-->>BE: Patient-language text
+  BE->>G: Generate PDF, English + selected language (CON-09)
+  G-->>BE: Documents stored
+  BE->>N: Prescription available
+  N-->>P: In-software notification (NOT-06)
+  P->>BE: View, download, share PDF (CON-10)
+  P-xBE: Edit prescription, not permitted

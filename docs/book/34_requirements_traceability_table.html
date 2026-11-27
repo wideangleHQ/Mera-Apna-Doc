@@ -1,0 +1,535 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Traceability Matrix - MeraApnaDoc — Technical Documentation</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="Software engineering handbook for the MeraApnaDoc doctor–patient consultation platform.">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+        <link rel="stylesheet" href="css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="theme/custom-29dda72f.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-834f5e53.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-4538147b.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">MeraApnaDoc — Technical Documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <!-- Generated by tools/build_traceability.py — edit the CSV, not this file. -->
+<h1 id="traceability-matrix"><a class="header" href="#traceability-matrix">Traceability Matrix</a></h1>
+<p>Generated from <a href="reports/traceability_matrix.csv"><code>reports/traceability_matrix.csv</code></a>. <strong>Implementation status for every row: Not verified</strong> (no source code exists). See <a href="34_requirements_traceability.html">Requirements Traceability</a> for column definitions.</p>
+<div class="trace">
+<h3 id="br"><a class="header" href="#br">BR</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>BR-01</code></td><td>Patients do not self-register; entry via doctor referral link</td><td>[C]</td><td>S1 §3 p.3–5; S2 F02 p.3</td><td><a href="09_patient_referral_and_registration.html">09</a></td><td>patient_<wbr>referral</td><td>OP-07, OP-08</td><td>PATIENT</td><td><code>TC-BR-01</code><br>Ready</td></tr>
+<tr><td><code>BR-02</code></td><td>No approval list; doctor cannot reject or cancel a paid consultation</td><td>[C]</td><td>S1 §3 p.3–5; S2 F02 p.3; S2 F04 p.6</td><td><a href="12_consultation_lifecycle.html">12</a></td><td>consultation_<wbr>flow, doctor_<wbr>dashboard</td><td>OP-18, OP-23</td><td>CONSULTATION</td><td><code>TC-BR-02</code><br>Ready</td></tr>
+<tr><td><code>BR-03</code></td><td>No patient or family-member consent step</td><td>[C]</td><td>S1 §3 p.3–5; S2 §3.6 p.3</td><td><a href="09_patient_referral_and_registration.html">09</a></td><td>patient_<wbr>referral</td><td>OP-10</td><td>—</td><td><code>TC-BR-03</code><br>Ready</td></tr>
+<tr><td><code>BR-04</code></td><td>₹101 per new consultation via Razorpay to platform owner account</td><td>[C]</td><td>S1 §3 p.3–5; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>patient_<wbr>payment</td><td>OP-11</td><td>PAYMENT</td><td><code>TC-BR-04</code><br>Ready</td></tr>
+<tr><td><code>BR-05</code></td><td>Each family-member consultation is separate with its own ID</td><td>[C]</td><td>S1 §3 p.3–5; S2 F07 p.10</td><td><a href="10_patient_profiles_and_family.html">10</a></td><td>patient_<wbr>profile_<wbr>family</td><td>OP-10</td><td>CONSULTATION, FAMILY_<wbr>MEMBER</td><td><code>TC-BR-05</code><br>Ready</td></tr>
+<tr><td><code>BR-06</code></td><td>Consultation activates only after verified payment success</td><td>[C]</td><td>S1 §3 p.3–5; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>payment_<wbr>state, patient_<wbr>payment</td><td>OP-12</td><td>PAYMENT, CONSULTATION</td><td><code>TC-BR-06</code><br>Ready</td></tr>
+<tr><td><code>BR-07</code></td><td>Payment states Successful / Failed / Under verification shown distinctly</td><td>[C]</td><td>S1 §3 p.3–5</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>payment_<wbr>state</td><td>OP-13</td><td>PAYMENT</td><td><code>TC-BR-07</code><br>Ready</td></tr>
+<tr><td><code>BR-08</code></td><td>Delayed or unclear payments go to manual look-over; UI follows gateway status code</td><td>[C]</td><td>S1 §3 p.3–5; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>payment_<wbr>reconciliation</td><td>OP-14</td><td>PAYMENT</td><td><code>TC-BR-08</code><br>Ready</td></tr>
+<tr><td><code>BR-09</code></td><td>Failed payment sends prebuilt clarification message and permits safe retry</td><td>[C]</td><td>S1 §3 p.3–5; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>patient_<wbr>payment</td><td>OP-11, OP-13</td><td>PAYMENT, NOTIFICATION</td><td><code>TC-BR-09</code><br>Ready</td></tr>
+<tr><td><code>BR-10</code></td><td>Prevent duplicate payment processing and duplicate consultation creation</td><td>[C]</td><td>S1 §3 p.3–5</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>consultation_<wbr>creation_<wbr>sequence</td><td>OP-12</td><td>PAYMENT, CONSULTATION</td><td><code>TC-BR-10</code><br>Ready</td></tr>
+<tr><td><code>BR-11</code></td><td>Doctors receive a 30-day free trial</td><td>[C]</td><td>S1 §3 p.3–5; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>flow</td><td>OP-01</td><td>SUBSCRIPTION</td><td><code>TC-BR-11</code><br>Ready</td></tr>
+<tr><td><code>BR-12</code></td><td>₹2,000 onboarding fee is one-time; due day 30 after trial ends</td><td>[C]</td><td>S1 §3 p.3–5; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>flow</td><td>OP-29</td><td>SUBSCRIPTION, PAYMENT</td><td><code>TC-BR-12</code><br>Ready</td></tr>
+<tr><td><code>BR-13</code></td><td>Recurring plans ₹1,500/3m · ₹3,000/6m · ₹6,000/12m</td><td>[C]</td><td>S1 §3 p.3–5; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>flow</td><td>OP-28, OP-29</td><td>SUBSCRIPTION</td><td><code>TC-BR-13</code><br>Ready</td></tr>
+<tr><td><code>BR-14</code></td><td>Missed recurring payment gets 1-day buffer then hard pause</td><td>[C]</td><td>S1 §3 p.3–5; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>lifecycle</td><td>JOB-05</td><td>SUBSCRIPTION</td><td><code>TC-BR-14</code><br>Ready</td></tr>
+<tr><td><code>BR-15</code></td><td>Buffer and hard pause block new consultations; existing continue; Currently Unavailable</td><td>[C]</td><td>S1 §3 p.3–5; S2 F04 p.6</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>lifecycle, patient_<wbr>referral</td><td>OP-09</td><td>SUBSCRIPTION, CONSULTATION</td><td><code>TC-BR-15</code><br>Ready</td></tr>
+<tr><td><code>BR-16</code></td><td>Missing bank details trigger reminders only; never a hard pause</td><td>[C]</td><td>S1 §3 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>doctor_<wbr>onboarding</td><td>JOB-06</td><td>DOCTOR, NOTIFICATION</td><td><code>TC-BR-16</code><br>Ready</td></tr>
+<tr><td><code>BR-17</code></td><td>NMC number and authority mandatory; no admin approval; usable during verification</td><td>[C]</td><td>S1 §3 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>doctor_<wbr>onboarding</td><td>OP-01</td><td>DOCTOR</td><td><code>TC-BR-17</code><br>Ready</td></tr>
+<tr><td><code>BR-18</code></td><td>Rejected NMC verification: specific reason sent then account deleted</td><td>[C]</td><td>S1 §3 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>nmc_<wbr>verification_<wbr>state</td><td>OP-05</td><td>DOCTOR, NOTIFICATION, AUDIT_<wbr>LOG</td><td><code>TC-BR-18</code><br>Blocked (OI-05)</td></tr>
+<tr><td><code>BR-19</code></td><td>Test request opens 7-day upload window; no upload auto-closes with in-app notice</td><td>[C]</td><td>S1 §3 p.3–5; S2 F03 p.4</td><td><a href="15_test_requests_and_followups.html">15</a></td><td>test_<wbr>request_<wbr>loop</td><td>OP-20, JOB-01</td><td>CONSULTATION, TEST_<wbr>REQUEST</td><td><code>TC-BR-19</code><br>Blocked (OI-06)</td></tr>
+<tr><td><code>BR-20</code></td><td>No closure confirmation; close by doctor end / no-action / auto-close</td><td>[C]</td><td>S1 §3 p.3–5; S2 F03 p.5</td><td><a href="12_consultation_lifecycle.html">12</a></td><td>consultation_<wbr>lifecycle</td><td>OP-23, JOB-01</td><td>CONSULTATION</td><td><code>TC-BR-20</code><br>Ready</td></tr>
+<tr><td><code>BR-21</code></td><td>Doctor views documents and media 7 days after closure; media then deleted</td><td>[C]</td><td>S1 §3 p.3–5; S2 F06 p.9</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>document_<wbr>retention</td><td>JOB-02</td><td>SUBMISSION_<wbr>AND_<wbr>FILES, PRESCRIPTION</td><td><code>TC-BR-21</code><br>Ready</td></tr>
+<tr><td><code>BR-22</code></td><td>Patient accesses doctor-generated PDFs 90 days; no patient media after closure</td><td>[C]</td><td>S1 §3 p.3–5; S2 F06 p.9</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>document_<wbr>retention</td><td>OP-26, JOB-03</td><td>PRESCRIPTION</td><td><code>TC-BR-22</code><br>Blocked (OI-03)</td></tr>
+<tr><td><code>BR-23</code></td><td>Consultation ID and basic payment details remain in ledger after media deletion</td><td>[C]</td><td>S1 §3 p.3–5; S2 F06 p.9</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>document_<wbr>retention</td><td>JOB-02</td><td>LEDGER_<wbr>ENTRY</td><td><code>TC-BR-23</code><br>Ready</td></tr>
+<tr><td><code>BR-24</code></td><td>Monthly ZIP per doctor on the 2nd; preceding-month closed consultations; no activity no ZIP</td><td>[C]</td><td>S1 §3 p.3–5; S2 F06 p.9</td><td><a href="19_monthly_zip_and_reporting.html">19</a></td><td>monthly_<wbr>zip_<wbr>process</td><td>JOB-04</td><td>MONTHLY_<wbr>PACKAGE, LEDGER_<wbr>ENTRY</td><td><code>TC-BR-24</code><br>Ready</td></tr>
+<tr><td><code>BR-25</code></td><td>Language on patient side only; doctors write English; bilingual prescription</td><td>[C]</td><td>S1 §3 p.3–5; S2 F08 p.11</td><td><a href="16_multilingual_system.html">16</a></td><td>multilingual_<wbr>workflow</td><td>OP-27, OP-22</td><td>PATIENT, PRESCRIPTION</td><td><code>TC-BR-25</code><br>Ready</td></tr>
+<tr><td><code>BR-26</code></td><td>Only approved formats; inappropriate files rejected individually</td><td>[C]</td><td>S1 §3 p.3–5; S2 F09 p.12</td><td><a href="17_media_upload_and_validation.html">17</a></td><td>media_<wbr>validation</td><td>OP-16</td><td>SUBMISSION_<wbr>AND_<wbr>FILES</td><td><code>TC-BR-26</code><br>Blocked (OI-13)</td></tr>
+<tr><td><code>BR-27</code></td><td>Under-18 media handling on hold</td><td>[P]</td><td>S1 §3 p.3–5; S2 §11.4 p.12</td><td><a href="17_media_upload_and_validation.html">17</a></td><td>media_<wbr>validation</td><td>—</td><td>—</td><td><code>TC-BR-27</code><br>Blocked (OI-02)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="reg"><a class="header" href="#reg">REG</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>REG-01</code></td><td>Registration form with listed fields; Dr. prefix added automatically</td><td>[C]</td><td>S1 §4.1 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>doctor_<wbr>onboarding</td><td>OP-01</td><td>DOCTOR</td><td><code>TC-REG-01</code><br>Blocked (OI-16 department list)</td></tr>
+<tr><td><code>REG-02</code></td><td>Registration number and state/authority mandatory</td><td>[C]</td><td>S1 §4.1 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>doctor_<wbr>onboarding</td><td>OP-01</td><td>DOCTOR</td><td><code>TC-REG-02</code><br>Ready</td></tr>
+<tr><td><code>REG-03</code></td><td>Doctor can review and edit form before submitting</td><td>[C]</td><td>S1 §4.1 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>doctor_<wbr>onboarding</td><td>OP-01</td><td>DOCTOR</td><td><code>TC-REG-03</code><br>Ready</td></tr>
+<tr><td><code>REG-04</code></td><td>Collect bank details; reminders until provided; no hard pause</td><td>[C]</td><td>S1 §4.1 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>doctor_<wbr>onboarding</td><td>OP-04, JOB-06</td><td>DOCTOR, NOTIFICATION</td><td><code>TC-REG-04</code><br>Ready</td></tr>
+<tr><td><code>REG-05</code></td><td>Doctor can use app immediately; no admin approval</td><td>[C]</td><td>S1 §4.1 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>doctor_<wbr>registration_<wbr>sequence</td><td>OP-01</td><td>DOCTOR</td><td><code>TC-REG-05</code><br>Ready</td></tr>
+<tr><td><code>REG-06</code></td><td>Notify Deepak Rohella in software for every new registration</td><td>[C]</td><td>S1 §4.1 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>doctor_<wbr>registration_<wbr>sequence</td><td>OP-01</td><td>NOTIFICATION</td><td><code>TC-REG-06</code><br>Ready</td></tr>
+<tr><td><code>REG-07</code></td><td>Backend verifier verifies NMC online and records result</td><td>[C]</td><td>S1 §4.1 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>doctor_<wbr>registration_<wbr>sequence</td><td>OP-05</td><td>DOCTOR, AUDIT_<wbr>LOG</td><td><code>TC-REG-07</code><br>Ready</td></tr>
+<tr><td><code>REG-08</code></td><td>If rejected notify specific reason then delete account</td><td>[C]</td><td>S1 §4.1 p.3–5; S2 F05A p.7</td><td><a href="07_doctor_registration.html">07</a></td><td>nmc_<wbr>verification_<wbr>state</td><td>OP-05</td><td>DOCTOR, NOTIFICATION</td><td><code>TC-REG-08</code><br>Blocked (OI-05)</td></tr>
+<tr><td><code>REG-09</code></td><td>Define delivery of rejection reason after account deletion</td><td>[P]</td><td>S1 §4.1 p.3–5; S2 Review p.13</td><td><a href="07_doctor_registration.html">07</a></td><td>nmc_<wbr>verification_<wbr>state</td><td>—</td><td>NOTIFICATION</td><td><code>TC-REG-09</code><br>Blocked (OI-05)</td></tr>
+<tr><td><code>REG-10</code></td><td>Doctor login with mobile number and password; password reset available</td><td>[C]</td><td>S1 §4.1 p.3–5; S2 F04 p.6</td><td><a href="06_authentication_and_security.html">06</a></td><td>doctor_<wbr>dashboard</td><td>OP-02, OP-03</td><td>DOCTOR</td><td><code>TC-REG-10</code><br>Ready</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="sub"><a class="header" href="#sub">SUB</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>SUB-01</code></td><td>Start 30-day free trial at registration</td><td>[C]</td><td>S1 §4.2 p.6–7; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>flow</td><td>OP-01</td><td>SUBSCRIPTION</td><td><code>TC-SUB-01</code><br>Ready</td></tr>
+<tr><td><code>SUB-02</code></td><td>Reminders before one-time ₹2,000 fee due day 30 after trial ends</td><td>[C]</td><td>S1 §4.2 p.6–7; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>flow</td><td>JOB-06</td><td>SUBSCRIPTION, NOTIFICATION</td><td><code>TC-SUB-02</code><br>Provisional (OI-08 timing)</td></tr>
+<tr><td><code>SUB-03</code></td><td>Offer 3- 6- and 12-month plans separate from onboarding fee</td><td>[C]</td><td>S1 §4.2 p.6–7; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>flow</td><td>OP-28</td><td>SUBSCRIPTION</td><td><code>TC-SUB-03</code><br>Ready</td></tr>
+<tr><td><code>SUB-04</code></td><td>Doctor payment failure shows clear status and safe retry</td><td>[C]</td><td>S1 §4.2 p.6–7; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>flow</td><td>OP-29</td><td>PAYMENT</td><td><code>TC-SUB-04</code><br>Blocked (OI-07 gateway)</td></tr>
+<tr><td><code>SUB-05</code></td><td>Missed renewal: 1-day buffer then hard pause</td><td>[C]</td><td>S1 §4.2 p.6–7; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>lifecycle</td><td>JOB-05</td><td>SUBSCRIPTION</td><td><code>TC-SUB-05</code><br>Ready</td></tr>
+<tr><td><code>SUB-06</code></td><td>Buffer/hard pause: block new; existing finish; Currently Unavailable</td><td>[C]</td><td>S1 §4.2 p.6–7; S2 F04 p.6</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>lifecycle</td><td>OP-09</td><td>SUBSCRIPTION, CONSULTATION</td><td><code>TC-SUB-06</code><br>Ready</td></tr>
+<tr><td><code>SUB-07</code></td><td>Restore normal service when dues are paid</td><td>[C]</td><td>S1 §4.2 p.6–7; S2 F05B p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>lifecycle</td><td>OP-29, JOB-05</td><td>SUBSCRIPTION</td><td><code>TC-SUB-07</code><br>Ready</td></tr>
+<tr><td><code>SUB-08</code></td><td>Define recurring-plan activation date</td><td>[P]</td><td>S1 §4.2 p.6–7; S2 Review p.13</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>lifecycle</td><td>—</td><td>SUBSCRIPTION</td><td><code>TC-SUB-08</code><br>Blocked (OI-01)</td></tr>
+<tr><td><code>SUB-09</code></td><td>Define onboarding-fee buffer and doctor payment gateway</td><td>[P]</td><td>S1 §4.2 p.6–7; S2 Review p.13</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>flow</td><td>—</td><td>SUBSCRIPTION, PAYMENT</td><td><code>TC-SUB-09</code><br>Blocked (OI-07)</td></tr>
+<tr><td><code>SUB-10</code></td><td>Confirm day-45 reminder and unpaid onboarding hard pause</td><td>[P]</td><td>S1 §4.2 p.6–7; S2 §7.2 p.8</td><td><a href="08_doctor_subscription_and_billing.html">08</a></td><td>subscription_<wbr>flow</td><td>—</td><td>SUBSCRIPTION</td><td><code>TC-SUB-10</code><br>Blocked (OI-08)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="ref"><a class="header" href="#ref">REF</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>REF-01</code></td><td>Doctor generates referral link with doctor code; shares via WhatsApp message</td><td>[C]</td><td>S1 §4.3 p.6–7; S2 F02 p.3</td><td><a href="09_patient_referral_and_registration.html">09</a></td><td>patient_<wbr>referral_<wbr>sequence</td><td>OP-06</td><td>DOCTOR</td><td><code>TC-REF-01</code><br>Blocked (OI-16 wording)</td></tr>
+<tr><td><code>REF-02</code></td><td>Doctor code autofilled from link and not editable</td><td>[C]</td><td>S1 §4.3 p.6–7; S2 F02 p.3</td><td><a href="09_patient_referral_and_registration.html">09</a></td><td>patient_<wbr>referral</td><td>OP-07</td><td>DOCTOR</td><td><code>TC-REF-02</code><br>Ready</td></tr>
+<tr><td><code>REF-03</code></td><td>Patient enters mobile number creating or opening profile</td><td>[C]</td><td>S1 §4.3 p.6–7; S2 F02 p.3</td><td><a href="09_patient_referral_and_registration.html">09</a></td><td>patient_<wbr>referral</td><td>OP-08</td><td>PATIENT</td><td><code>TC-REF-03</code><br>Ready</td></tr>
+<tr><td><code>REF-04</code></td><td>Patient starts consultation directly without approval list</td><td>[C]</td><td>S1 §4.3 p.6–7; S2 F02 p.3</td><td><a href="09_patient_referral_and_registration.html">09</a></td><td>patient_<wbr>referral</td><td>OP-10</td><td>CONSULTATION</td><td><code>TC-REF-04</code><br>Ready</td></tr>
+<tr><td><code>REF-05</code></td><td>Buffer/hard pause shows Currently Unavailable and blocks start</td><td>[C]</td><td>S1 §4.3 p.6–7; S2 F02 p.3</td><td><a href="09_patient_referral_and_registration.html">09</a></td><td>patient_<wbr>referral</td><td>OP-09</td><td>SUBSCRIPTION</td><td><code>TC-REF-05</code><br>Ready</td></tr>
+<tr><td><code>REF-06</code></td><td>Referral invitation in English plus doctor-selected languages</td><td>[C]</td><td>S1 §4.3 p.6–7; S2 F08 p.11</td><td><a href="16_multilingual_system.html">16</a></td><td>multilingual_<wbr>workflow</td><td>OP-06</td><td>DOCTOR</td><td><code>TC-REF-06</code><br>Ready</td></tr>
+<tr><td><code>REF-07</code></td><td>Define patient authentication after link opening</td><td>[P]</td><td>S1 §4.3 p.6–7</td><td><a href="06_authentication_and_security.html">06</a></td><td>patient_<wbr>referral</td><td>OP-08</td><td>PATIENT</td><td><code>TC-REF-07</code><br>Blocked (OI-10)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="pay"><a class="header" href="#pay">PAY</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>PAY-01</code></td><td>Charge ₹101 per new consultation via Razorpay</td><td>[C]</td><td>S1 §4.4 p.6–7; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>patient_<wbr>payment</td><td>OP-11</td><td>PAYMENT</td><td><code>TC-PAY-01</code><br>Ready</td></tr>
+<tr><td><code>PAY-02</code></td><td>Verify payment server-side using gateway status before activation</td><td>[C]</td><td>S1 §4.4 p.6–7; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>patient_<wbr>payment</td><td>OP-12</td><td>PAYMENT</td><td><code>TC-PAY-02</code><br>Ready</td></tr>
+<tr><td><code>PAY-03</code></td><td>On verified success activate; unique ID; create/link profile; notify doctor</td><td>[C]</td><td>S1 §4.4 p.6–7; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>consultation_<wbr>creation_<wbr>sequence</td><td>OP-12</td><td>CONSULTATION, PATIENT, NOTIFICATION</td><td><code>TC-PAY-03</code><br>Ready</td></tr>
+<tr><td><code>PAY-04</code></td><td>On failure show status; clarification message; safe retry</td><td>[C]</td><td>S1 §4.4 p.6–7; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>patient_<wbr>payment</td><td>OP-13, OP-11</td><td>PAYMENT, NOTIFICATION</td><td><code>TC-PAY-04</code><br>Ready</td></tr>
+<tr><td><code>PAY-05</code></td><td>Delayed/unclear becomes Under verification; hold; manual look-over</td><td>[C]</td><td>S1 §4.4 p.6–7; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>payment_<wbr>reconciliation</td><td>OP-13, OP-14</td><td>PAYMENT</td><td><code>TC-PAY-05</code><br>Ready</td></tr>
+<tr><td><code>PAY-06</code></td><td>After look-over move to Successful or Failed using gateway status code</td><td>[C]</td><td>S1 §4.4 p.6–7; S2 F02 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>payment_<wbr>reconciliation</td><td>OP-14</td><td>PAYMENT</td><td><code>TC-PAY-06</code><br>Ready</td></tr>
+<tr><td><code>PAY-07</code></td><td>Idempotent callback handling prevents duplicates</td><td>[C]</td><td>S1 §4.4 p.6–7</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>consultation_<wbr>creation_<wbr>sequence</td><td>OP-12</td><td>PAYMENT, CONSULTATION</td><td><code>TC-PAY-07</code><br>Ready</td></tr>
+<tr><td><code>PAY-08</code></td><td>Record consultation ID and basic payment details in ledger</td><td>[C]</td><td>S1 §4.4 p.6–7; S2 F06 p.9</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>patient_<wbr>payment</td><td>OP-12</td><td>LEDGER_<wbr>ENTRY</td><td><code>TC-PAY-08</code><br>Ready</td></tr>
+<tr><td><code>PAY-09</code></td><td>Document gateway status-code to UI-state mapping</td><td>[P]</td><td>S1 §4.4 p.6–7; S2 §3.7 p.3</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>payment_<wbr>state</td><td>OP-13</td><td>PAYMENT</td><td><code>TC-PAY-09</code><br>Blocked (OI-12)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="con"><a class="header" href="#con">CON</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>CON-01</code></td><td>Patient selects or adds the person the consultation is for</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F03 p.4</td><td><a href="12_consultation_lifecycle.html">12</a></td><td>consultation_<wbr>flow</td><td>OP-10, OP-24</td><td>CONSULTATION, FAMILY_<wbr>MEMBER</td><td><code>TC-CON-01</code><br>Ready</td></tr>
+<tr><td><code>CON-02</code></td><td>Patient submits problem, symptoms and supporting documents</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F03 p.4</td><td><a href="12_consultation_lifecycle.html">12</a></td><td>consultation_<wbr>flow</td><td>OP-15, OP-16</td><td>SUBMISSION_<wbr>AND_<wbr>FILES</td><td><code>TC-CON-02</code><br>Ready</td></tr>
+<tr><td><code>CON-03</code></td><td>Paid consultations appear directly as active on dashboard</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F04 p.6</td><td><a href="13_doctor_dashboard.html">13</a></td><td>doctor_<wbr>dashboard</td><td>OP-18</td><td>CONSULTATION</td><td><code>TC-CON-03</code><br>Ready</td></tr>
+<tr><td><code>CON-04</code></td><td>Doctor reviews and chooses prescribe / tests / both</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F03 p.4</td><td><a href="12_consultation_lifecycle.html">12</a></td><td>consultation_<wbr>flow</td><td>OP-19</td><td>CONSULTATION</td><td><code>TC-CON-04</code><br>Ready</td></tr>
+<tr><td><code>CON-05</code></td><td>Test request notifies patient and opens 7-day window</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F03 p.4</td><td><a href="15_test_requests_and_followups.html">15</a></td><td>test_<wbr>request_<wbr>sequence</td><td>OP-20</td><td>TEST_<wbr>REQUEST, NOTIFICATION</td><td><code>TC-CON-05</code><br>Blocked (OI-06)</td></tr>
+<tr><td><code>CON-06</code></td><td>Results reviewed; additional tests in same consultation/file</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F03 p.4</td><td><a href="15_test_requests_and_followups.html">15</a></td><td>test_<wbr>request_<wbr>loop</td><td>OP-20, OP-16</td><td>TEST_<wbr>REQUEST</td><td><code>TC-CON-06</code><br>Ready</td></tr>
+<tr><td><code>CON-07</code></td><td>No upload within 7 days auto-closes and notifies patient in app</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F03 p.4</td><td><a href="15_test_requests_and_followups.html">15</a></td><td>test_<wbr>request_<wbr>loop</td><td>JOB-01</td><td>CONSULTATION, NOTIFICATION</td><td><code>TC-CON-07</code><br>Blocked (OI-06)</td></tr>
+<tr><td><code>CON-08</code></td><td>Doctor adds advice/follow-up; review/edit prescription in same file</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F03 p.5</td><td><a href="14_prescriptions_and_clinical_documents.html">14</a></td><td>prescription_<wbr>sequence</td><td>OP-21</td><td>PRESCRIPTION</td><td><code>TC-CON-08</code><br>Ready</td></tr>
+<tr><td><code>CON-09</code></td><td>Prescription delivered in English and selected language with notification</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F03 p.5</td><td><a href="14_prescriptions_and_clinical_documents.html">14</a></td><td>prescription_<wbr>sequence</td><td>OP-22</td><td>PRESCRIPTION, NOTIFICATION</td><td><code>TC-CON-09</code><br>Blocked (OI-11)</td></tr>
+<tr><td><code>CON-10</code></td><td>Patient views/downloads/shares PDF but cannot edit</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F07 p.10</td><td><a href="14_prescriptions_and_clinical_documents.html">14</a></td><td>prescription_<wbr>sequence</td><td>OP-26</td><td>PRESCRIPTION</td><td><code>TC-CON-10</code><br>Ready</td></tr>
+<tr><td><code>CON-11</code></td><td>Doctor closes by End or No action needed without confirmation</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F03 p.5</td><td><a href="12_consultation_lifecycle.html">12</a></td><td>consultation_<wbr>lifecycle</td><td>OP-23</td><td>CONSULTATION, AUDIT_<wbr>LOG</td><td><code>TC-CON-11</code><br>Ready</td></tr>
+<tr><td><code>CON-12</code></td><td>Doctor handles many consultations, each separate record/status</td><td>[C]</td><td>S1 §4.5 p.8–9; S2 F04 p.6</td><td><a href="13_doctor_dashboard.html">13</a></td><td>doctor_<wbr>dashboard</td><td>OP-18</td><td>CONSULTATION</td><td><code>TC-CON-12</code><br>Ready</td></tr>
+<tr><td><code>CON-13</code></td><td>Define 7-day window start and restart for additional tests</td><td>[P]</td><td>S1 §4.5 p.8–9; S2 Review p.13</td><td><a href="15_test_requests_and_followups.html">15</a></td><td>test_<wbr>request_<wbr>loop</td><td>—</td><td>TEST_<wbr>REQUEST</td><td><code>TC-CON-13</code><br>Blocked (OI-06)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="pro"><a class="header" href="#pro">PRO</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>PRO-01</code></td><td>Permanent mobile-number-based patient profile</td><td>[C]</td><td>S1 §4.6 p.8–9; S2 F07 p.10</td><td><a href="10_patient_profiles_and_family.html">10</a></td><td>patient_<wbr>profile_<wbr>family</td><td>OP-08, OP-24</td><td>PATIENT</td><td><code>TC-PRO-01</code><br>Ready</td></tr>
+<tr><td><code>PRO-02</code></td><td>Add/select family members; each family consultation separate and paid</td><td>[C]</td><td>S1 §4.6 p.8–9; S2 F07 p.10</td><td><a href="10_patient_profiles_and_family.html">10</a></td><td>patient_<wbr>profile_<wbr>family</td><td>OP-24, OP-10</td><td>FAMILY_<wbr>MEMBER, CONSULTATION</td><td><code>TC-PRO-02</code><br>Ready</td></tr>
+<tr><td><code>PRO-03</code></td><td>Patient can consult several doctors separately</td><td>[C]</td><td>S1 §4.6 p.8–9; S2 F07 p.10</td><td><a href="10_patient_profiles_and_family.html">10</a></td><td>patient_<wbr>profile_<wbr>family</td><td>OP-10</td><td>CONSULTATION</td><td><code>TC-PRO-03</code><br>Ready</td></tr>
+<tr><td><code>PRO-04</code></td><td>History shows doctor name/image, consultation ID, status</td><td>[C]</td><td>S1 §4.6 p.8–9; S2 F07 p.10</td><td><a href="10_patient_profiles_and_family.html">10</a></td><td>patient_<wbr>profile_<wbr>family</td><td>OP-25</td><td>CONSULTATION, DOCTOR</td><td><code>TC-PRO-04</code><br>Ready</td></tr>
+<tr><td><code>PRO-05</code></td><td>Patient cannot see doctor’s full profile</td><td>[C]</td><td>S1 §4.6 p.8–9; S2 F07 p.10</td><td><a href="10_patient_profiles_and_family.html">10</a></td><td>patient_<wbr>profile_<wbr>family</td><td>OP-25</td><td>DOCTOR</td><td><code>TC-PRO-05</code><br>Ready</td></tr>
+<tr><td><code>PRO-06</code></td><td>Consult Again starts a fresh paid consultation</td><td>[C]</td><td>S1 §4.6 p.8–9; S2 F07 p.10</td><td><a href="10_patient_profiles_and_family.html">10</a></td><td>patient_<wbr>profile_<wbr>family</td><td>OP-10</td><td>CONSULTATION</td><td><code>TC-PRO-06</code><br>Ready</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="lang"><a class="header" href="#lang">LANG</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>LANG-01</code></td><td>Patient selects language; shown on patient side only</td><td>[C]</td><td>S1 §4.7 p.8–9; S2 F08 p.11</td><td><a href="16_multilingual_system.html">16</a></td><td>multilingual_<wbr>workflow</td><td>OP-27</td><td>PATIENT</td><td><code>TC-LANG-01</code><br>Ready</td></tr>
+<tr><td><code>LANG-02</code></td><td>Doctors write clinical content in English only</td><td>[C]</td><td>S1 §4.7 p.8–9; S2 F08 p.11</td><td><a href="16_multilingual_system.html">16</a></td><td>multilingual_<wbr>workflow</td><td>OP-21</td><td>PRESCRIPTION</td><td><code>TC-LANG-02</code><br>Ready</td></tr>
+<tr><td><code>LANG-03</code></td><td>Patient receives prescription in English and selected language</td><td>[C]</td><td>S1 §4.7 p.8–9; S2 F08 p.11</td><td><a href="16_multilingual_system.html">16</a></td><td>prescription_<wbr>sequence</td><td>OP-22</td><td>PRESCRIPTION</td><td><code>TC-LANG-03</code><br>Blocked (OI-11)</td></tr>
+<tr><td><code>LANG-04</code></td><td>Decide method for patient-language prescription</td><td>[P]</td><td>S1 §4.7 p.8–9; S2 §10.4 p.11</td><td><a href="16_multilingual_system.html">16</a></td><td>multilingual_<wbr>workflow</td><td>—</td><td>PRESCRIPTION</td><td><code>TC-LANG-04</code><br>Blocked (OI-11)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="upl"><a class="header" href="#upl">UPL</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>UPL-01</code></td><td>Approved document/image formats only; video disabled</td><td>[C]</td><td>S1 §4.8 p.8–9; S2 F09 p.12</td><td><a href="17_media_upload_and_validation.html">17</a></td><td>media_<wbr>validation</td><td>OP-16</td><td>SUBMISSION_<wbr>AND_<wbr>FILES</td><td><code>TC-UPL-01</code><br>Blocked (OI-13)</td></tr>
+<tr><td><code>UPL-02</code></td><td>Automated pornographic-content check</td><td>[C]</td><td>S1 §4.8 p.8–9; S2 F09 p.12</td><td><a href="17_media_upload_and_validation.html">17</a></td><td>media_<wbr>validation</td><td>OP-16</td><td>SUBMISSION_<wbr>AND_<wbr>FILES</td><td><code>TC-UPL-02</code><br>Blocked (OI-13 provider)</td></tr>
+<tr><td><code>UPL-03</code></td><td>Flagged adult clinical image: patient confirms relevance; no manual review</td><td>[C]</td><td>S1 §4.8 p.8–9; S2 F09 p.12</td><td><a href="17_media_upload_and_validation.html">17</a></td><td>media_<wbr>validation</td><td>OP-17</td><td>SUBMISSION_<wbr>AND_<wbr>FILES</td><td><code>TC-UPL-03</code><br>Ready</td></tr>
+<tr><td><code>UPL-04</code></td><td>Reject inappropriate file individually; others proceed</td><td>[C]</td><td>S1 §4.8 p.8–9; S2 F09 p.12</td><td><a href="17_media_upload_and_validation.html">17</a></td><td>media_<wbr>validation</td><td>OP-16</td><td>SUBMISSION_<wbr>AND_<wbr>FILES</td><td><code>TC-UPL-04</code><br>Ready</td></tr>
+<tr><td><code>UPL-05</code></td><td>Do not build under-18 handling until client decides</td><td>[P]</td><td>S1 §4.8 p.8–9; S2 §11.4 p.12</td><td><a href="17_media_upload_and_validation.html">17</a></td><td>media_<wbr>validation</td><td>—</td><td>—</td><td><code>TC-UPL-05</code><br>Blocked (OI-02)</td></tr>
+<tr><td><code>UPL-06</code></td><td>Client to list allowed formats and size limits</td><td>[P]</td><td>S1 §4.8 p.8–9</td><td><a href="17_media_upload_and_validation.html">17</a></td><td>media_<wbr>validation</td><td>—</td><td>—</td><td><code>TC-UPL-06</code><br>Blocked (OI-13)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="not"><a class="header" href="#not">NOT</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NOT-01</code></td><td>New doctor registered → Deepak Rohella in-software</td><td>[C]</td><td>S1 §4.9 p.9–10; S2 F05A p.7</td><td><a href="20_notifications_and_emails.html">20</a></td><td>doctor_<wbr>registration_<wbr>sequence</td><td>OP-30</td><td>NOTIFICATION</td><td><code>TC-NOT-01</code><br>Ready</td></tr>
+<tr><td><code>NOT-02</code></td><td>NMC rejected with reason → doctor; delivery after deletion pending</td><td>[P]</td><td>S1 §4.9 p.9–10; S2 F05A p.7</td><td><a href="20_notifications_and_emails.html">20</a></td><td>doctor_<wbr>registration_<wbr>sequence</td><td>OP-30</td><td>NOTIFICATION</td><td><code>TC-NOT-02</code><br>Blocked (OI-05)</td></tr>
+<tr><td><code>NOT-03</code></td><td>Consultation activated → doctor in-software</td><td>[C]</td><td>S1 §4.9 p.9–10; S2 F02 p.3</td><td><a href="20_notifications_and_emails.html">20</a></td><td>patient_<wbr>payment</td><td>OP-30</td><td>NOTIFICATION</td><td><code>TC-NOT-03</code><br>Ready</td></tr>
+<tr><td><code>NOT-04</code></td><td>Payment failed clarification → patient in-software</td><td>[C]</td><td>S1 §4.9 p.9–10; S2 F02 p.3</td><td><a href="20_notifications_and_emails.html">20</a></td><td>patient_<wbr>payment</td><td>OP-30</td><td>NOTIFICATION</td><td><code>TC-NOT-04</code><br>Ready</td></tr>
+<tr><td><code>NOT-05</code></td><td>Test requested → patient in-software</td><td>[C]</td><td>S1 §4.9 p.9–10; S2 F03 p.4</td><td><a href="20_notifications_and_emails.html">20</a></td><td>test_<wbr>request_<wbr>sequence</td><td>OP-30</td><td>NOTIFICATION</td><td><code>TC-NOT-05</code><br>Ready</td></tr>
+<tr><td><code>NOT-06</code></td><td>Prescription available → patient in-software</td><td>[C]</td><td>S1 §4.9 p.9–10; S2 F03 p.5</td><td><a href="20_notifications_and_emails.html">20</a></td><td>prescription_<wbr>sequence</td><td>OP-30</td><td>NOTIFICATION</td><td><code>TC-NOT-06</code><br>Ready</td></tr>
+<tr><td><code>NOT-07</code></td><td>Auto-close after 7 days → patient in-app</td><td>[C]</td><td>S1 §4.9 p.9–10; S2 F03 p.4</td><td><a href="20_notifications_and_emails.html">20</a></td><td>test_<wbr>request_<wbr>sequence</td><td>OP-30</td><td>NOTIFICATION</td><td><code>TC-NOT-07</code><br>Blocked (OI-06)</td></tr>
+<tr><td><code>NOT-08</code></td><td>Bank details / onboarding fee / renewal reminders → doctor in-software</td><td>[C]</td><td>S1 §4.9 p.9–10; S2 F05A p.7</td><td><a href="20_notifications_and_emails.html">20</a></td><td>subscription_<wbr>flow</td><td>JOB-06</td><td>NOTIFICATION</td><td><code>TC-NOT-08</code><br>Provisional (OI-08)</td></tr>
+<tr><td><code>NOT-09</code></td><td>Monthly ZIP → doctor and Deepak Sir by email</td><td>[C]</td><td>S1 §4.9 p.9–10; S2 F06 p.9</td><td><a href="20_notifications_and_emails.html">20</a></td><td>monthly_<wbr>zip_<wbr>sequence</td><td>JOB-04</td><td>MONTHLY_<wbr>PACKAGE</td><td><code>TC-NOT-09</code><br>Ready</td></tr>
+<tr><td><code>NOT-10</code></td><td>In-app list of missed browser notifications at next login</td><td>[R]</td><td>S1 §4.9 p.9–10</td><td><a href="20_notifications_and_emails.html">20</a></td><td>Not mapped</td><td>OP-30</td><td>NOTIFICATION</td><td><code>TC-NOT-10</code><br>Provisional ([R])</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="ret"><a class="header" href="#ret">RET</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>RET-01</code></td><td>Patient media access ends at closure</td><td>[C]</td><td>S1 §4.10 p.10–11; S2 F06 p.9</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>document_<wbr>retention</td><td>OP-19</td><td>SUBMISSION_<wbr>AND_<wbr>FILES</td><td><code>TC-RET-01</code><br>Ready</td></tr>
+<tr><td><code>RET-02</code></td><td>Doctor views media and generated documents 7 days after closure</td><td>[C]</td><td>S1 §4.10 p.10–11; S2 F06 p.9</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>document_<wbr>retention</td><td>OP-18, OP-19, JOB-02</td><td>SUBMISSION_<wbr>AND_<wbr>FILES, PRESCRIPTION</td><td><code>TC-RET-02</code><br>Ready</td></tr>
+<tr><td><code>RET-03</code></td><td>Media deleted after 7-day period</td><td>[C]</td><td>S1 §4.10 p.10–11; S2 F06 p.9</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>media_<wbr>retention_<wbr>state</td><td>JOB-02</td><td>SUBMISSION_<wbr>AND_<wbr>FILES, AUDIT_<wbr>LOG</td><td><code>TC-RET-03</code><br>Ready</td></tr>
+<tr><td><code>RET-04</code></td><td>Patient views/forwards/downloads doctor-generated PDFs for 90 days</td><td>[C]</td><td>S1 §4.10 p.10–11; S2 F06 p.9</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>document_<wbr>retention</td><td>OP-26, JOB-03</td><td>PRESCRIPTION</td><td><code>TC-RET-04</code><br>Blocked (OI-03)</td></tr>
+<tr><td><code>RET-05</code></td><td>Define 90-day period start point</td><td>[P]</td><td>S1 §4.10 p.10–11; S2 Review p.13</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>document_<wbr>retention</td><td>—</td><td>PRESCRIPTION</td><td><code>TC-RET-05</code><br>Blocked (OI-03)</td></tr>
+<tr><td><code>RET-06</code></td><td>Ledger keeps consultation ID and basic payment details after media deletion</td><td>[C]</td><td>S1 §4.10 p.10–11; S2 F06 p.9</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>document_<wbr>retention</td><td>JOB-02</td><td>LEDGER_<wbr>ENTRY</td><td><code>TC-RET-06</code><br>Ready</td></tr>
+<tr><td><code>RET-07</code></td><td>One ZIP per doctor on the 2nd of every month</td><td>[C]</td><td>S1 §4.10 p.10–11; S2 F06 p.9</td><td><a href="19_monthly_zip_and_reporting.html">19</a></td><td>monthly_<wbr>zip_<wbr>process</td><td>JOB-04</td><td>MONTHLY_<wbr>PACKAGE</td><td><code>TC-RET-07</code><br>Ready</td></tr>
+<tr><td><code>RET-08</code></td><td>ZIP holds preceding-month closed-consultation documents plus ledger</td><td>[C]</td><td>S1 §4.10 p.10–11; S2 F06 p.9</td><td><a href="19_monthly_zip_and_reporting.html">19</a></td><td>monthly_<wbr>zip_<wbr>process</td><td>JOB-04</td><td>MONTHLY_<wbr>PACKAGE, LEDGER_<wbr>ENTRY, PRESCRIPTION</td><td><code>TC-RET-08</code><br>Ready</td></tr>
+<tr><td><code>RET-09</code></td><td>Email ZIP to doctor and Deepak Sir</td><td>[C]</td><td>S1 §4.10 p.10–11; S2 F06 p.9</td><td><a href="19_monthly_zip_and_reporting.html">19</a></td><td>monthly_<wbr>zip_<wbr>sequence</td><td>JOB-04</td><td>MONTHLY_<wbr>PACKAGE</td><td><code>TC-RET-09</code><br>Ready</td></tr>
+<tr><td><code>RET-10</code></td><td>No ZIP / email / reminder if doctor inactive in preceding month</td><td>[C]</td><td>S1 §4.10 p.10–11; S2 F06 p.9</td><td><a href="19_monthly_zip_and_reporting.html">19</a></td><td>monthly_<wbr>zip_<wbr>process</td><td>JOB-04</td><td>MONTHLY_<wbr>PACKAGE</td><td><code>TC-RET-10</code><br>Provisional (HOI-04)</td></tr>
+<tr><td><code>RET-11</code></td><td>Define backup and audit retention policy</td><td>[P]</td><td>S1 §4.10 p.10–11; S2 Review p.13</td><td><a href="18_document_retention_and_deletion.html">18</a></td><td>document_<wbr>retention</td><td>—</td><td>AUDIT_<wbr>LOG</td><td><code>TC-RET-11</code><br>Blocked (OI-04)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="dce"><a class="header" href="#dce">DCE</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>DCE-01</code></td><td>Resume collection from last checkpoint without data loss</td><td>[C]</td><td>S1 §4.11 p.10–11</td><td><a href="20a_data_collection_engine.html">20a</a></td><td>Not mapped</td><td>JOB-08</td><td>PROVIDER_<wbr>RECORD</td><td><code>TC-DCE-01</code><br>Blocked (OI-14 scope)</td></tr>
+<tr><td><code>DCE-02</code></td><td>Duplicate provider stored once; repeat finds update record</td><td>[C]</td><td>S1 §4.11 p.10–11</td><td><a href="20a_data_collection_engine.html">20a</a></td><td>Not mapped</td><td>JOB-08</td><td>PROVIDER_<wbr>RECORD</td><td><code>TC-DCE-02</code><br>Blocked (OI-14 scope)</td></tr>
+<tr><td><code>DCE-03</code></td><td>Searches across regions/dates accumulate without overwrite</td><td>[C]</td><td>S1 §4.11 p.10–11</td><td><a href="20a_data_collection_engine.html">20a</a></td><td>Not mapped</td><td>JOB-08</td><td>PROVIDER_<wbr>RECORD</td><td><code>TC-DCE-03</code><br>Blocked (OI-14 scope)</td></tr>
+<tr><td><code>DCE-04</code></td><td>Every record keeps source and collection date</td><td>[C]</td><td>S1 §4.11 p.10–11</td><td><a href="20a_data_collection_engine.html">20a</a></td><td>Not mapped</td><td>JOB-08</td><td>PROVIDER_<wbr>RECORD</td><td><code>TC-DCE-04</code><br>Blocked (OI-14 scope)</td></tr>
+<tr><td><code>DCE-05</code></td><td>Duplicate key on normalised name/address/contact</td><td>[R]</td><td>S1 §4.11 p.10–11</td><td><a href="20a_data_collection_engine.html">20a</a></td><td>Not mapped</td><td>JOB-08</td><td>PROVIDER_<wbr>RECORD</td><td><code>TC-DCE-05</code><br>Provisional ([R])</td></tr>
+<tr><td><code>DCE-06</code></td><td>Use only sources permitted by terms of use</td><td>[R]</td><td>S1 §4.11 p.10–11</td><td><a href="20a_data_collection_engine.html">20a</a></td><td>Not mapped</td><td>JOB-08</td><td>PROVIDER_<wbr>RECORD</td><td><code>TC-DCE-06</code><br>Provisional ([R])</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="ops"><a class="header" href="#ops">OPS</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>OPS-01</code></td><td>Verifier list of new registrations with NMC status and mark verified/rejected</td><td>[R]</td><td>S1 §4.12 p.12–13</td><td><a href="20b_backend_operations.html">20b</a></td><td>doctor_<wbr>registration_<wbr>sequence</td><td>OP-05</td><td>DOCTOR</td><td><code>TC-OPS-01</code><br>Provisional ([R])</td></tr>
+<tr><td><code>OPS-02</code></td><td>Backend queue of Under verification payments</td><td>[C]</td><td>S1 §4.12 p.12–13</td><td><a href="20b_backend_operations.html">20b</a></td><td>payment_<wbr>reconciliation</td><td>OP-14</td><td>PAYMENT</td><td><code>TC-OPS-02</code><br>Ready</td></tr>
+<tr><td><code>OPS-03</code></td><td>Ledger read access for platform owner</td><td>[R]</td><td>S1 §4.12 p.12–13</td><td><a href="20b_backend_operations.html">20b</a></td><td>Not mapped</td><td>OP-31</td><td>LEDGER_<wbr>ENTRY</td><td><code>TC-OPS-03</code><br>Provisional ([R])</td></tr>
+<tr><td><code>OPS-04</code></td><td>Sensitive backend actions written to audit log</td><td>[R]</td><td>S1 §4.12 p.12–13</td><td><a href="20b_backend_operations.html">20b</a></td><td>request_<wbr>lifecycle</td><td>OP-32</td><td>AUDIT_<wbr>LOG</td><td><code>TC-OPS-04</code><br>Provisional ([R])</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="nfr"><a class="header" href="#nfr">NFR</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Status</th><th>Source</th><th>Ch.</th><th>Diagram</th><th>Op / job</th><th>Entity</th><th>Test</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NFR-01</code></td><td>HTTPS/TLS for all traffic; data and files encrypted at rest</td><td>[C]</td><td>S1 §5 p.12–13</td><td><a href="28_security_and_privacy.html">28</a></td><td>request_<wbr>lifecycle</td><td>All</td><td>All</td><td><code>TC-NFR-01</code><br>Ready</td></tr>
+<tr><td><code>NFR-02</code></td><td>Role-based access: own patients / own records only</td><td>[C]</td><td>S1 §5 p.12–13</td><td><a href="05_user_roles_and_permissions.html">05</a></td><td>request_<wbr>lifecycle</td><td>All</td><td>All</td><td><code>TC-NFR-02</code><br>Ready</td></tr>
+<tr><td><code>NFR-03</code></td><td>Modern salted password hashing</td><td>[R]</td><td>S1 §5 p.12–13</td><td><a href="06_authentication_and_security.html">06</a></td><td>Not mapped</td><td>OP-01, OP-02</td><td>DOCTOR</td><td><code>TC-NFR-03</code><br>Provisional ([R])</td></tr>
+<tr><td><code>NFR-04</code></td><td>Signed payment callbacks; no card data stored</td><td>[R]</td><td>S1 §5 p.12–13</td><td><a href="11_payment_and_razorpay.html">11</a></td><td>patient_<wbr>payment</td><td>OP-12</td><td>PAYMENT</td><td><code>TC-NFR-04</code><br>Provisional ([R])</td></tr>
+<tr><td><code>NFR-05</code></td><td>Passkey rule predictable; link expiry / binding / OTP safeguards</td><td>[R]</td><td>S1 §5 p.12–13</td><td><a href="06_authentication_and_security.html">06</a></td><td>patient_<wbr>referral</td><td>OP-07, OP-08</td><td>PATIENT</td><td><code>TC-NFR-05</code><br>Blocked (OI-10)</td></tr>
+<tr><td><code>NFR-06</code></td><td>Align with DPDP Act 2023 and Telemedicine Practice Guidelines 2020</td><td>[C]</td><td>S1 §5 p.12–13</td><td><a href="28_security_and_privacy.html">28</a></td><td>Not mapped</td><td>All</td><td>All</td><td><code>TC-NFR-06</code><br>Provisional (legal review)</td></tr>
+<tr><td><code>NFR-07</code></td><td>Sensitive actions logged (payments verification deletion closure)</td><td>[C]</td><td>S1 §5 p.12–13</td><td><a href="28_security_and_privacy.html">28</a></td><td>request_<wbr>lifecycle</td><td>OP-32</td><td>AUDIT_<wbr>LOG</td><td><code>TC-NFR-07</code><br>Ready</td></tr>
+<tr><td><code>NFR-08</code></td><td>Typical pages load within about 3 s on normal mobile connection</td><td>[R]</td><td>S1 §5 p.12–13</td><td><a href="27_non_functional_requirements.html">27</a></td><td>Not mapped</td><td>All</td><td>—</td><td><code>TC-NFR-08</code><br>Provisional ([R])</td></tr>
+<tr><td><code>NFR-09</code></td><td>Many concurrent consultations per doctor without records mixing</td><td>[C]</td><td>S1 §5 p.12–13</td><td><a href="27_non_functional_requirements.html">27</a></td><td>Not mapped</td><td>OP-18, OP-19</td><td>CONSULTATION</td><td><code>TC-NFR-09</code><br>Ready</td></tr>
+<tr><td><code>NFR-10</code></td><td>Payment and ZIP retry-safe/idempotent; failed ZIP retried and logged</td><td>[R]</td><td>S1 §5 p.12–13</td><td><a href="25_background_jobs_and_schedulers.html">25</a></td><td>monthly_<wbr>zip_<wbr>process</td><td>OP-12, JOB-04</td><td>PAYMENT, MONTHLY_<wbr>PACKAGE</td><td><code>TC-NFR-10</code><br>Provisional ([R])</td></tr>
+<tr><td><code>NFR-11</code></td><td>Mobile-first responsive; patient UI English plus additional languages</td><td>[C]</td><td>S1 §5 p.12–13</td><td><a href="27_non_functional_requirements.html">27</a></td><td>Not mapped</td><td>All</td><td>—</td><td><code>TC-NFR-11</code><br>Ready</td></tr>
+<tr><td><code>NFR-12</code></td><td>Availability / backup / recovery targets to be agreed</td><td>[P]</td><td>S1 §5 p.12–13</td><td><a href="31_monitoring_and_maintenance.html">31</a></td><td>Not mapped</td><td>—</td><td>—</td><td><code>TC-NFR-12</code><br>Blocked (OI-15)</td></tr>
+<tr><td><code>NFR-13</code></td><td>Separate staging and production; data engine separate from app layer</td><td>[C]</td><td>S1 §5 p.12–13</td><td><a href="30_deployment_and_environment.html">30</a></td><td>deployment_<wbr>environments</td><td>—</td><td>—</td><td><code>TC-NFR-13</code><br>Ready</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="34_requirements_traceability.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="35_glossary.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="34_requirements_traceability.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="35_glossary.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+        <!-- Livereload script (if served using the cli tool) -->
+        <script>
+            const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsAddress = wsProtocol + "//" + location.host + "/" + "__livereload";
+            const socket = new WebSocket(wsAddress);
+            socket.onmessage = function (event) {
+                if (event.data === "reload") {
+                    socket.close();
+                    location.reload();
+                }
+            };
+
+            window.onbeforeunload = function() {
+                socket.close();
+            }
+        </script>
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="mermaid-eefea253.min.js"></script>
+        <script src="mermaid-init-53b67c53.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

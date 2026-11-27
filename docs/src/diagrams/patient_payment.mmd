@@ -1,0 +1,36 @@
+sequenceDiagram
+  autonumber
+  actor P as Patient
+  participant UI as Patient interface
+  participant BE as MeraApnaDoc backend
+  participant RZP as Razorpay
+  participant N as Notification service
+  actor D as Doctor
+  P->>UI: Pay ₹101
+  UI->>BE: Start payment for consultation
+  BE->>BE: Payment attempt recorded, INITIATED
+  BE-->>UI: Checkout details
+  UI->>RZP: Open checkout
+  P->>RZP: Complete payment
+  RZP-->>UI: Client-side result, never proof (BR-06)
+  RZP-)BE: Gateway status
+  BE->>RZP: Verify server-side (PAY-02)
+  RZP-->>BE: Gateway status code
+  BE->>BE: Idempotency check (PAY-07)
+  alt Verified paid
+    BE->>BE: Payment SUCCESSFUL
+    BE->>BE: Activate consultation, unique ID, link profile (PAY-03)
+    BE->>BE: Ledger entry (PAY-08)
+    BE->>N: Consultation activated
+    N-->>D: In-software notification (NOT-03)
+    BE-->>UI: Consultation active
+  else Failed or abandoned
+    BE->>BE: Payment FAILED
+    BE->>N: Prebuilt clarification message
+    N-->>P: In-software notification (NOT-04)
+    BE-->>UI: Failure status and safe retry (PAY-04)
+  else Delayed or unclear
+    BE->>BE: Payment UNDER_VERIFICATION, consultation held (PAY-05)
+    BE-->>UI: Under verification status
+    Note over BE: Routed to manual look-over queue (OPS-02)
+  end

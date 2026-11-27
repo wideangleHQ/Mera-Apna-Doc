@@ -1,0 +1,24 @@
+flowchart TD
+  A(["Doctor opens registration"]) --> B["Enter personal and professional details<br/>name (Dr. auto-prefixed), department, mobile, email,<br/>signature, profile photo, password + confirm"]
+  B --> C["Enter medical registration number<br/>and state / registration authority"]
+  C --> C1{"Both provided?<br/>REG-02"}
+  C1 -- No --> C
+  C1 -- Yes --> D["Enter bank details"]
+  D --> E["Review form (REG-03)"]
+  E --> E1{"Edits needed?"}
+  E1 -- Yes --> B
+  E1 -- No --> F["Submit registration"]
+  F --> G["Doctor can use the app immediately<br/>no admin approval (REG-05)"]
+  F --> H["Notify Deepak Rohella<br/>in-software (REG-06 · NOT-01)"]
+  F --> T["30-day free trial starts (SUB-01)"]
+  F --> BK{"Bank details provided?"}
+  BK -- No --> BR["Reminder to doctor<br/>no hard pause (REG-04)"]
+  BR --> BK
+  BK -- Yes --> BOK["Bank details complete"]
+  F --> V["Backend verifier checks NMC online (REG-07)"]
+  V --> V1{"Result"}
+  V1 -- Verified --> V2["Profile remains active"]
+  V1 -- Rejected --> V3["Notify doctor with specific reason<br/>channel pending (REG-09 · OI-05)"]
+  V3 --> V4["Delete account (REG-08)"]
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class V3 pending

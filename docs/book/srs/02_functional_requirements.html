@@ -1,0 +1,494 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Functional Requirements - MeraApnaDoc — Technical Documentation</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="Software engineering handbook for the MeraApnaDoc doctor–patient consultation platform.">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/custom-29dda72f.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-834f5e53.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-4538147b.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">MeraApnaDoc — Technical Documentation</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="functional-requirements"><a class="header" href="#functional-requirements">Functional Requirements</a></h1>
+<blockquote>
+<p><strong>Summary.</strong> All 103 functional requirements from S1 §4, with actor, acceptance criteria, source and status. Implementation status for every row is <strong>Not verified</strong> (no code exists). Priority: not specified in the available source documents.</p>
+</blockquote>
+<h2 id="reg--doctor-registration-and-verification"><a class="header" href="#reg--doctor-registration-and-verification">REG — Doctor registration and verification</a></h2>
+<p><strong>Preconditions:</strong> none for <code>REG-01</code>–<code>REG-03</code>; a submitted registration for <code>REG-04</code>–<code>REG-09</code>; an existing account for <code>REG-10</code>.
+<strong>Module chapter:</strong> <a href="../07_doctor_registration.html">07 Doctor Registration</a> · <strong>Source:</strong> S1 §4.1 (pp. 3–5), S2 F05A (p. 7)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Actor</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>REG-01</code></td><td>Registration form with the listed doctor fields; “Dr.” added automatically to the name.</td><td>Doctor</td><td>Form captures name (without prefix), department, mobile, email, signature, profile photo, registration number, state/authority, password, confirm password, bank details. Saved/displayed name carries “Dr.” exactly once. Department list blocked on <code>OI-16</code>.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REG-02</code></td><td>Registration number and state/authority mandatory.</td><td>Doctor</td><td>Submission without either field is refused.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REG-03</code></td><td>Doctor can review and edit the form before submitting.</td><td>Doctor</td><td>A review step shows all entries; doctor can return and edit without losing data.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REG-04</code></td><td>Collect bank details; if missing, send reminders until provided; no hard pause due only to missing bank details.</td><td>Doctor, system</td><td>Registration can complete without bank details; reminders repeat until provided; account state unaffected. Reminder frequency: not specified.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REG-05</code></td><td>Doctor can use the app immediately after submission; no separate admin approval.</td><td>Doctor</td><td>After submit, doctor reaches the dashboard and can share links while NMC is unverified.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REG-06</code></td><td>Notify Deepak Rohella in software/browser for every new registration.</td><td>System → owner</td><td>One in-software notification per registration; no email.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REG-07</code></td><td>Backend verifier verifies NMC registration online and records the result.</td><td>Verifier</td><td>Verifier can record Verified or Rejected (+ reason); the record is audited (<code>NFR-07</code>).</td><td><code>[C]</code></td></tr>
+<tr><td><code>REG-08</code></td><td>If rejected, notify doctor with the specific reason and then delete the account.</td><td>System</td><td>Reason is delivered before deletion; account no longer usable after deletion.</td><td><code>[C]</code> — test blocked on <code>OI-05</code></td></tr>
+<tr><td><code>REG-09</code></td><td>Define delivery of rejection reason after account deletion; email is month-end only.</td><td>Client</td><td><strong>Blocked</strong> — <code>OI-05</code>.</td><td><code>[P]</code></td></tr>
+<tr><td><code>REG-10</code></td><td>Doctor logs in with mobile number and password; password-reset option available.</td><td>Doctor</td><td>Valid mobile + password logs in; invalid fails; password reset can be initiated. Reset mechanism: not specified.</td><td><code>[C]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="sub--doctor-subscription-and-account-status"><a class="header" href="#sub--doctor-subscription-and-account-status">SUB — Doctor subscription and account status</a></h2>
+<p><strong>Preconditions:</strong> registered doctor account.
+<strong>Module chapter:</strong> <a href="../08_doctor_subscription_and_billing.html">08 Subscription and Billing</a> · <strong>Source:</strong> S1 §4.2 (pp. 6–7), S2 F05B (p. 8)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Actor</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>SUB-01</code></td><td>Start 30-day free trial at registration.</td><td>System</td><td>Trial start = registration; trial length = 30 days.</td><td><code>[C]</code></td></tr>
+<tr><td><code>SUB-02</code></td><td>Send reminders before the one-time ₹2,000 onboarding fee, due on day 30 after the trial ends.</td><td>System → doctor</td><td>At least one in-software reminder before the due date. Exact reminder schedule: pending (<code>OI-08</code>).</td><td><code>[C]</code></td></tr>
+<tr><td><code>SUB-03</code></td><td>Offer 3-, 6- and 12-month plans at ₹1,500, ₹3,000, ₹6,000, separate from the onboarding fee.</td><td>Doctor</td><td>Exactly three plans with these amounts/durations; onboarding fee is never a plan.</td><td><code>[C]</code></td></tr>
+<tr><td><code>SUB-04</code></td><td>Payment failure shows a clear status and allows safe retry.</td><td>Doctor</td><td>Failed doctor payment shows failure; retry does not double-charge. Gateway pending (<code>OI-07</code>).</td><td><code>[C]</code></td></tr>
+<tr><td><code>SUB-05</code></td><td>Missed renewal triggers a 1-day buffer, then hard pause if unpaid.</td><td>System</td><td>Unpaid at deadline → buffer; unpaid after 1 day → hard pause.</td><td><code>[C]</code></td></tr>
+<tr><td><code>SUB-06</code></td><td>During buffer/hard pause block new consultations, allow existing ones to finish, show “Currently Unavailable”.</td><td>System, patient</td><td>New start attempt shows “Currently Unavailable”; existing consultations fully usable.</td><td><code>[C]</code></td></tr>
+<tr><td><code>SUB-07</code></td><td>Restore normal service when dues are paid.</td><td>System</td><td>Verified payment of dues returns doctor to accepting new consultations.</td><td><code>[C]</code></td></tr>
+<tr><td><code>SUB-08</code></td><td>Define recurring-plan activation date.</td><td>Client</td><td><strong>Blocked</strong> — <code>OI-01</code>.</td><td><code>[P]</code></td></tr>
+<tr><td><code>SUB-09</code></td><td>Define whether the 1-day buffer applies to the onboarding fee and which gateway collects doctor payments.</td><td>Client</td><td><strong>Blocked</strong> — <code>OI-07</code>.</td><td><code>[P]</code></td></tr>
+<tr><td><code>SUB-10</code></td><td>Unpaid onboarding-fee hard pause and day-45 reminder carried from the earlier document need confirmation.</td><td>Client</td><td><strong>Blocked</strong> — <code>OI-08</code>.</td><td><code>[P]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="ref--referral-link-and-patient-entry"><a class="header" href="#ref--referral-link-and-patient-entry">REF — Referral link and patient entry</a></h2>
+<p><strong>Preconditions:</strong> doctor account exists; doctor code assigned.
+<strong>Module chapter:</strong> <a href="../09_patient_referral_and_registration.html">09 Patient Referral</a> · <strong>Source:</strong> S1 §4.3 (pp. 6–7), S2 F02 (p. 3)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Actor</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>REF-01</code></td><td>Doctor generates a referral link with the doctor code and shares it, usually via a prewritten WhatsApp message.</td><td>Doctor</td><td>Link embeds the doctor’s code; share action opens a prewritten message. Wording pending (<code>OI-16</code>).</td><td><code>[C]</code></td></tr>
+<tr><td><code>REF-02</code></td><td>Doctor code autofills from the link and is not editable.</td><td>Patient</td><td>Code field prefilled and read-only; tampering does not change the doctor.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REF-03</code></td><td>Patient enters mobile number, creating or opening the profile.</td><td>Patient</td><td>New number creates a profile; known number opens the existing one.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REF-04</code></td><td>Patient starts a new consultation directly, without an approval list.</td><td>Patient</td><td>No doctor-approval step between entry and payment.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REF-05</code></td><td>Buffer/hard pause displays “Currently Unavailable” and blocks consultation start.</td><td>Patient</td><td>Message shown; no payment screen reachable.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REF-06</code></td><td>Referral invitation supports English and additional doctor-selected languages.</td><td>Doctor</td><td>Doctor can select extra languages; English always included.</td><td><code>[C]</code></td></tr>
+<tr><td><code>REF-07</code></td><td>Patient authentication method after link opening (e.g. OTP) must be defined.</td><td>Client</td><td><strong>Blocked</strong> — <code>OI-10</code>.</td><td><code>[P]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="pay--payment-and-consultation-activation"><a class="header" href="#pay--payment-and-consultation-activation">PAY — Payment and consultation activation</a></h2>
+<p><strong>Preconditions:</strong> consultation started; doctor accepting new consultations.
+<strong>Module chapter:</strong> <a href="../11_payment_and_razorpay.html">11 Payment and Razorpay</a> · <strong>Source:</strong> S1 §4.4 (pp. 6–7), S2 F02 (p. 3)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Actor</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>PAY-01</code></td><td>Charge ₹101 per new consultation through Razorpay.</td><td>Patient</td><td>Amount is exactly ₹101; gateway is Razorpay; settlement to platform owner.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PAY-02</code></td><td>Verify payment server-side using the gateway status code before activation.</td><td>System</td><td>A client-side success alone never activates.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PAY-03</code></td><td>On verified success: activate consultation, generate unique ID, create/link profile, notify doctor.</td><td>System</td><td>All four effects happen exactly once.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PAY-04</code></td><td>On failure: show failure status, send prebuilt clarification message, allow safe retry.</td><td>System, patient</td><td>Failure visible; message delivered in-software; retry possible without duplicate charge/consultation.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PAY-05</code></td><td>Delayed/unclear status becomes Under verification; hold activation; route to manual look-over.</td><td>System</td><td>Under verification shown distinctly; consultation inactive; item in look-over queue (<code>OPS-02</code>).</td><td><code>[C]</code></td></tr>
+<tr><td><code>PAY-06</code></td><td>After look-over, move to Successful or Failed and update UI from the gateway status code.</td><td>Verifier, system</td><td>Outcome taken from gateway status, not verifier judgement alone.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PAY-07</code></td><td>Idempotent gateway callback handling prevents duplicate payment/consultation processing.</td><td>System</td><td>Replaying a callback creates no second payment record, consultation or notification.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PAY-08</code></td><td>Record consultation ID and basic payment details in the ledger.</td><td>System</td><td>One ledger entry per activated consultation.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PAY-09</code></td><td>Document gateway status-code-to-UI-state mapping in technical design.</td><td>Technical</td><td><strong>Blocked</strong> — <code>OI-12</code>.</td><td><code>[P]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="con--consultation-workflow"><a class="header" href="#con--consultation-workflow">CON — Consultation workflow</a></h2>
+<p><strong>Preconditions:</strong> consultation activated by verified payment (except <code>CON-01</code>/<code>CON-02</code>, whose timing relative to payment is <code>HOI-06</code>).
+<strong>Module chapters:</strong> <a href="../12_consultation_lifecycle.html">12</a>, <a href="../13_doctor_dashboard.html">13</a>, <a href="../14_prescriptions_and_clinical_documents.html">14</a>, <a href="../15_test_requests_and_followups.html">15</a> · <strong>Source:</strong> S1 §4.5 (pp. 8–9), S2 F03 (pp. 4–5)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Actor</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>CON-01</code></td><td>Patient selects/adds the person the consultation is for.</td><td>Patient</td><td>Self or family member selectable; new family member can be added.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-02</code></td><td>Patient submits problem, symptoms and supporting documents.</td><td>Patient</td><td>All three captured; files pass <a href="../17_media_upload_and_validation.html">upload validation</a>.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-03</code></td><td>Paid consultations appear directly as active on the doctor dashboard.</td><td>Doctor</td><td>No approval step; appears on verified payment.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-04</code></td><td>Doctor reviews and chooses prescribe, request tests, or both.</td><td>Doctor</td><td>All three paths available.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-05</code></td><td>Test request notifies patient and opens a 7-day upload window.</td><td>System</td><td>Notification sent; window recorded. Start point blocked on <code>OI-06</code>.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-06</code></td><td>Uploaded results are reviewed; additional tests may be requested in the same consultation/file.</td><td>Doctor</td><td>Additional request stays in the same consultation ID.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-07</code></td><td>No upload within 7 days auto-closes and notifies the patient in app.</td><td>System</td><td>Consultation closed with reason auto; in-app notification.</td><td><code>[C]</code> — timer tests blocked on <code>OI-06</code></td></tr>
+<tr><td><code>CON-08</code></td><td>Doctor adds advice/follow-up and may review/edit the prescription in the same file.</td><td>Doctor</td><td>Edits keep version history (S1 §7).</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-09</code></td><td>Prescription delivered in English and selected language with in-software notification.</td><td>System</td><td>Both versions available; notification sent. Method blocked on <code>OI-11</code>.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-10</code></td><td>Patient views/downloads/shares PDF but cannot edit it.</td><td>Patient</td><td>No edit control exists; server rejects edits.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-11</code></td><td>Doctor closes by ending or “No action needed – Close consult”, without confirmation.</td><td>Doctor</td><td>Single action closes; no confirmation dialog.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-12</code></td><td>Doctor handles multiple consultations simultaneously, each with a separate record/status.</td><td>Doctor</td><td>Actions on one consultation never alter another.</td><td><code>[C]</code></td></tr>
+<tr><td><code>CON-13</code></td><td>Define 7-day window start and restart behaviour for additional tests.</td><td>Client</td><td><strong>Blocked</strong> — <code>OI-06</code>.</td><td><code>[P]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="pro--patient-profile-family-members-and-history"><a class="header" href="#pro--patient-profile-family-members-and-history">PRO — Patient profile, family members and history</a></h2>
+<p><strong>Preconditions:</strong> patient has entered via a referral link at least once.
+<strong>Module chapter:</strong> <a href="../10_patient_profiles_and_family.html">10 Profiles and Family</a> · <strong>Source:</strong> S1 §4.6 (pp. 8–9), S2 F07 (p. 10)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Actor</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>PRO-01</code></td><td>Permanent mobile-number-based patient profile.</td><td>Patient</td><td>One profile per mobile number; never auto-deleted (no deletion rule specified).</td><td><code>[C]</code></td></tr>
+<tr><td><code>PRO-02</code></td><td>Patient can add/select family members; each family consultation is separate and paid.</td><td>Patient</td><td>Each costs ₹101 and gets its own ID.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PRO-03</code></td><td>Patient can consult several doctors, each separately.</td><td>Patient</td><td>Concurrent consultations with different doctors do not mix.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PRO-04</code></td><td>History shows doctor’s name/profile image, consultation ID, status.</td><td>Patient</td><td>Exactly these fields shown per consultation.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PRO-05</code></td><td>Patient cannot see the doctor’s full profile.</td><td>Patient</td><td>No navigation or API path returns full doctor profile to a patient.</td><td><code>[C]</code></td></tr>
+<tr><td><code>PRO-06</code></td><td>“Consult Again” starts a fresh paid consultation.</td><td>Patient</td><td>New ID; ₹101 charged; availability check applies.</td><td><code>[C]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="lang--multilingual-system"><a class="header" href="#lang--multilingual-system">LANG — Multilingual system</a></h2>
+<p><strong>Module chapter:</strong> <a href="../16_multilingual_system.html">16 Multilingual</a> · <strong>Source:</strong> S1 §4.7 (pp. 8–9), S2 F08 (p. 11)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Actor</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>LANG-01</code></td><td>Patient selects preferred language; it appears on the patient side only.</td><td>Patient</td><td>Patient UI switches; doctor UI unaffected.</td><td><code>[C]</code></td></tr>
+<tr><td><code>LANG-02</code></td><td>Doctors write clinical content in English and do not select/write in patient language.</td><td>Doctor</td><td>Doctor UI has no language selector for clinical content.</td><td><code>[C]</code></td></tr>
+<tr><td><code>LANG-03</code></td><td>Patient receives prescription in English and selected language.</td><td>Patient</td><td>Both versions accessible.</td><td><code>[C]</code> — blocked on <code>OI-11</code></td></tr>
+<tr><td><code>LANG-04</code></td><td>Method for producing the patient-language prescription decided in technical design.</td><td>Technical</td><td><strong>Blocked</strong> — <code>OI-11</code>.</td><td><code>[P]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="upl--upload-validation"><a class="header" href="#upl--upload-validation">UPL — Upload validation</a></h2>
+<p><strong>Preconditions:</strong> patient is uploading files to an active consultation.
+<strong>Module chapter:</strong> <a href="../17_media_upload_and_validation.html">17 Media Upload</a> · <strong>Source:</strong> S1 §4.8 (pp. 8–9), S2 F09 (p. 12)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Actor</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>UPL-01</code></td><td>Accept approved document/image formats only; disable video upload.</td><td>Patient</td><td>Video rejected; unapproved format rejected. Format list blocked on <code>OI-13</code>.</td><td><code>[C]</code></td></tr>
+<tr><td><code>UPL-02</code></td><td>Run automated pornographic-content check.</td><td>System</td><td>Every approved-format file is checked. Provider blocked on <code>OI-13</code>.</td><td><code>[C]</code></td></tr>
+<tr><td><code>UPL-03</code></td><td>If an adult clinical image is flagged, ask the patient to confirm medical relevance; no manual review.</td><td>Patient</td><td>Confirm → accepted; decline → that file rejected; no human queue.</td><td><code>[C]</code></td></tr>
+<tr><td><code>UPL-04</code></td><td>Reject inappropriate file individually; other valid files proceed.</td><td>System</td><td>Batch of N with 1 bad → N−1 accepted.</td><td><code>[C]</code></td></tr>
+<tr><td><code>UPL-05</code></td><td>Do not build under-18 media detection/enforcement until the client decides.</td><td>—</td><td><strong>Blocked</strong> — <code>OI-02</code>.</td><td><code>[P]</code></td></tr>
+<tr><td><code>UPL-06</code></td><td>Client must list allowed formats and file-size limits.</td><td>Client</td><td><strong>Blocked</strong> — <code>OI-13</code>.</td><td><code>[P]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="not--notifications"><a class="header" href="#not--notifications">NOT — Notifications</a></h2>
+<p><strong>Module chapter:</strong> <a href="../20_notifications_and_emails.html">20 Notifications</a> · <strong>Source:</strong> S1 §4.9 (pp. 9–10)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Event → recipient</th><th>Channel</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NOT-01</code></td><td>New doctor registered → Deepak Rohella</td><td>In-software/browser</td><td>One per registration</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-02</code></td><td>NMC verification rejected with reason → doctor</td><td>In-software/browser; after-deletion delivery pending</td><td><strong>Blocked</strong> — <code>OI-05</code></td><td><code>[C]/[P]</code></td></tr>
+<tr><td><code>NOT-03</code></td><td>Consultation activated → doctor</td><td>In-software/browser</td><td>Exactly once per activation</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-04</code></td><td>Payment failed, prebuilt clarification message → patient</td><td>In-software/browser</td><td>Sent on Failed</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-05</code></td><td>Test requested → patient</td><td>In-software/browser</td><td>Sent on each test request</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-06</code></td><td>Prescription available → patient</td><td>In-software/browser</td><td>Sent when prescription sent</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-07</code></td><td>Auto-close after 7 days without upload → patient</td><td>In-app</td><td>Sent on auto-close</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-08</code></td><td>Bank details, onboarding fee, renewal reminders → doctor</td><td>In-software/browser</td><td>Sent per schedule (schedule partly pending)</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-09</code></td><td>Monthly ZIP → doctor and Deepak Sir</td><td><strong>Email</strong></td><td>Only email in the system</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-10</code></td><td>In-app list showing missed browser notifications at next login → all users</td><td>In-software</td><td>Provisional</td><td><code>[R]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="ret--retention-monthly-zip-and-ledger"><a class="header" href="#ret--retention-monthly-zip-and-ledger">RET — Retention, monthly ZIP and ledger</a></h2>
+<p><strong>Preconditions:</strong> consultation closed (for <code>RET-01</code>–<code>RET-05</code>).
+<strong>Module chapters:</strong> <a href="../18_document_retention_and_deletion.html">18 Retention</a>, <a href="../19_monthly_zip_and_reporting.html">19 Monthly ZIP</a> · <strong>Source:</strong> S1 §4.10 (pp. 10–11), S2 F06 (p. 9)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Actor</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>RET-01</code></td><td>Patient media access ends at closure.</td><td>Patient</td><td>After closure, patient cannot open uploaded media.</td><td><code>[C]</code></td></tr>
+<tr><td><code>RET-02</code></td><td>Doctor views media and doctor-generated documents for 7 days after closure.</td><td>Doctor</td><td>Accessible at day 6; not on dashboard after day 7.</td><td><code>[C]</code></td></tr>
+<tr><td><code>RET-03</code></td><td>Media deleted after the 7-day period.</td><td>System</td><td>Media unrecoverable from application storage after day 7 (backup policy <code>OI-04</code>).</td><td><code>[C]</code></td></tr>
+<tr><td><code>RET-04</code></td><td>Patient views/forwards/downloads doctor-generated PDF documents for 90 days; only doctor-generated documents.</td><td>Patient</td><td>Accessible within 90 days; not after. <strong>Blocked</strong> on start point <code>OI-03</code>.</td><td><code>[C]</code></td></tr>
+<tr><td><code>RET-05</code></td><td>Define 90-day period start point.</td><td>Client</td><td><strong>Blocked</strong> — <code>OI-03</code>.</td><td><code>[P]</code></td></tr>
+<tr><td><code>RET-06</code></td><td>Consultation ID and basic payment details remain in the backend ledger; media deletion does not delete the ledger.</td><td>System</td><td>Ledger entry present after media deletion.</td><td><code>[C]</code></td></tr>
+<tr><td><code>RET-07</code></td><td>Generate separate one-ZIP-per-doctor packages on the 2nd of every month.</td><td>System</td><td>N active doctors → N ZIPs.</td><td><code>[C]</code></td></tr>
+<tr><td><code>RET-08</code></td><td>ZIP contains doctor-generated documents from preceding-month closed consultations plus consultation/payment ledger.</td><td>System</td><td>Only closed-in-preceding-month consultations; ledger included.</td><td><code>[C]</code></td></tr>
+<tr><td><code>RET-09</code></td><td>Email ZIP to the respective doctor and Deepak Sir.</td><td>System</td><td>Two recipients per ZIP.</td><td><code>[C]</code></td></tr>
+<tr><td><code>RET-10</code></td><td>No ZIP/email/reminder if the doctor did not use the application in the preceding month.</td><td>System</td><td>Inactive doctor receives nothing. Definition of “used” is <code>HOI-04</code>.</td><td><code>[C]</code></td></tr>
+<tr><td><code>RET-11</code></td><td>Define backup and audit retention policy.</td><td>Client</td><td><strong>Blocked</strong> — <code>OI-04</code>.</td><td><code>[P]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="dce--data-collection-and-directory-engine"><a class="header" href="#dce--data-collection-and-directory-engine">DCE — Data Collection and Directory Engine</a></h2>
+<p><strong>Scope pending (<code>OI-14</code>).</strong> Not part of the core consultation release gates.
+<strong>Module chapter:</strong> <a href="../20a_data_collection_engine.html">20a DCE</a> · <strong>Source:</strong> S1 §4.11 (pp. 10–11)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>DCE-01</code></td><td>If collection stops partway, resume from the last saved checkpoint without restarting or losing data.</td><td>Interrupted run resumes; no record lost or duplicated.</td><td><code>[C]</code></td></tr>
+<tr><td><code>DCE-02</code></td><td>A provider found in several searches is stored once; repeat finds update the existing record.</td><td>Second find updates, does not insert.</td><td><code>[C]</code></td></tr>
+<tr><td><code>DCE-03</code></td><td>Searches for different regions/dates accumulate without overwriting earlier records.</td><td>Earlier records still present after new search.</td><td><code>[C]</code></td></tr>
+<tr><td><code>DCE-04</code></td><td>Every record retains source and collection date.</td><td>Both fields populated on every record.</td><td><code>[C]</code></td></tr>
+<tr><td><code>DCE-05</code></td><td>Duplicate matching key uses normalised name, address and contact details.</td><td>Provisional.</td><td><code>[R]</code></td></tr>
+<tr><td><code>DCE-06</code></td><td>Collection uses only sources permitted under their terms of use.</td><td>Provisional; legal review.</td><td><code>[R]</code></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="ops--backend-operations"><a class="header" href="#ops--backend-operations">OPS — Backend operations</a></h2>
+<p><strong>Module chapter:</strong> <a href="../20b_backend_operations.html">20b Backend Operations</a> · <strong>Source:</strong> S1 §4.12 (pp. 12–13)</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Requirement</th><th>Acceptance criteria</th><th>Status</th></tr>
+</thead>
+<tbody>
+<tr><td><code>OPS-01</code></td><td>Backend verifier has a new-registration list with NMC status and can mark verified/rejected with reason.</td><td>Provisional.</td><td><code>[R]</code></td></tr>
+<tr><td><code>OPS-02</code></td><td>Backend queue of Under verification payments for manual look-over.</td><td>Every Under verification payment appears until resolved.</td><td><code>[C]</code></td></tr>
+<tr><td><code>OPS-03</code></td><td>Backend provides ledger read access to the platform owner.</td><td>Provisional.</td><td><code>[R]</code></td></tr>
+<tr><td><code>OPS-04</code></td><td>Sensitive backend actions written to an audit log.</td><td>Provisional (but see <code>NFR-07</code> <code>[C]</code>).</td><td><code>[R]</code></td></tr>
+</tbody>
+</table>
+</div>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../srs/01_business_rules.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../srs/03_non_functional_requirements.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../srs/01_business_rules.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../srs/03_non_functional_requirements.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+        <!-- Livereload script (if served using the cli tool) -->
+        <script>
+            const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsAddress = wsProtocol + "//" + location.host + "/" + "__livereload";
+            const socket = new WebSocket(wsAddress);
+            socket.onmessage = function (event) {
+                if (event.data === "reload") {
+                    socket.close();
+                    location.reload();
+                }
+            };
+
+            window.onbeforeunload = function() {
+                socket.close();
+            }
+        </script>
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-09f2665d.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../mermaid-eefea253.min.js"></script>
+        <script src="../mermaid-init-53b67c53.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

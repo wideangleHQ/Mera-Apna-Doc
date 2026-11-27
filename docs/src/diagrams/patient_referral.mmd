@@ -1,0 +1,14 @@
+flowchart TD
+  A(["Doctor generates referral link<br/>with embedded doctor code (REF-01)"]) --> B["Doctor shares link, usually by prewritten WhatsApp message<br/>English + doctor-selected languages (REF-06)"]
+  B --> C["Patient opens link"]
+  C --> D["Doctor code autofilled and locked (REF-02)"]
+  D --> E["Patient enters mobile number (REF-03)"]
+  E --> AU["Patient authentication<br/>method pending (REF-07 · OI-10)"]
+  AU --> F["Profile created or opened"]
+  F --> H["Start new consultation (REF-04)<br/>no approval list · no consent step"]
+  H --> I{"Doctor accepting new consultations?<br/>not in buffer / hard pause"}
+  I -- No --> J["Pop-up: Currently Unavailable<br/>consultation not started (REF-05)"]
+  I -- Yes --> K["Payment screen: ₹101 via Razorpay"]
+  K --> P[["Patient payment flow"]]
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class AU pending

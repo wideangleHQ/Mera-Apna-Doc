@@ -1,0 +1,58 @@
+erDiagram
+  DOCTOR ||--o{ CONSULTATION : attends
+  CONSULTATION ||--o{ PAYMENT : "paid by"
+  DOCTOR ||--o{ SUBSCRIPTION : holds
+  SUBSCRIPTION ||--o{ PAYMENT : "paid by"
+  CONSULTATION ||--o| LEDGER_ENTRY : "recorded in"
+  DOCTOR ||--o{ MONTHLY_PACKAGE : receives
+  DOCTOR {
+    concept id
+    concept name
+    concept department
+    concept mobile
+    concept email
+    concept registration_number
+    concept state_authority
+    concept signature
+    concept photo
+    concept bank_details
+    concept password_hash
+    concept status
+    concept trial_and_plan_dates
+  }
+  SUBSCRIPTION {
+    concept doctor_id
+    concept fee_type
+    concept period
+    concept due_date
+    concept buffer_end
+    concept state
+  }
+  PAYMENT {
+    concept consultation_or_subscription_id
+    concept amount
+    concept gateway_reference
+    concept gateway_status_code
+    concept state
+    concept timestamps
+  }
+  CONSULTATION {
+    concept unique_id
+    concept doctor
+    concept patient
+    concept family_member
+    concept status
+    concept closure_reason
+    concept created_and_closed_dates
+    concept seven_day_window_dates
+  }
+  LEDGER_ENTRY {
+    concept consultation_id
+    concept payment_details
+  }
+  MONTHLY_PACKAGE {
+    concept doctor_id
+    concept month
+    concept file_reference
+    concept emailed_time
+  }

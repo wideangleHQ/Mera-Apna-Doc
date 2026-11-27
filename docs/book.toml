@@ -1,0 +1,27 @@
+[book]
+title = "MeraApnaDoc — Technical Documentation"
+authors = ["WideAngle Media & Technologies"]
+description = "Software engineering handbook for the MeraApnaDoc doctor–patient consultation platform."
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[preprocessor.mermaid]
+command = "mdbook-mermaid"
+after = ["links"]
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"
+additional-css = ["theme/custom.css"]
+additional-js = ["mermaid.min.js", "mermaid-init.js"]
+
+[output.html.fold]
+enable = true
+level = 1
+
+[output.html.search]
+enable = true

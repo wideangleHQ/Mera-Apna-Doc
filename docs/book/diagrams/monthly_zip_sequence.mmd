@@ -1,0 +1,27 @@
+sequenceDiagram
+  autonumber
+  participant S as Scheduler
+  participant J as Monthly ZIP job
+  participant DB as Database
+  participant FS as File storage
+  participant E as Email service
+  actor D as Doctor
+  actor O as Deepak Sir
+  S->>J: Trigger on 2nd of month
+  J->>DB: List doctors
+  loop Each doctor independently
+    J->>DB: Activity in preceding month?
+    alt No activity
+      J->>J: Skip, no ZIP, email or reminder (RET-10)
+    else Active
+      J->>DB: Consultations closed in preceding month
+      J->>FS: Fetch doctor-generated documents
+      J->>DB: Consultation / payment ledger extract
+      J->>FS: Store ZIP for this doctor only (RET-07)
+      J->>DB: Record monthly package - doctor, month, file reference
+      J->>E: Send ZIP (RET-09)
+      E-->>D: Email with ZIP
+      E-->>O: Email with ZIP
+      J->>DB: Record emailed time
+    end
+  end

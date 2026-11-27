@@ -1,0 +1,19 @@
+flowchart TD
+  S(["Scheduler: 2nd of every month<br/>time and timezone not specified"]) --> L["Take next doctor, processed independently"]
+  L --> Q{"Doctor used the app in preceding month?<br/>definition pending (HOI-04)"}
+  Q -- No --> N["No ZIP · no email · no reminder (RET-10)"]
+  Q -- Yes --> C["Collect doctor-generated documents of this doctor's<br/>consultations closed in the preceding month"]
+  C --> LG["Add consultation / payment ledger (RET-08)"]
+  LG --> Z["Create ONE ZIP for this doctor only (RET-07)"]
+  Z --> E["Email ZIP to doctor and Deepak Sir (RET-09)"]
+  E --> OK{"Sent?"}
+  OK -- No --> RT["Retry and log<br/>recommendation (NFR-10)"]
+  RT --> E
+  OK -- Yes --> NX{"More doctors?"}
+  N --> NX
+  NX -- Yes --> L
+  NX -- No --> DONE(["Run complete"])
+  classDef rec fill:#ede9fe,stroke:#8b5cf6,stroke-dasharray:5 5,color:#1f2937
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class RT rec
+  class Q pending

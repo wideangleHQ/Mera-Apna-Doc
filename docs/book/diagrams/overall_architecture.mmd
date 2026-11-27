@@ -1,0 +1,61 @@
+flowchart TB
+  subgraph Clients["Clients — mobile-first responsive web (NFR-11)"]
+    PUI["Patient interface<br/>English + selected language"]
+    DUI["Doctor interface<br/>English only"]
+    BOI["Backend operations interface<br/>verifier · platform owner"]
+  end
+  subgraph Backend["Backend services — logical components, stack not yet specified"]
+    REF["Referral & patient entry"]
+    CON["Consultation engine"]
+    PAY["Payment verification<br/>& look-over"]
+    SUB["Subscription & availability"]
+    UPL["Upload validation"]
+    DOCG["Document generation<br/>prescription PDFs"]
+    LNG["Patient-language output"]
+    NOTI["Notification service"]
+    SCH["Scheduler<br/>timers · retention · monthly ZIP"]
+    LED["Ledger"]
+    AUD["Audit log"]
+  end
+  subgraph Data["Data stores — encrypted at rest (NFR-01)"]
+    DB[("Application database")]
+    FS[("File storage<br/>media + documents + ZIPs")]
+  end
+  subgraph Ext["External"]
+    RZP["Razorpay"]
+    CCS["Content-check service"]
+    EML["Email service"]
+  end
+  DCE["Data Collection & Directory Engine<br/>separate from application layer · scope pending"]
+  PUI --> REF
+  PUI --> CON
+  PUI --> UPL
+  DUI --> CON
+  DUI --> SUB
+  BOI --> PAY
+  BOI --> LED
+  REF --> SUB
+  REF --> PAY
+  PAY <--> RZP
+  PAY --> CON
+  PAY --> LED
+  CON --> DOCG
+  DOCG --> LNG
+  UPL --> CCS
+  CON --> NOTI
+  PAY --> NOTI
+  SUB --> NOTI
+  SCH --> CON
+  SCH --> SUB
+  SCH --> FS
+  SCH --> EML
+  CON --> DB
+  SUB --> DB
+  LED --> DB
+  AUD --> DB
+  UPL --> FS
+  DOCG --> FS
+  PAY --> AUD
+  CON --> AUD
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class DCE,LNG pending

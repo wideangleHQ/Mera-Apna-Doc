@@ -1,0 +1,21 @@
+flowchart LR
+  subgraph STG["Staging environment (NFR-13)"]
+    SA["Application layer"]
+    SD[("Staging data")]
+  end
+  subgraph PRD["Production environment (NFR-13)"]
+    PA["Application layer"]
+    PS["Scheduler"]
+    PD[("Database + file storage<br/>encrypted at rest (NFR-01)")]
+  end
+  subgraph DCEENV["Data Collection Engine — runs separately (NFR-13)"]
+    DE["DCE workers"]
+    DD[("Provider records")]
+  end
+  SA --> SD
+  PA --> PD
+  PS --> PD
+  DE --> DD
+  STACK["Technology stack and hosting:<br/>to be provided"]
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class STACK pending

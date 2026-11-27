@@ -1,0 +1,27 @@
+sequenceDiagram
+  autonumber
+  participant BE as MeraApnaDoc backend
+  participant Q as Under-verification queue
+  actor V as Backend verifier
+  participant RZP as Razorpay
+  participant N as Notification service
+  actor P as Patient
+  actor D as Doctor
+  BE->>Q: Payment enters UNDER_VERIFICATION (PAY-05)
+  V->>Q: Open queue (OPS-02)
+  V->>BE: Request authoritative status
+  BE->>RZP: Fetch payment status
+  RZP-->>BE: Gateway backend status code
+  alt Paid
+    BE->>BE: SUCCESSFUL, idempotent activation (PAY-06, PAY-07)
+    BE->>N: Consultation activated
+    N-->>D: NOT-03
+    BE-->>P: UI shows Successful
+  else Failed
+    BE->>BE: FAILED
+    BE->>N: Clarification message
+    N-->>P: NOT-04, safe retry
+  else Still unclear
+    BE->>Q: Remains UNDER_VERIFICATION
+    Note over BE,Q: Not specified in sources (HOI-01)
+  end

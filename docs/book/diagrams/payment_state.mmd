@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> INITIATED : patient starts ₹101 payment
+  INITIATED --> SUCCESSFUL : gateway status verified paid
+  INITIATED --> FAILED : failed or abandoned
+  INITIATED --> UNDER_VERIFICATION : delayed or unclear
+  UNDER_VERIFICATION --> SUCCESSFUL : look-over, gateway says paid
+  UNDER_VERIFICATION --> FAILED : look-over, gateway says failed
+  SUCCESSFUL --> [*] : consultation activated
+  FAILED --> [*] : safe retry starts a new attempt
+  note right of UNDER_VERIFICATION : Consultation must NOT activate here

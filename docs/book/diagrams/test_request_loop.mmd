@@ -1,0 +1,13 @@
+flowchart TD
+  A["Doctor requests tests<br/>with or without prescription"] --> B["Patient notified in-software (NOT-05)"]
+  B --> W["7-day upload window opens<br/>start point pending (CON-13)"]
+  W --> U{"Results uploaded within 7 days?"}
+  U -- No --> AC["Auto-close consultation (CON-07)<br/>patient notified in app (NOT-07)"]
+  U -- Yes --> R["Doctor reviews results (CON-06)"]
+  R --> M{"Additional tests needed?"}
+  M -- Yes --> AT["Request additional tests<br/>same consultation / file"]
+  AT --> RS["Does the 7-day window restart?<br/>pending (CON-13)"]
+  RS --> B
+  M -- No --> RX["Prepare final prescription"]
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class W,RS pending

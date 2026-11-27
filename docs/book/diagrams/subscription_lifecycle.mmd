@@ -1,0 +1,16 @@
+stateDiagram-v2
+  [*] --> TRIAL : registration, 30 days
+  TRIAL --> ACTIVE : onboarding fee and plan paid (timing pending SUB-08)
+  TRIAL --> HARD_PAUSED : onboarding fee unpaid (unconfirmed SUB-10)
+  ACTIVE --> ACTIVE : renewal paid by deadline
+  ACTIVE --> BUFFER : renewal missed at deadline
+  BUFFER --> ACTIVE : dues paid within 1 day
+  BUFFER --> HARD_PAUSED : unpaid after 1 day
+  HARD_PAUSED --> ACTIVE : dues paid
+  TRIAL --> DELETED : NMC rejected
+  ACTIVE --> DELETED : NMC rejected
+  BUFFER --> DELETED : NMC rejected
+  HARD_PAUSED --> DELETED : NMC rejected
+  DELETED --> [*]
+  note right of BUFFER : New consultations blocked, existing continue
+  note right of HARD_PAUSED : New consultations blocked, existing may finish

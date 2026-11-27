@@ -1,0 +1,22 @@
+erDiagram
+  DOCTOR ||--o{ CONSULTATION : attends
+  PATIENT ||--o{ FAMILY_MEMBER : adds
+  PATIENT ||--o{ CONSULTATION : starts
+  FAMILY_MEMBER |o--o{ CONSULTATION : "is subject of"
+  CONSULTATION ||--o{ SUBMISSION_AND_FILES : contains
+  CONSULTATION ||--o{ TEST_REQUEST : has
+  CONSULTATION ||--o{ PRESCRIPTION : "has versions"
+  CONSULTATION ||--o{ PAYMENT : "paid by"
+  DOCTOR ||--o{ SUBSCRIPTION : holds
+  SUBSCRIPTION ||--o{ PAYMENT : "paid by"
+  CONSULTATION ||--o| LEDGER_ENTRY : "recorded in"
+  DOCTOR ||--o{ MONTHLY_PACKAGE : receives
+  NOTIFICATION {
+    concept recipient
+  }
+  AUDIT_LOG {
+    concept target
+  }
+  PROVIDER_RECORD {
+    concept source
+  }

@@ -1,0 +1,22 @@
+flowchart TD
+  A(["Consultation ACTIVE<br/>after verified payment"]) --> B["Patient selects or adds family member (CON-01)"]
+  B --> C["Patient submits problem, symptoms, supporting files (CON-02)<br/>each file passes upload validation"]
+  C --> D["Doctor reviews submission (CON-04)"]
+  D --> E{"Doctor decision"}
+  E -- "Tests, with or without prescription" --> T[["Test-request loop"]]
+  E -- "Prescription only" --> RX["Prepare prescription"]
+  E -- "No action needed" --> NA["No action needed – Close consult (CON-11)"]
+  T -- "No more tests" --> RX
+  T -- "No upload in 7 days" --> AC["Auto-close, patient notified in app (CON-07)"]
+  RX --> ADV["Add advice and follow-up (CON-08)"]
+  ADV --> ED["Review / edit in same file"]
+  ED --> SEND["Send prescription: English + selected language (CON-09)"]
+  SEND --> NP["Patient notified in-software (NOT-06)"]
+  NP --> END1["Doctor ends consultation, no confirmation (CON-11)"]
+  END1 --> CL(["CLOSED: retention workflow"])
+  NA --> CL
+  AC --> CL
+  REJ["Doctor rejects or cancels paid consultation"]
+  D -. "not allowed (BR-02)" .-> REJ
+  classDef blocked fill:#fee2e2,stroke:#ef4444,stroke-dasharray:3 3,color:#1f2937
+  class REJ blocked

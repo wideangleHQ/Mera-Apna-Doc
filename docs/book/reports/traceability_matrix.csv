@@ -1,0 +1,137 @@
+id,title,source_status,source_ref,chapter,diagram,operation,entity,test_case,test_status,implementation
+BR-01,"Patients do not self-register; entry via doctor referral link",[C],S1 §3 p.3–5; S2 F02 p.3,09_patient_referral_and_registration,patient_referral,OP-07;OP-08,PATIENT,TC-BR-01,Ready,Not verified
+BR-02,"No approval list; doctor cannot reject or cancel a paid consultation",[C],S1 §3 p.3–5; S2 F02 p.3; S2 F04 p.6,12_consultation_lifecycle,consultation_flow;doctor_dashboard,OP-18;OP-23,CONSULTATION,TC-BR-02,Ready,Not verified
+BR-03,"No patient or family-member consent step",[C],S1 §3 p.3–5; S2 §3.6 p.3,09_patient_referral_and_registration,patient_referral,OP-10,—,TC-BR-03,Ready,Not verified
+BR-04,"₹101 per new consultation via Razorpay to platform owner account",[C],S1 §3 p.3–5; S2 F02 p.3,11_payment_and_razorpay,patient_payment,OP-11,PAYMENT,TC-BR-04,Ready,Not verified
+BR-05,"Each family-member consultation is separate with its own ID",[C],S1 §3 p.3–5; S2 F07 p.10,10_patient_profiles_and_family,patient_profile_family,OP-10,CONSULTATION;FAMILY_MEMBER,TC-BR-05,Ready,Not verified
+BR-06,"Consultation activates only after verified payment success",[C],S1 §3 p.3–5; S2 F02 p.3,11_payment_and_razorpay,payment_state;patient_payment,OP-12,PAYMENT;CONSULTATION,TC-BR-06,Ready,Not verified
+BR-07,"Payment states Successful / Failed / Under verification shown distinctly",[C],S1 §3 p.3–5,11_payment_and_razorpay,payment_state,OP-13,PAYMENT,TC-BR-07,Ready,Not verified
+BR-08,"Delayed or unclear payments go to manual look-over; UI follows gateway status code",[C],S1 §3 p.3–5; S2 F02 p.3,11_payment_and_razorpay,payment_reconciliation,OP-14,PAYMENT,TC-BR-08,Ready,Not verified
+BR-09,"Failed payment sends prebuilt clarification message and permits safe retry",[C],S1 §3 p.3–5; S2 F02 p.3,11_payment_and_razorpay,patient_payment,OP-11;OP-13,PAYMENT;NOTIFICATION,TC-BR-09,Ready,Not verified
+BR-10,"Prevent duplicate payment processing and duplicate consultation creation",[C],S1 §3 p.3–5,11_payment_and_razorpay,consultation_creation_sequence,OP-12,PAYMENT;CONSULTATION,TC-BR-10,Ready,Not verified
+BR-11,"Doctors receive a 30-day free trial",[C],S1 §3 p.3–5; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_flow,OP-01,SUBSCRIPTION,TC-BR-11,Ready,Not verified
+BR-12,"₹2,000 onboarding fee is one-time; due day 30 after trial ends",[C],S1 §3 p.3–5; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_flow,OP-29,SUBSCRIPTION;PAYMENT,TC-BR-12,Ready,Not verified
+BR-13,"Recurring plans ₹1,500/3m · ₹3,000/6m · ₹6,000/12m",[C],S1 §3 p.3–5; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_flow,OP-28;OP-29,SUBSCRIPTION,TC-BR-13,Ready,Not verified
+BR-14,"Missed recurring payment gets 1-day buffer then hard pause",[C],S1 §3 p.3–5; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_lifecycle,JOB-05,SUBSCRIPTION,TC-BR-14,Ready,Not verified
+BR-15,"Buffer and hard pause block new consultations; existing continue; Currently Unavailable",[C],S1 §3 p.3–5; S2 F04 p.6,08_doctor_subscription_and_billing,subscription_lifecycle;patient_referral,OP-09,SUBSCRIPTION;CONSULTATION,TC-BR-15,Ready,Not verified
+BR-16,"Missing bank details trigger reminders only; never a hard pause",[C],S1 §3 p.3–5; S2 F05A p.7,07_doctor_registration,doctor_onboarding,JOB-06,DOCTOR;NOTIFICATION,TC-BR-16,Ready,Not verified
+BR-17,"NMC number and authority mandatory; no admin approval; usable during verification",[C],S1 §3 p.3–5; S2 F05A p.7,07_doctor_registration,doctor_onboarding,OP-01,DOCTOR,TC-BR-17,Ready,Not verified
+BR-18,"Rejected NMC verification: specific reason sent then account deleted",[C],S1 §3 p.3–5; S2 F05A p.7,07_doctor_registration,nmc_verification_state,OP-05,DOCTOR;NOTIFICATION;AUDIT_LOG,TC-BR-18,Blocked (OI-05),Not verified
+BR-19,"Test request opens 7-day upload window; no upload auto-closes with in-app notice",[C],S1 §3 p.3–5; S2 F03 p.4,15_test_requests_and_followups,test_request_loop,OP-20;JOB-01,CONSULTATION;TEST_REQUEST,TC-BR-19,Blocked (OI-06),Not verified
+BR-20,"No closure confirmation; close by doctor end / no-action / auto-close",[C],S1 §3 p.3–5; S2 F03 p.5,12_consultation_lifecycle,consultation_lifecycle,OP-23;JOB-01,CONSULTATION,TC-BR-20,Ready,Not verified
+BR-21,"Doctor views documents and media 7 days after closure; media then deleted",[C],S1 §3 p.3–5; S2 F06 p.9,18_document_retention_and_deletion,document_retention,JOB-02,SUBMISSION_AND_FILES;PRESCRIPTION,TC-BR-21,Ready,Not verified
+BR-22,"Patient accesses doctor-generated PDFs 90 days; no patient media after closure",[C],S1 §3 p.3–5; S2 F06 p.9,18_document_retention_and_deletion,document_retention,OP-26;JOB-03,PRESCRIPTION,TC-BR-22,Blocked (OI-03),Not verified
+BR-23,"Consultation ID and basic payment details remain in ledger after media deletion",[C],S1 §3 p.3–5; S2 F06 p.9,18_document_retention_and_deletion,document_retention,JOB-02,LEDGER_ENTRY,TC-BR-23,Ready,Not verified
+BR-24,"Monthly ZIP per doctor on the 2nd; preceding-month closed consultations; no activity no ZIP",[C],S1 §3 p.3–5; S2 F06 p.9,19_monthly_zip_and_reporting,monthly_zip_process,JOB-04,MONTHLY_PACKAGE;LEDGER_ENTRY,TC-BR-24,Ready,Not verified
+BR-25,"Language on patient side only; doctors write English; bilingual prescription",[C],S1 §3 p.3–5; S2 F08 p.11,16_multilingual_system,multilingual_workflow,OP-27;OP-22,PATIENT;PRESCRIPTION,TC-BR-25,Ready,Not verified
+BR-26,"Only approved formats; inappropriate files rejected individually",[C],S1 §3 p.3–5; S2 F09 p.12,17_media_upload_and_validation,media_validation,OP-16,SUBMISSION_AND_FILES,TC-BR-26,Blocked (OI-13),Not verified
+BR-27,"Under-18 media handling on hold",[P],S1 §3 p.3–5; S2 §11.4 p.12,17_media_upload_and_validation,media_validation,—,—,TC-BR-27,Blocked (OI-02),Not verified
+REG-01,"Registration form with listed fields; Dr. prefix added automatically",[C],S1 §4.1 p.3–5; S2 F05A p.7,07_doctor_registration,doctor_onboarding,OP-01,DOCTOR,TC-REG-01,Blocked (OI-16 department list),Not verified
+REG-02,"Registration number and state/authority mandatory",[C],S1 §4.1 p.3–5; S2 F05A p.7,07_doctor_registration,doctor_onboarding,OP-01,DOCTOR,TC-REG-02,Ready,Not verified
+REG-03,"Doctor can review and edit form before submitting",[C],S1 §4.1 p.3–5; S2 F05A p.7,07_doctor_registration,doctor_onboarding,OP-01,DOCTOR,TC-REG-03,Ready,Not verified
+REG-04,"Collect bank details; reminders until provided; no hard pause",[C],S1 §4.1 p.3–5; S2 F05A p.7,07_doctor_registration,doctor_onboarding,OP-04;JOB-06,DOCTOR;NOTIFICATION,TC-REG-04,Ready,Not verified
+REG-05,"Doctor can use app immediately; no admin approval",[C],S1 §4.1 p.3–5; S2 F05A p.7,07_doctor_registration,doctor_registration_sequence,OP-01,DOCTOR,TC-REG-05,Ready,Not verified
+REG-06,"Notify Deepak Rohella in software for every new registration",[C],S1 §4.1 p.3–5; S2 F05A p.7,07_doctor_registration,doctor_registration_sequence,OP-01,NOTIFICATION,TC-REG-06,Ready,Not verified
+REG-07,"Backend verifier verifies NMC online and records result",[C],S1 §4.1 p.3–5; S2 F05A p.7,07_doctor_registration,doctor_registration_sequence,OP-05,DOCTOR;AUDIT_LOG,TC-REG-07,Ready,Not verified
+REG-08,"If rejected notify specific reason then delete account",[C],S1 §4.1 p.3–5; S2 F05A p.7,07_doctor_registration,nmc_verification_state,OP-05,DOCTOR;NOTIFICATION,TC-REG-08,Blocked (OI-05),Not verified
+REG-09,"Define delivery of rejection reason after account deletion",[P],S1 §4.1 p.3–5; S2 Review p.13,07_doctor_registration,nmc_verification_state,—,NOTIFICATION,TC-REG-09,Blocked (OI-05),Not verified
+REG-10,"Doctor login with mobile number and password; password reset available",[C],S1 §4.1 p.3–5; S2 F04 p.6,06_authentication_and_security,doctor_dashboard,OP-02;OP-03,DOCTOR,TC-REG-10,Ready,Not verified
+SUB-01,"Start 30-day free trial at registration",[C],S1 §4.2 p.6–7; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_flow,OP-01,SUBSCRIPTION,TC-SUB-01,Ready,Not verified
+SUB-02,"Reminders before one-time ₹2,000 fee due day 30 after trial ends",[C],S1 §4.2 p.6–7; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_flow,JOB-06,SUBSCRIPTION;NOTIFICATION,TC-SUB-02,Provisional (OI-08 timing),Not verified
+SUB-03,"Offer 3- 6- and 12-month plans separate from onboarding fee",[C],S1 §4.2 p.6–7; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_flow,OP-28,SUBSCRIPTION,TC-SUB-03,Ready,Not verified
+SUB-04,"Doctor payment failure shows clear status and safe retry",[C],S1 §4.2 p.6–7; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_flow,OP-29,PAYMENT,TC-SUB-04,Blocked (OI-07 gateway),Not verified
+SUB-05,"Missed renewal: 1-day buffer then hard pause",[C],S1 §4.2 p.6–7; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_lifecycle,JOB-05,SUBSCRIPTION,TC-SUB-05,Ready,Not verified
+SUB-06,"Buffer/hard pause: block new; existing finish; Currently Unavailable",[C],S1 §4.2 p.6–7; S2 F04 p.6,08_doctor_subscription_and_billing,subscription_lifecycle,OP-09,SUBSCRIPTION;CONSULTATION,TC-SUB-06,Ready,Not verified
+SUB-07,"Restore normal service when dues are paid",[C],S1 §4.2 p.6–7; S2 F05B p.8,08_doctor_subscription_and_billing,subscription_lifecycle,OP-29;JOB-05,SUBSCRIPTION,TC-SUB-07,Ready,Not verified
+SUB-08,"Define recurring-plan activation date",[P],S1 §4.2 p.6–7; S2 Review p.13,08_doctor_subscription_and_billing,subscription_lifecycle,—,SUBSCRIPTION,TC-SUB-08,Blocked (OI-01),Not verified
+SUB-09,"Define onboarding-fee buffer and doctor payment gateway",[P],S1 §4.2 p.6–7; S2 Review p.13,08_doctor_subscription_and_billing,subscription_flow,—,SUBSCRIPTION;PAYMENT,TC-SUB-09,Blocked (OI-07),Not verified
+SUB-10,"Confirm day-45 reminder and unpaid onboarding hard pause",[P],S1 §4.2 p.6–7; S2 §7.2 p.8,08_doctor_subscription_and_billing,subscription_flow,—,SUBSCRIPTION,TC-SUB-10,Blocked (OI-08),Not verified
+REF-01,"Doctor generates referral link with doctor code; shares via WhatsApp message",[C],S1 §4.3 p.6–7; S2 F02 p.3,09_patient_referral_and_registration,patient_referral_sequence,OP-06,DOCTOR,TC-REF-01,Blocked (OI-16 wording),Not verified
+REF-02,"Doctor code autofilled from link and not editable",[C],S1 §4.3 p.6–7; S2 F02 p.3,09_patient_referral_and_registration,patient_referral,OP-07,DOCTOR,TC-REF-02,Ready,Not verified
+REF-03,"Patient enters mobile number creating or opening profile",[C],S1 §4.3 p.6–7; S2 F02 p.3,09_patient_referral_and_registration,patient_referral,OP-08,PATIENT,TC-REF-03,Ready,Not verified
+REF-04,"Patient starts consultation directly without approval list",[C],S1 §4.3 p.6–7; S2 F02 p.3,09_patient_referral_and_registration,patient_referral,OP-10,CONSULTATION,TC-REF-04,Ready,Not verified
+REF-05,"Buffer/hard pause shows Currently Unavailable and blocks start",[C],S1 §4.3 p.6–7; S2 F02 p.3,09_patient_referral_and_registration,patient_referral,OP-09,SUBSCRIPTION,TC-REF-05,Ready,Not verified
+REF-06,"Referral invitation in English plus doctor-selected languages",[C],S1 §4.3 p.6–7; S2 F08 p.11,16_multilingual_system,multilingual_workflow,OP-06,DOCTOR,TC-REF-06,Ready,Not verified
+REF-07,"Define patient authentication after link opening",[P],S1 §4.3 p.6–7,06_authentication_and_security,patient_referral,OP-08,PATIENT,TC-REF-07,Blocked (OI-10),Not verified
+PAY-01,"Charge ₹101 per new consultation via Razorpay",[C],S1 §4.4 p.6–7; S2 F02 p.3,11_payment_and_razorpay,patient_payment,OP-11,PAYMENT,TC-PAY-01,Ready,Not verified
+PAY-02,"Verify payment server-side using gateway status before activation",[C],S1 §4.4 p.6–7; S2 F02 p.3,11_payment_and_razorpay,patient_payment,OP-12,PAYMENT,TC-PAY-02,Ready,Not verified
+PAY-03,"On verified success activate; unique ID; create/link profile; notify doctor",[C],S1 §4.4 p.6–7; S2 F02 p.3,11_payment_and_razorpay,consultation_creation_sequence,OP-12,CONSULTATION;PATIENT;NOTIFICATION,TC-PAY-03,Ready,Not verified
+PAY-04,"On failure show status; clarification message; safe retry",[C],S1 §4.4 p.6–7; S2 F02 p.3,11_payment_and_razorpay,patient_payment,OP-13;OP-11,PAYMENT;NOTIFICATION,TC-PAY-04,Ready,Not verified
+PAY-05,"Delayed/unclear becomes Under verification; hold; manual look-over",[C],S1 §4.4 p.6–7; S2 F02 p.3,11_payment_and_razorpay,payment_reconciliation,OP-13;OP-14,PAYMENT,TC-PAY-05,Ready,Not verified
+PAY-06,"After look-over move to Successful or Failed using gateway status code",[C],S1 §4.4 p.6–7; S2 F02 p.3,11_payment_and_razorpay,payment_reconciliation,OP-14,PAYMENT,TC-PAY-06,Ready,Not verified
+PAY-07,"Idempotent callback handling prevents duplicates",[C],S1 §4.4 p.6–7,11_payment_and_razorpay,consultation_creation_sequence,OP-12,PAYMENT;CONSULTATION,TC-PAY-07,Ready,Not verified
+PAY-08,"Record consultation ID and basic payment details in ledger",[C],S1 §4.4 p.6–7; S2 F06 p.9,11_payment_and_razorpay,patient_payment,OP-12,LEDGER_ENTRY,TC-PAY-08,Ready,Not verified
+PAY-09,"Document gateway status-code to UI-state mapping",[P],S1 §4.4 p.6–7; S2 §3.7 p.3,11_payment_and_razorpay,payment_state,OP-13,PAYMENT,TC-PAY-09,Blocked (OI-12),Not verified
+CON-01,"Patient selects or adds the person the consultation is for",[C],S1 §4.5 p.8–9; S2 F03 p.4,12_consultation_lifecycle,consultation_flow,OP-10;OP-24,CONSULTATION;FAMILY_MEMBER,TC-CON-01,Ready,Not verified
+CON-02,"Patient submits problem, symptoms and supporting documents",[C],S1 §4.5 p.8–9; S2 F03 p.4,12_consultation_lifecycle,consultation_flow,OP-15;OP-16,SUBMISSION_AND_FILES,TC-CON-02,Ready,Not verified
+CON-03,"Paid consultations appear directly as active on dashboard",[C],S1 §4.5 p.8–9; S2 F04 p.6,13_doctor_dashboard,doctor_dashboard,OP-18,CONSULTATION,TC-CON-03,Ready,Not verified
+CON-04,"Doctor reviews and chooses prescribe / tests / both",[C],S1 §4.5 p.8–9; S2 F03 p.4,12_consultation_lifecycle,consultation_flow,OP-19,CONSULTATION,TC-CON-04,Ready,Not verified
+CON-05,"Test request notifies patient and opens 7-day window",[C],S1 §4.5 p.8–9; S2 F03 p.4,15_test_requests_and_followups,test_request_sequence,OP-20,TEST_REQUEST;NOTIFICATION,TC-CON-05,Blocked (OI-06),Not verified
+CON-06,"Results reviewed; additional tests in same consultation/file",[C],S1 §4.5 p.8–9; S2 F03 p.4,15_test_requests_and_followups,test_request_loop,OP-20;OP-16,TEST_REQUEST,TC-CON-06,Ready,Not verified
+CON-07,"No upload within 7 days auto-closes and notifies patient in app",[C],S1 §4.5 p.8–9; S2 F03 p.4,15_test_requests_and_followups,test_request_loop,JOB-01,CONSULTATION;NOTIFICATION,TC-CON-07,Blocked (OI-06),Not verified
+CON-08,"Doctor adds advice/follow-up; review/edit prescription in same file",[C],S1 §4.5 p.8–9; S2 F03 p.5,14_prescriptions_and_clinical_documents,prescription_sequence,OP-21,PRESCRIPTION,TC-CON-08,Ready,Not verified
+CON-09,"Prescription delivered in English and selected language with notification",[C],S1 §4.5 p.8–9; S2 F03 p.5,14_prescriptions_and_clinical_documents,prescription_sequence,OP-22,PRESCRIPTION;NOTIFICATION,TC-CON-09,Blocked (OI-11),Not verified
+CON-10,"Patient views/downloads/shares PDF but cannot edit",[C],S1 §4.5 p.8–9; S2 F07 p.10,14_prescriptions_and_clinical_documents,prescription_sequence,OP-26,PRESCRIPTION,TC-CON-10,Ready,Not verified
+CON-11,"Doctor closes by End or No action needed without confirmation",[C],S1 §4.5 p.8–9; S2 F03 p.5,12_consultation_lifecycle,consultation_lifecycle,OP-23,CONSULTATION;AUDIT_LOG,TC-CON-11,Ready,Not verified
+CON-12,"Doctor handles many consultations, each separate record/status",[C],S1 §4.5 p.8–9; S2 F04 p.6,13_doctor_dashboard,doctor_dashboard,OP-18,CONSULTATION,TC-CON-12,Ready,Not verified
+CON-13,"Define 7-day window start and restart for additional tests",[P],S1 §4.5 p.8–9; S2 Review p.13,15_test_requests_and_followups,test_request_loop,—,TEST_REQUEST,TC-CON-13,Blocked (OI-06),Not verified
+PRO-01,"Permanent mobile-number-based patient profile",[C],S1 §4.6 p.8–9; S2 F07 p.10,10_patient_profiles_and_family,patient_profile_family,OP-08;OP-24,PATIENT,TC-PRO-01,Ready,Not verified
+PRO-02,"Add/select family members; each family consultation separate and paid",[C],S1 §4.6 p.8–9; S2 F07 p.10,10_patient_profiles_and_family,patient_profile_family,OP-24;OP-10,FAMILY_MEMBER;CONSULTATION,TC-PRO-02,Ready,Not verified
+PRO-03,"Patient can consult several doctors separately",[C],S1 §4.6 p.8–9; S2 F07 p.10,10_patient_profiles_and_family,patient_profile_family,OP-10,CONSULTATION,TC-PRO-03,Ready,Not verified
+PRO-04,"History shows doctor name/image, consultation ID, status",[C],S1 §4.6 p.8–9; S2 F07 p.10,10_patient_profiles_and_family,patient_profile_family,OP-25,CONSULTATION;DOCTOR,TC-PRO-04,Ready,Not verified
+PRO-05,"Patient cannot see doctor's full profile",[C],S1 §4.6 p.8–9; S2 F07 p.10,10_patient_profiles_and_family,patient_profile_family,OP-25,DOCTOR,TC-PRO-05,Ready,Not verified
+PRO-06,"Consult Again starts a fresh paid consultation",[C],S1 §4.6 p.8–9; S2 F07 p.10,10_patient_profiles_and_family,patient_profile_family,OP-10,CONSULTATION,TC-PRO-06,Ready,Not verified
+LANG-01,"Patient selects language; shown on patient side only",[C],S1 §4.7 p.8–9; S2 F08 p.11,16_multilingual_system,multilingual_workflow,OP-27,PATIENT,TC-LANG-01,Ready,Not verified
+LANG-02,"Doctors write clinical content in English only",[C],S1 §4.7 p.8–9; S2 F08 p.11,16_multilingual_system,multilingual_workflow,OP-21,PRESCRIPTION,TC-LANG-02,Ready,Not verified
+LANG-03,"Patient receives prescription in English and selected language",[C],S1 §4.7 p.8–9; S2 F08 p.11,16_multilingual_system,prescription_sequence,OP-22,PRESCRIPTION,TC-LANG-03,Blocked (OI-11),Not verified
+LANG-04,"Decide method for patient-language prescription",[P],S1 §4.7 p.8–9; S2 §10.4 p.11,16_multilingual_system,multilingual_workflow,—,PRESCRIPTION,TC-LANG-04,Blocked (OI-11),Not verified
+UPL-01,"Approved document/image formats only; video disabled",[C],S1 §4.8 p.8–9; S2 F09 p.12,17_media_upload_and_validation,media_validation,OP-16,SUBMISSION_AND_FILES,TC-UPL-01,Blocked (OI-13),Not verified
+UPL-02,"Automated pornographic-content check",[C],S1 §4.8 p.8–9; S2 F09 p.12,17_media_upload_and_validation,media_validation,OP-16,SUBMISSION_AND_FILES,TC-UPL-02,Blocked (OI-13 provider),Not verified
+UPL-03,"Flagged adult clinical image: patient confirms relevance; no manual review",[C],S1 §4.8 p.8–9; S2 F09 p.12,17_media_upload_and_validation,media_validation,OP-17,SUBMISSION_AND_FILES,TC-UPL-03,Ready,Not verified
+UPL-04,"Reject inappropriate file individually; others proceed",[C],S1 §4.8 p.8–9; S2 F09 p.12,17_media_upload_and_validation,media_validation,OP-16,SUBMISSION_AND_FILES,TC-UPL-04,Ready,Not verified
+UPL-05,"Do not build under-18 handling until client decides",[P],S1 §4.8 p.8–9; S2 §11.4 p.12,17_media_upload_and_validation,media_validation,—,—,TC-UPL-05,Blocked (OI-02),Not verified
+UPL-06,"Client to list allowed formats and size limits",[P],S1 §4.8 p.8–9,17_media_upload_and_validation,media_validation,—,—,TC-UPL-06,Blocked (OI-13),Not verified
+NOT-01,"New doctor registered → Deepak Rohella in-software",[C],S1 §4.9 p.9–10; S2 F05A p.7,20_notifications_and_emails,doctor_registration_sequence,OP-30,NOTIFICATION,TC-NOT-01,Ready,Not verified
+NOT-02,"NMC rejected with reason → doctor; delivery after deletion pending",[P],S1 §4.9 p.9–10; S2 F05A p.7,20_notifications_and_emails,doctor_registration_sequence,OP-30,NOTIFICATION,TC-NOT-02,Blocked (OI-05),Not verified
+NOT-03,"Consultation activated → doctor in-software",[C],S1 §4.9 p.9–10; S2 F02 p.3,20_notifications_and_emails,patient_payment,OP-30,NOTIFICATION,TC-NOT-03,Ready,Not verified
+NOT-04,"Payment failed clarification → patient in-software",[C],S1 §4.9 p.9–10; S2 F02 p.3,20_notifications_and_emails,patient_payment,OP-30,NOTIFICATION,TC-NOT-04,Ready,Not verified
+NOT-05,"Test requested → patient in-software",[C],S1 §4.9 p.9–10; S2 F03 p.4,20_notifications_and_emails,test_request_sequence,OP-30,NOTIFICATION,TC-NOT-05,Ready,Not verified
+NOT-06,"Prescription available → patient in-software",[C],S1 §4.9 p.9–10; S2 F03 p.5,20_notifications_and_emails,prescription_sequence,OP-30,NOTIFICATION,TC-NOT-06,Ready,Not verified
+NOT-07,"Auto-close after 7 days → patient in-app",[C],S1 §4.9 p.9–10; S2 F03 p.4,20_notifications_and_emails,test_request_sequence,OP-30,NOTIFICATION,TC-NOT-07,Blocked (OI-06),Not verified
+NOT-08,"Bank details / onboarding fee / renewal reminders → doctor in-software",[C],S1 §4.9 p.9–10; S2 F05A p.7,20_notifications_and_emails,subscription_flow,JOB-06,NOTIFICATION,TC-NOT-08,Provisional (OI-08),Not verified
+NOT-09,"Monthly ZIP → doctor and Deepak Sir by email",[C],S1 §4.9 p.9–10; S2 F06 p.9,20_notifications_and_emails,monthly_zip_sequence,JOB-04,MONTHLY_PACKAGE,TC-NOT-09,Ready,Not verified
+NOT-10,"In-app list of missed browser notifications at next login",[R],S1 §4.9 p.9–10,20_notifications_and_emails,—,OP-30,NOTIFICATION,TC-NOT-10,Provisional ([R]),Not verified
+RET-01,"Patient media access ends at closure",[C],S1 §4.10 p.10–11; S2 F06 p.9,18_document_retention_and_deletion,document_retention,OP-19,SUBMISSION_AND_FILES,TC-RET-01,Ready,Not verified
+RET-02,"Doctor views media and generated documents 7 days after closure",[C],S1 §4.10 p.10–11; S2 F06 p.9,18_document_retention_and_deletion,document_retention,OP-18;OP-19;JOB-02,SUBMISSION_AND_FILES;PRESCRIPTION,TC-RET-02,Ready,Not verified
+RET-03,"Media deleted after 7-day period",[C],S1 §4.10 p.10–11; S2 F06 p.9,18_document_retention_and_deletion,media_retention_state,JOB-02,SUBMISSION_AND_FILES;AUDIT_LOG,TC-RET-03,Ready,Not verified
+RET-04,"Patient views/forwards/downloads doctor-generated PDFs for 90 days",[C],S1 §4.10 p.10–11; S2 F06 p.9,18_document_retention_and_deletion,document_retention,OP-26;JOB-03,PRESCRIPTION,TC-RET-04,Blocked (OI-03),Not verified
+RET-05,"Define 90-day period start point",[P],S1 §4.10 p.10–11; S2 Review p.13,18_document_retention_and_deletion,document_retention,—,PRESCRIPTION,TC-RET-05,Blocked (OI-03),Not verified
+RET-06,"Ledger keeps consultation ID and basic payment details after media deletion",[C],S1 §4.10 p.10–11; S2 F06 p.9,18_document_retention_and_deletion,document_retention,JOB-02,LEDGER_ENTRY,TC-RET-06,Ready,Not verified
+RET-07,"One ZIP per doctor on the 2nd of every month",[C],S1 §4.10 p.10–11; S2 F06 p.9,19_monthly_zip_and_reporting,monthly_zip_process,JOB-04,MONTHLY_PACKAGE,TC-RET-07,Ready,Not verified
+RET-08,"ZIP holds preceding-month closed-consultation documents plus ledger",[C],S1 §4.10 p.10–11; S2 F06 p.9,19_monthly_zip_and_reporting,monthly_zip_process,JOB-04,MONTHLY_PACKAGE;LEDGER_ENTRY;PRESCRIPTION,TC-RET-08,Ready,Not verified
+RET-09,"Email ZIP to doctor and Deepak Sir",[C],S1 §4.10 p.10–11; S2 F06 p.9,19_monthly_zip_and_reporting,monthly_zip_sequence,JOB-04,MONTHLY_PACKAGE,TC-RET-09,Ready,Not verified
+RET-10,"No ZIP / email / reminder if doctor inactive in preceding month",[C],S1 §4.10 p.10–11; S2 F06 p.9,19_monthly_zip_and_reporting,monthly_zip_process,JOB-04,MONTHLY_PACKAGE,TC-RET-10,Provisional (HOI-04),Not verified
+RET-11,"Define backup and audit retention policy",[P],S1 §4.10 p.10–11; S2 Review p.13,18_document_retention_and_deletion,document_retention,—,AUDIT_LOG,TC-RET-11,Blocked (OI-04),Not verified
+DCE-01,"Resume collection from last checkpoint without data loss",[C],S1 §4.11 p.10–11,20a_data_collection_engine,—,JOB-08,PROVIDER_RECORD,TC-DCE-01,Blocked (OI-14 scope),Not verified
+DCE-02,"Duplicate provider stored once; repeat finds update record",[C],S1 §4.11 p.10–11,20a_data_collection_engine,—,JOB-08,PROVIDER_RECORD,TC-DCE-02,Blocked (OI-14 scope),Not verified
+DCE-03,"Searches across regions/dates accumulate without overwrite",[C],S1 §4.11 p.10–11,20a_data_collection_engine,—,JOB-08,PROVIDER_RECORD,TC-DCE-03,Blocked (OI-14 scope),Not verified
+DCE-04,"Every record keeps source and collection date",[C],S1 §4.11 p.10–11,20a_data_collection_engine,—,JOB-08,PROVIDER_RECORD,TC-DCE-04,Blocked (OI-14 scope),Not verified
+DCE-05,"Duplicate key on normalised name/address/contact",[R],S1 §4.11 p.10–11,20a_data_collection_engine,—,JOB-08,PROVIDER_RECORD,TC-DCE-05,Provisional ([R]),Not verified
+DCE-06,"Use only sources permitted by terms of use",[R],S1 §4.11 p.10–11,20a_data_collection_engine,—,JOB-08,PROVIDER_RECORD,TC-DCE-06,Provisional ([R]),Not verified
+OPS-01,"Verifier list of new registrations with NMC status and mark verified/rejected",[R],S1 §4.12 p.12–13,20b_backend_operations,doctor_registration_sequence,OP-05,DOCTOR,TC-OPS-01,Provisional ([R]),Not verified
+OPS-02,"Backend queue of Under verification payments",[C],S1 §4.12 p.12–13,20b_backend_operations,payment_reconciliation,OP-14,PAYMENT,TC-OPS-02,Ready,Not verified
+OPS-03,"Ledger read access for platform owner",[R],S1 §4.12 p.12–13,20b_backend_operations,—,OP-31,LEDGER_ENTRY,TC-OPS-03,Provisional ([R]),Not verified
+OPS-04,"Sensitive backend actions written to audit log",[R],S1 §4.12 p.12–13,20b_backend_operations,request_lifecycle,OP-32,AUDIT_LOG,TC-OPS-04,Provisional ([R]),Not verified
+NFR-01,"HTTPS/TLS for all traffic; data and files encrypted at rest",[C],S1 §5 p.12–13,28_security_and_privacy,request_lifecycle,All,All,TC-NFR-01,Ready,Not verified
+NFR-02,"Role-based access: own patients / own records only",[C],S1 §5 p.12–13,05_user_roles_and_permissions,request_lifecycle,All,All,TC-NFR-02,Ready,Not verified
+NFR-03,"Modern salted password hashing",[R],S1 §5 p.12–13,06_authentication_and_security,—,OP-01;OP-02,DOCTOR,TC-NFR-03,Provisional ([R]),Not verified
+NFR-04,"Signed payment callbacks; no card data stored",[R],S1 §5 p.12–13,11_payment_and_razorpay,patient_payment,OP-12,PAYMENT,TC-NFR-04,Provisional ([R]),Not verified
+NFR-05,"Passkey rule predictable; link expiry / binding / OTP safeguards",[R],S1 §5 p.12–13,06_authentication_and_security,patient_referral,OP-07;OP-08,PATIENT,TC-NFR-05,Blocked (OI-10),Not verified
+NFR-06,"Align with DPDP Act 2023 and Telemedicine Practice Guidelines 2020",[C],S1 §5 p.12–13,28_security_and_privacy,—,All,All,TC-NFR-06,Provisional (legal review),Not verified
+NFR-07,"Sensitive actions logged (payments verification deletion closure)",[C],S1 §5 p.12–13,28_security_and_privacy,request_lifecycle,OP-32,AUDIT_LOG,TC-NFR-07,Ready,Not verified
+NFR-08,"Typical pages load within about 3 s on normal mobile connection",[R],S1 §5 p.12–13,27_non_functional_requirements,—,All,—,TC-NFR-08,Provisional ([R]),Not verified
+NFR-09,"Many concurrent consultations per doctor without records mixing",[C],S1 §5 p.12–13,27_non_functional_requirements,—,OP-18;OP-19,CONSULTATION,TC-NFR-09,Ready,Not verified
+NFR-10,"Payment and ZIP retry-safe/idempotent; failed ZIP retried and logged",[R],S1 §5 p.12–13,25_background_jobs_and_schedulers,monthly_zip_process,OP-12;JOB-04,PAYMENT;MONTHLY_PACKAGE,TC-NFR-10,Provisional ([R]),Not verified
+NFR-11,"Mobile-first responsive; patient UI English plus additional languages",[C],S1 §5 p.12–13,27_non_functional_requirements,—,All,—,TC-NFR-11,Ready,Not verified
+NFR-12,"Availability / backup / recovery targets to be agreed",[P],S1 §5 p.12–13,31_monitoring_and_maintenance,—,—,—,TC-NFR-12,Blocked (OI-15),Not verified
+NFR-13,"Separate staging and production; data engine separate from app layer",[C],S1 §5 p.12–13,30_deployment_and_environment,deployment_environments,—,—,TC-NFR-13,Ready,Not verified

@@ -1,0 +1,23 @@
+flowchart TD
+  A(["Registration complete"]) --> T["30-day free trial (SUB-01)"]
+  T --> R["Reminders before onboarding fee is due (SUB-02)<br/>day-45 reminder unconfirmed (SUB-10)"]
+  R --> OF{"₹2,000 one-time onboarding fee paid?<br/>due day 30 after trial ends"}
+  OF -- No --> HP1["Hard pause shown in Flow 05B<br/>unconfirmed (SUB-10) · buffer? (SUB-09)"]
+  HP1 -- "fee paid" --> REC
+  OF -- Yes --> REC["Record as one-time fee, never repeated"]
+  REC --> PL["Select plan<br/>₹1,500 / 3 m · ₹3,000 / 6 m · ₹6,000 / 12 m (SUB-03)"]
+  PL --> PP{"Plan payment successful?<br/>gateway unspecified (SUB-09)"}
+  PP -- No --> FR["Clear failure status + safe retry (SUB-04)"]
+  FR --> PL
+  PP -- Yes --> ACT["Subscription ACTIVE<br/>activation date pending (SUB-08)"]
+  ACT --> DUE["Renewal due at end of plan period"]
+  DUE --> PD{"Paid by deadline?"}
+  PD -- Yes --> ACT
+  PD -- No --> BUF["1-day BUFFER (SUB-05)<br/>existing continue · new blocked<br/>patients see Currently Unavailable"]
+  BUF --> PB{"Paid within buffer?"}
+  PB -- Yes --> ACT
+  PB -- No --> HP["HARD PAUSE (SUB-06)<br/>new blocked · existing may finish"]
+  HP --> PAID{"Dues paid?"}
+  PAID -- Yes --> ACT
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class HP1,R pending

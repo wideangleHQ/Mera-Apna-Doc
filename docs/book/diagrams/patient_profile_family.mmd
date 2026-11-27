@@ -1,0 +1,19 @@
+flowchart TD
+  A(["Patient opens platform"]) --> B["Log in with mobile number<br/>method pending (REF-07)"]
+  B --> C["Permanent mobile-number profile (PRO-01)"]
+  C --> FM["View / add family members (PRO-02)"]
+  C --> H["Consultation history (PRO-04)<br/>doctor name + image, consultation ID, status"]
+  H --> RXV["View / download / share prescription<br/>English + selected language, no edit (CON-10)"]
+  H --> CA["Consult Again (PRO-06)"]
+  FM --> NC["Start consultation for self or family member"]
+  CA --> RL["Doctor referral link"]
+  NC --> RL
+  RL --> AV{"Doctor accepting?"}
+  AV -- No --> UN["Currently Unavailable"]
+  AV -- Yes --> PAY["Pay ₹101: new consultation with new unique ID"]
+  FP["Full doctor profile"]
+  H -. "not accessible (PRO-05)" .-> FP
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  classDef blocked fill:#fee2e2,stroke:#ef4444,stroke-dasharray:3 3,color:#1f2937
+  class B pending
+  class FP blocked

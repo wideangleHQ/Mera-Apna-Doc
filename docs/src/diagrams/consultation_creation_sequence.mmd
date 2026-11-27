@@ -1,0 +1,25 @@
+sequenceDiagram
+  autonumber
+  participant PAY as Payment verification
+  participant BE as Consultation engine
+  participant L as Ledger
+  participant N as Notification service
+  actor D as Doctor
+  actor P as Patient
+  participant U as Upload validation
+  PAY->>BE: Payment SUCCESSFUL for consultation
+  BE->>BE: Already active? Idempotent (BR-10)
+  alt Already processed
+    BE-->>PAY: No-op, no duplicate consultation
+  else First verified success
+    BE->>BE: NOT_ACTIVATED to ACTIVE, unique consultation ID
+    BE->>BE: Link mobile-number profile (PAY-03)
+    BE->>L: Consultation ID and basic payment details (PAY-08)
+    BE->>N: Consultation activated
+    N-->>D: In-software notification (NOT-03)
+    Note over D,BE: Appears directly as active, no approval list (CON-03)
+    P->>BE: Select self or family member (CON-01)
+    P->>BE: Submit problem and symptoms (CON-02)
+    P->>U: Supporting files
+    U-->>BE: Accepted files only (UPL-04)
+  end

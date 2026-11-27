@@ -1,0 +1,34 @@
+flowchart LR
+  subgraph People["People"]
+    PAT["Patient<br/>(mobile-number profile)"]
+    DOC["Doctor"]
+    VER["Backend verifier"]
+    OWN["Platform owner<br/>Deepak Rohella"]
+  end
+  SYS(["MeraApnaDoc platform"])
+  subgraph External["External services and boundaries"]
+    RZP["Razorpay<br/>₹101 patient payments"]
+    DPG["Doctor payment gateway<br/>unspecified · SUB-09"]
+    NMC["NMC online register<br/>manual lookup only"]
+    WA["WhatsApp<br/>manual link sharing only"]
+    EML["Email service<br/>monthly ZIP only"]
+    CCS["Content-check service<br/>provider TBD"]
+    TRN["Patient-language method<br/>undecided · LANG-04"]
+  end
+  DOC -- "registers, consults, prescribes" --> SYS
+  PAT -- "opens link, pays, submits" --> SYS
+  VER -- "records NMC result, payment look-over" --> SYS
+  SYS -- "in-software notifications" --> OWN
+  DOC -. "shares referral link" .-> WA
+  WA -. "link" .-> PAT
+  VER -. "checks registration" .-> NMC
+  SYS <-- "checkout + status" --> RZP
+  SYS <-. "onboarding + plan fees" .-> DPG
+  SYS -- "ZIP" --> EML
+  EML -- "ZIP" --> OWN
+  EML -- "ZIP" --> DOC
+  SYS -- "image check" --> CCS
+  SYS <-. "translation" .-> TRN
+  RZP -- "settles ₹101" --> OWN
+  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
+  class DPG,CCS,TRN pending
