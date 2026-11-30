@@ -10,7 +10,7 @@ const optionalTypeList = z
     const unknown = types.filter((t) => !isVerifiableType(t));
     if (unknown.length) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: `unsupported type(s) ${unknown.join(', ')}. Allowed values: ${Object.keys(VERIFIABLE_TYPES).join(', ')}`,
       });
       return z.NEVER;
@@ -40,7 +40,7 @@ export const envSchema = z.object({
         .filter(Boolean),
     ),
 
-  DATABASE_URL: z.string().url(),
+  DATABASE_URL: z.url(),
 
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
@@ -64,7 +64,7 @@ export const envSchema = z.object({
   // --- File storage (Phase 3) ---
   // No storage vendor has been selected yet. "local" = files on this server's disk (development only).
   STORAGE_PROVIDER: z.enum(['local'], {
-    errorMap: () => ({ message: 'STORAGE_PROVIDER is required. Supported: "local" (development only).' }),
+    error: 'STORAGE_PROVIDER is required. Supported: "local" (development only).',
   }),
   STORAGE_LOCAL_DIR: z.string().trim().min(1).optional(),
 
