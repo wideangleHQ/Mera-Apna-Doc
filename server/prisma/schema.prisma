@@ -1,0 +1,204 @@
+// MeraApnaDoc — Phase 1: doctor authentication.
+// Requirement IDs refer to docs/MeraApnaDoc_SRS.md in the wideangleHQ/Mera-Apna-Doc repo.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  DOCTOR
+  PATIENT
+  VERIFIER
+  OWNER
+}
+
+// NMC verification is separate from account usability: a doctor can use the app
+// while verification is PENDING (REG-05, BR-17).
+enum NmcStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model Doctor {
+  id                    String  @id @default(uuid()) @db.Uuid
+  // Stored without the "Dr." prefix; the API adds it for display (REG-01).
+  name                  String
+  department            String
+  // Normalised E.164 (+91XXXXXXXXXX). Login identifier (REG-10).
+  // Unique among live accounts (SRS EC-21 is silent — a login id must be unique).
+  // On deletion the number moves to deletedMobile, so a rejected doctor can re-register.
+  mobile                String? @unique
+  deletedMobile         String? @map("deleted_mobile")
+  email                 String
+  registrationNumber    String  @map("registration_number")
+  registrationAuthority String  @map("registration_authority")
+  // Current profile photo and signature (Phase 3). Point at StoredFile metadata rows; the binaries live
+  // in object storage. Replacing a file swaps the pointer in one transaction.
+  photoFileId           String? @unique @map("photo_file_id") @db.Uuid
+  signatureFileId       String? @unique @map("signature_file_id") @db.Uuid
+  passwordHash          String  @map("password_hash")
+
+  nmcStatus          NmcStatus @default(PENDING) @map("nmc_status")
+  nmcRejectionReason String?   @map("nmc_rejection_reason")
+  nmcReviewedAt      DateTime? @map("nmc_reviewed_at")
+  nmcReviewedById    String?   @map("nmc_reviewed_by_id") @db.Uuid
+
+  trialStartedAt DateTime @map("trial_started_at")
+  trialEndsAt    DateTime @map("trial_ends_at")
+
+  // Set when the account is deleted after NMC rejection (REG-08). Deleted doctors cannot log in.
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  bankDetails   DoctorBankDetails?
+  photoFile     StoredFile?        @relation("DoctorPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  signatureFile StoredFile?        @relation("DoctorSignature", fields: [signatureFileId], references: [id], onDelete: SetNull)
+  ownedFiles    StoredFile[]       @relation("DoctorOwnedFiles")
+
+  @@index([nmcStatus, createdAt])
+  @@index([deletedMobile])
+  @@map("doctors")
+}
+
+// Optional at registration; missing bank details only trigger reminders (REG-04, BR-16).
+// SRS does not list the sub-fields; these are the minimum needed for an Indian bank payout.
+model DoctorBankDetails {
+  doctorId               String   @id @map("doctor_id") @db.Uuid
+  accountHolderName      String   @map("account_holder_name")
+  // AES-256-GCM ciphertext; only the last 4 digits are ever returned.
+  accountNumberEncrypted String   @map("account_number_encrypted")
+  accountNumberLast4     String   @map("account_number_last4")
+  ifsc                   String
+  bankName               String?  @map("bank_name")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@map("doctor_bank_details")
+}
+
+// One row per login session. Refresh tokens are opaque, stored only as SHA-256 hashes,
+// and rotated on every refresh. Reuse of a rotated token revokes the whole family.
+model AuthSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  role             UserRole
+  subjectId        String    @map("subject_id") @db.Uuid
+  familyId         String    @map("family_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  replacedById     String?   @map("replaced_by_id") @db.Uuid
+  userAgent        String?   @map("user_agent")
+  ipAddress        String?   @map("ip_address")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@index([role, subjectId])
+  @@index([familyId])
+  @@map("auth_sessions")
+}
+
+// Append-only record of sensitive actions (NFR-07, OPS-04). Never updated or deleted by the app.
+model AuditLog {
+  id         BigInt    @id @default(autoincrement())
+  actorRole  UserRole? @map("actor_role")
+  actorId    String?   @map("actor_id") @db.Uuid
+  action     String
+  targetType String?   @map("target_type")
+  targetId   String?   @map("target_id")
+  metadata   Json?
+  ipAddress  String?   @map("ip_address")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([targetType, targetId])
+  @@index([actorRole, actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// Backend team (verifier) and platform owner. Created by `npm run staff:create`, never self-registered.
+enum StaffRole {
+  VERIFIER
+  OWNER
+}
+
+model StaffUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         StaffRole
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@map("staff_users")
+}
+
+// In-software / browser notifications (NOT-01..NOT-08). Email is never used here — only for the monthly ZIP.
+// createdAt is the "sent time" and readAt the "read time" from SRS §7.
+model Notification {
+  id            String    @id @default(uuid()) @db.Uuid
+  recipientRole UserRole  @map("recipient_role")
+  recipientId   String    @map("recipient_id") @db.Uuid
+  type          String
+  title         String
+  body          String
+  data          Json?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  readAt        DateTime? @map("read_at")
+
+  @@index([recipientRole, recipientId, createdAt])
+  @@index([recipientRole, recipientId, readAt])
+  @@map("notifications")
+}
+
+// What a stored file is for. Each category has its own upload policy and access rules.
+// Future phases add patient uploads, prescription PDFs, monthly ZIPs, etc.
+enum FileCategory {
+  DOCTOR_PHOTO
+  DOCTOR_SIGNATURE
+}
+
+// ACTIVE: in use. PENDING_DELETION: no longer referenced; the storage object still has to be removed
+// (removal failed or has not run yet). A cleanup pass retries these, so storage never keeps orphans.
+enum StoredFileStatus {
+  ACTIVE
+  PENDING_DELETION
+}
+
+// Metadata for a file held in object storage. File contents are never stored in PostgreSQL.
+// The original filename is deliberately not kept: it is user-controlled and not needed.
+model StoredFile {
+  id                  String           @id @default(uuid()) @db.Uuid
+  category            FileCategory
+  status              StoredFileStatus @default(ACTIVE)
+  // Storage adapter that holds the object (e.g. "local"), and its private key. Never returned by the API.
+  storageProvider     String           @map("storage_provider")
+  storageKey          String           @unique @map("storage_key")
+  // MIME type detected from the file content — not the type the client claimed.
+  mimeType            String           @map("mime_type")
+  sizeBytes           Int              @map("size_bytes")
+  sha256              String
+  // Owner. Exactly one owner column is set; more owner types are added in later phases.
+  doctorId            String?          @map("doctor_id") @db.Uuid
+  uploadedAt          DateTime         @default(now()) @map("uploaded_at")
+  deletionRequestedAt DateTime?        @map("deletion_requested_at")
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+
+  doctor      Doctor? @relation("DoctorOwnedFiles", fields: [doctorId], references: [id], onDelete: Restrict)
+  photoOf     Doctor? @relation("DoctorPhoto")
+  signatureOf Doctor? @relation("DoctorSignature")
+
+  @@index([doctorId, category])
+  @@index([status, deletionRequestedAt])
+  @@map("stored_files")
+}

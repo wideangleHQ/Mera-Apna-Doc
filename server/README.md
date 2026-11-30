@@ -1,0 +1,172 @@
+# MeraApnaDoc — Backend
+
+NestJS 11 · PostgreSQL 17 · Prisma 6 · TypeScript. Requirement IDs (REG-01, NFR-07, …) refer to the
+SRS in the `wideangleHQ/Mera-Apna-Doc` docs repo.
+
+## Status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Setup: skeleton, DB + migrations, config, error format, health, Swagger | ✅ |
+| 1 | Core foundation: roles, JWT sessions, guards, audit log | ✅ (file storage → Phase 3) |
+| 2 | Doctor registration, NMC verification, notifications (incl. live stream) | ✅ |
+| 3 | File storage + doctor photo/signature uploads | ✅ (upload policy pending client approval) |
+| 4 | Patient referral entry, profiles, family members | Planned (blocked in part on OI-10) |
+| 5 | ₹101 Razorpay payments + ledger | Planned |
+| 6 | Consultations: submission, tests, prescriptions, closure | Planned |
+| 7 | Doctor subscriptions: onboarding fee, plans, buffer, hard pause | Planned |
+| 8 | Scheduled jobs: auto-close, retention, reminders, monthly ZIP | Planned |
+
+All paths below are under `/api/v1`.
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `POST /auth/doctor/register` | public | Register (OP-01). Starts 30-day trial, NMC = `PENDING`, signs in immediately, alerts the owner (NOT-01) |
+| `POST /auth/doctor/login` | public | Mobile + password (OP-02, REG-10). Rejected doctor + correct password → `403 NMC_REJECTED` with reason |
+| `GET  /auth/doctor/me` | doctor | Own profile |
+| `POST /auth/staff/login` | public | Verifier / owner login (email + password) |
+| `GET  /auth/staff/me` | verifier, owner | Own staff profile |
+| `POST /auth/refresh` | public | Rotate refresh token → new token pair (all roles) |
+| `POST /auth/logout` | any | End the current session |
+| `GET  /admin/doctors?status=PENDING&q=` | verifier, owner | NMC queue (OPS-01) — oldest pending first; search name/mobile/email/reg. no. |
+| `GET  /admin/doctors/:id` | verifier, owner | Registration details for checking the NMC register |
+| `POST /admin/doctors/:id/nmc/verify` | verifier, owner | Mark verified (OP-05). Final |
+| `POST /admin/doctors/:id/nmc/reject` | verifier, owner | `{ reason }` → notify doctor (NOT-02), then delete account (REG-08). Final |
+| `GET  /notifications?unreadOnly=&page=&pageSize=` | any | My notifications, newest first |
+| `GET  /notifications/unread-count` | any | Badge count |
+| `POST /notifications/:id/read` · `POST /notifications/read-all` | any | Mark read |
+| `GET  /notifications/stream` | any | Live Server-Sent Events stream |
+| `PUT  /doctors/me/photo` · `PUT /doctors/me/signature` | doctor | Upload or replace (multipart field `file`) |
+| `GET  /doctors/me/photo` · `GET /doctors/me/signature` | doctor | Download own file (private, not cached) |
+| `DELETE /doctors/me/photo` · `DELETE /doctors/me/signature` | doctor | Delete own file |
+| `GET  /admin/doctors/:id/photo` · `GET /admin/doctors/:id/signature` | verifier, owner | View a doctor's file — read-only, every view audited |
+| `GET  /health` | public | Liveness + DB check |
+
+## File storage (Phase 3)
+
+- **Abstraction:** `StorageProvider` (`src/file-storage/storage-provider.ts`) — put / get / delete / exists.
+  The app never talks to a vendor directly. Only adapter today: `local` (development).
+- **Metadata, not binaries, in PostgreSQL:** `stored_files` (category, status, provider, private key, detected
+  MIME type, size, SHA-256, owner, timestamps). Doctors point at their current files via `photo_file_id` /
+  `signature_file_id`. The original filename is not stored.
+- **Keys** are server-generated (`doctor-photos/2026/12/<uuid>.png`): no user input, no personal data, path-traversal checked.
+- **Validation** (`file-validation.ts`): non-empty, size limit, safe filename, type detected from content (magic bytes),
+  declared type and extension must match the content, header must parse (rejects truncated/fake images).
+  Executables and anything unrecognised are always rejected.
+- **Safe replace/delete:** new object stored → pointer swapped in one locked transaction → old object removed.
+  DB failure after storing → new object removed. Old-object removal failure → row stays `PENDING_DELETION`
+  and `FileStorageService.purgeAllPending()` retries it (to be scheduled in Phase 8).
+- **Access:** doctors manage only their own files (routes have no doctor id). Verifier and owner can **view**
+  any doctor's photo and signature (`/admin/doctors/:id/...`) — read-only, and every view is audited
+  (`DOCTOR_PHOTO_VIEWED_BY_STAFF` / `DOCTOR_SIGNATURE_VIEWED_BY_STAFF`); if the audit entry cannot be written, access
+  is denied. The NMC queue shows which files each doctor has uploaded. Patients have no access yet.
+- **Account deletion:** NMC rejection also erases the doctor's photo and signature.
+
+### Before production
+1. **Client must approve the upload policy (OI-13):** allowed types and maximum size, separately for photo and signature.
+   The values in `.env.example` are development placeholders. Unset = uploads disabled (503 `UPLOAD_POLICY_NOT_CONFIGURED`).
+2. **Choose a storage provider** and add its adapter (one class implementing `StorageProvider` + one `case` in
+   `file-storage.module.ts`). `STORAGE_PROVIDER=local` is refused when `NODE_ENV=production`.
+3. Malware scanning is not included (not specified); uploads are limited to verified image formats meanwhile.
+
+## Staff accounts
+
+There is no public sign-up for the backend team. Create accounts from the command line:
+
+```powershell
+npm run staff:create -- --role OWNER --email owner@example.com --name "Deepak Rohella"
+npm run staff:create -- --role VERIFIER --email verifier@example.com --name "Verifier 1"
+```
+
+A strong password is generated and printed once (or set `STAFF_PASSWORD` first). Re-running for the same
+email resets the password and re-activates the account. Every active `OWNER` receives the new-registration alert.
+
+Interactive docs: **http://localhost:3000/api/docs** · OpenAPI JSON: `/api/docs/openapi.json` (share this with the frontend).
+
+## Run locally
+
+```powershell
+npm install
+copy .env.example .env      # then fill JWT_ACCESS_SECRET and FIELD_ENCRYPTION_KEY (commands are in the file)
+npm run db:dev              # terminal 1 — local Postgres on :5433 (or: docker compose up -d)
+npx prisma migrate deploy   # create tables
+npm run start:dev           # terminal 2 — API on :3000
+```
+
+`npm run db:dev` needs no Docker or Postgres install: it runs the Postgres binaries from the
+`embedded-postgres` npm package, kept under `%LOCALAPPDATA%\meraapnadoc-dev` (Windows can't launch
+executables from very long paths). It creates the `meraapnadoc` and `meraapnadoc_test` databases.
+
+## Tests
+
+```powershell
+npm test            # unit tests
+npm run test:e2e    # end-to-end against meraapnadoc_test (db:dev must be running)
+```
+
+## Frontend contract (for the frontend teammate)
+
+- **Errors** always look like:
+  `{ statusCode, error, message, details?, path, timestamp }`.
+  Validation errors: `message: "Validation failed"`, `details: [{ field: "bankDetails.ifsc", errors: ["..."] }]`.
+- **Tokens:** register/login return `{ doctor, tokens }`.
+  Send `Authorization: Bearer <accessToken>` (valid 15 min). On a 401, call `/auth/refresh` with
+  the `refreshToken` once; store the **new** refresh token — the old one is dead. If refresh fails, send the
+  user to login.
+- **Mobile numbers** are accepted in any common format (`98765 43210`, `+91…`, `0…`) and returned as `+919876543210`.
+- **Name:** the doctor types it without "Dr." — use `displayName` ("Dr. Asha Verma") for display.
+- **`pendingProfileItems`** lists what is still missing (`signature`, `photo`, `bankDetails`) — drive reminders from it.
+- **Rate limits:** register 5/min, login 10/min, refresh 30/min per IP → HTTP 429.
+- **Some errors carry a machine-readable `code`.** Today: `403 { code: "NMC_REJECTED", details: { reason, rejectedAt } }`
+  on doctor login — show the reason and explain the account was deleted.
+- **Notifications:** load `GET /notifications` on login (catches anything missed while offline), then open
+  `GET /notifications/stream`. The browser's `EventSource` cannot send the `Authorization` header, so use a
+  fetch-based SSE client such as `@microsoft/fetch-event-source`. Events:
+  - `notification` — data is the notification object (`id, type, title, body, data, createdAt, readAt`).
+    Show it in the list and, if the user granted permission, as a browser notification (`new Notification(title, { body })`).
+  - `ping` every 25 s — ignore. The server closes the stream when the session ends; reconnect after refreshing the token.
+- **Notification types so far:** `DOCTOR_REGISTERED` (owner; `data.doctorId`), `NMC_REJECTED` (doctor; `data.reason`).
+
+## Security design
+
+| Concern | Implementation |
+|---|---|
+| Passwords | Argon2id, 64 MiB / 4 iterations (≈150 ms, comparable to bcrypt cost 12) — NFR-03. Unique random 16-byte salt per password, stored inside the hash. Cost set via `PASSWORD_HASH_*` env vars; weaker hashes are upgraded automatically on the user's next successful login |
+| Login enumeration | Same message and similar timing for unknown number vs wrong password |
+| Access tokens | HS256 JWT, 15 min, issuer/audience checked, carries session id |
+| Refresh tokens | Opaque 384-bit, stored as SHA-256 only, rotated on use; reuse ⇒ whole family revoked |
+| Instant revocation | Every request checks the session is live (logout / deletion apply immediately) |
+| Bank account number | AES-256-GCM field encryption; API only ever returns the last 4 digits |
+| Audit (NFR-07) | Append-only `audit_logs`: registration, login success/failure, logout, token reuse |
+| Transport/headers | Helmet, CORS allow-list, `trust proxy` for real client IPs |
+
+## Decisions made here (flag to client if they disagree)
+
+- Doctor mobile numbers are **unique among live accounts** (SRS EC-21 silent; a login id must be unique).
+- Refresh-session expiry is **sliding 30 days**.
+- Bank details sub-fields: holder name, account number, IFSC, bank name (SRS doesn't list them).
+- **OI-05 / REG-09 (proposal):** a rejected doctor learns the reason (a) live, if signed in, via the `NMC_REJECTED`
+  notification, and (b) afterwards by signing in with their correct password → `403 NMC_REJECTED` + reason.
+  No email is used. Needs client confirmation.
+- **What "account deleted" means:** cannot sign in, all sessions end, bank details erased, mobile number freed so a
+  corrected re-registration is possible. The record itself is kept for the audit trail and the future ledger (RET-06).
+- NMC decisions are **final** (PENDING → VERIFIED or REJECTED, once). Both verifier and owner may decide; the audit log records who.
+- Staff (verifier/owner) sign in with **email + password**; accounts are created by script only.
+
+## Known limits
+
+- Live notification delivery is in-process: with more than one API instance, add a shared bus (Redis pub/sub).
+  Stored notifications are unaffected.
+- Browser push while the app is closed (Web Push / service worker) is not built — the stream works while a tab is open.
+- **EC-22** (a rejected doctor with open paid consultations) — the `doctor.nmc_rejected` event is emitted for the
+  consultation module; the behaviour itself is a pending client decision.
+
+## Not built yet (blocked or next phase)
+
+- **Password reset** — blocked on HOI-08: email is ZIP-only, so the reset channel (SMS OTP?) needs a client decision.
+- **Doctor bank-details update endpoint** — not in the Phase 3 scope; the profile’s `pendingProfileItems` already flags missing bank details.
+- **Patient access to a doctor's photo** — not granted yet. Patients will see the doctor's name and photo (never the
+  signature) in consultation history (PRO-04); added with the patient module.
+- **Department list** — free text until the client supplies the list (OI-16).
+- **Reminders (NOT-08)** — bank details / onboarding fee / renewal; come with the scheduler + subscription phase.
+- Patient login — added with the patient module (auth method pending, OI-10); `refresh` already dispatches by role.
