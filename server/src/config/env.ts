@@ -74,6 +74,11 @@ export const envSchema = z.object({
   DOCTOR_PHOTO_MAX_BYTES: optionalMaxBytes,
   DOCTOR_SIGNATURE_ALLOWED_TYPES: optionalTypeList,
   DOCTOR_SIGNATURE_MAX_BYTES: optionalMaxBytes,
+
+  // --- Referrals & patients (Phase 5) ---
+  // Base URL of the patient web app; referral links are <PATIENT_APP_URL>/r/<code>.
+  PATIENT_APP_URL: z.url().transform((u) => u.replace(/\/+$/, '')),
+  // Patients sign in with the doctor's referral link (passcode embedded) + their mobile number — client's rule.
 });
 
 export type Env = z.infer<typeof envSchema>;

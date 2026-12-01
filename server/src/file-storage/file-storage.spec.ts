@@ -192,12 +192,14 @@ describe('Storage and upload-policy configuration', () => {
     FIELD_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
     STORAGE_PROVIDER: 'local',
     STORAGE_LOCAL_DIR: './storage',
+    PATIENT_APP_URL: 'https://app.example.com/',
   };
 
   it('accepts a complete development configuration', () => {
     const env = validateEnv({ ...base, DOCTOR_PHOTO_ALLOWED_TYPES: 'image/png, IMAGE/JPEG', DOCTOR_PHOTO_MAX_BYTES: '1000' });
     expect(env.DOCTOR_PHOTO_ALLOWED_TYPES).toEqual(['image/png', 'image/jpeg']);
     expect(env.DOCTOR_SIGNATURE_ALLOWED_TYPES).toBeUndefined(); // unset → signature uploads disabled
+    expect(env.PATIENT_APP_URL).toBe('https://app.example.com'); // trailing slash removed for link building
   });
 
   it.each([
@@ -206,6 +208,7 @@ describe('Storage and upload-policy configuration', () => {
     ['local storage in production', { NODE_ENV: 'production' }, /not allowed in production/],
     ['type list without a size', { DOCTOR_PHOTO_ALLOWED_TYPES: 'image/png' }, /must be set together/],
     ['a type we cannot verify', { DOCTOR_PHOTO_ALLOWED_TYPES: 'application/pdf', DOCTOR_PHOTO_MAX_BYTES: '10' }, /unsupported type/],
+    ['an invalid patient app URL', { PATIENT_APP_URL: 'not a url' }, /PATIENT_APP_URL/],
     ['a size above the hard ceiling', { DOCTOR_PHOTO_ALLOWED_TYPES: 'image/png', DOCTOR_PHOTO_MAX_BYTES: '99999999' }, /DOCTOR_PHOTO_MAX_BYTES/],
   ])('refuses to start with %s', (_n, override, message) => {
     expect(() => validateEnv({ ...base, ...override })).toThrow(message);

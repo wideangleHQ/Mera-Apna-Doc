@@ -11,3 +11,4 @@ process.env.DOCTOR_PHOTO_ALLOWED_TYPES = 'image/jpeg,image/png,image/webp';
 process.env.DOCTOR_PHOTO_MAX_BYTES = String(200 * 1024);
 process.env.DOCTOR_SIGNATURE_ALLOWED_TYPES = 'image/png';
 process.env.DOCTOR_SIGNATURE_MAX_BYTES = String(100 * 1024);
+process.env.PATIENT_APP_URL = 'http://localhost:5173';

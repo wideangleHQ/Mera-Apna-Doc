@@ -10,6 +10,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { UserRole } from '@prisma/client';
 import { AuditAction, AuditService } from '../audit/audit.service';
+import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser, RequestContext } from './auth.types';
 import { CurrentUser, Public, ReqContext } from './decorators';
 import { DoctorAuthService } from './doctor-auth.service';
@@ -27,6 +28,7 @@ export class AuthController {
     private readonly doctorAuth: DoctorAuthService,
     private readonly staffAuth: StaffAuthService,
     private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Public()
@@ -47,6 +49,8 @@ export class AuthController {
         case UserRole.VERIFIER:
         case UserRole.OWNER:
           return this.staffAuth.isActiveStaff(role, subjectId);
+        case UserRole.PATIENT:
+          return !!(await this.prisma.patient.findUnique({ where: { id: subjectId }, select: { id: true } }));
         default:
           return false; // other roles are added with their modules
       }

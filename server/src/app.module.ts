@@ -13,6 +13,8 @@ import { DoctorFilesModule } from './doctors/doctor-files.module';
 import { FileStorageModule } from './file-storage/file-storage.module';
 import { HealthController } from './health/health.controller';
 import { NmcModule } from './nmc/nmc.module';
+import { PatientsModule } from './patients/patients.module';
+import { ReferralsModule } from './referrals/referrals.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -36,6 +38,8 @@ import { PrismaModule } from './prisma/prisma.module';
     NmcModule,
     FileStorageModule,
     DoctorFilesModule,
+    ReferralsModule,
+    PatientsModule,
   ],
   controllers: [HealthController],
   providers: [

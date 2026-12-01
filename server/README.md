@@ -11,11 +11,12 @@ SRS in the `wideangleHQ/Mera-Apna-Doc` docs repo.
 | 1 | Core foundation: roles, JWT sessions, guards, audit log | ✅ (file storage → Phase 3) |
 | 2 | Doctor registration, NMC verification, notifications (incl. live stream) | ✅ |
 | 3 | File storage + doctor photo/signature uploads | ✅ (upload policy pending client approval) |
-| 4 | Patient referral entry, profiles, family members | Planned (blocked in part on OI-10) |
-| 5 | ₹101 Razorpay payments + ledger | Planned |
-| 6 | Consultations: submission, tests, prescriptions, closure | Planned |
-| 7 | Doctor subscriptions: onboarding fee, plans, buffer, hard pause | Planned |
-| 8 | Scheduled jobs: auto-close, retention, reminders, monthly ZIP | Planned |
+| 4 | Verification & hardening: full test pass, live checks, Zod 4 security upgrade | ✅ |
+| 5 | Referrals, personal patient invitations, patient sign-in (link + mobile), profiles, family members, consultation start/history, Consult Again | ✅ |
+| 6 | ₹101 Razorpay payments + ledger; consultation activation | Next — awaiting approval |
+| 7 | Consultation workflow: submission, tests, prescriptions, closure | Planned |
+| 8 | Doctor subscriptions: onboarding fee, plans, buffer, hard pause | Planned |
+| 9 | Scheduled jobs: auto-close, retention, reminders, monthly ZIP | Planned |
 
 All paths below are under `/api/v1`.
 
@@ -40,6 +41,18 @@ All paths below are under `/api/v1`.
 | `GET  /doctors/me/photo` · `GET /doctors/me/signature` | doctor | Download own file (private, not cached) |
 | `DELETE /doctors/me/photo` · `DELETE /doctors/me/signature` | doctor | Delete own file |
 | `GET  /admin/doctors/:id/photo` · `GET /admin/doctors/:id/signature` | verifier, owner | View a doctor's file — read-only, every view audited |
+| `POST /doctors/me/invitations` | doctor | **Invite a patient**: name + mobile → personal link with passcode |
+| `GET  /doctors/me/invitations` · `DELETE /doctors/me/invitations/:id` | doctor | My invitations / revoke one |
+| `GET  /invitations/:code` · `GET /invitations/:code/doctor-photo` | public | What an invitation link opens: patient's first name, doctor, languages, availability |
+| `GET  /doctors/me/referral` · `POST /doctors/me/referral` | doctor | My doctor code + invitation languages (created automatically with the first invitation) |
+| `PATCH /doctors/me/referral/languages` | doctor | Change invitation languages (same link) |
+| `GET  /referrals/:code` · `GET /referrals/:code/doctor-photo` | public | What the link opens: doctor name, department, photo, languages, availability |
+| `POST /auth/patient/login` | public | Patient sign-in: invitation code + passcode (from the link) + the invited mobile. Existing number → same account |
+| `GET  /patients/me` · `PATCH /patients/me` | patient | My profile (name, preferred language) |
+| `GET/POST /patients/me/family-members` · `GET/PATCH/DELETE /patients/me/family-members/:id` | patient | Family members |
+| `GET  /patients/me/consultations` · `POST /patients/me/consultations` | patient | History (filters: `self`, `familyMemberId`) / start a consultation (`invitationCode`, or the doctor's `referralCode`) |
+| `GET  /patients/me/consultations/:id` · `GET …/:id/doctor-photo` | patient | One consultation / its doctor's photo |
+| `POST /patients/me/consultations/:id/consult-again` | patient | New consultation with the same doctor for the same person |
 | `GET  /health` | public | Liveness + DB check |
 
 ## File storage (Phase 3)
@@ -68,6 +81,49 @@ All paths below are under `/api/v1`.
 2. **Choose a storage provider** and add its adapter (one class implementing `StorageProvider` + one `case` in
    `file-storage.module.ts`). `STORAGE_PROVIDER=local` is refused when `NODE_ENV=production`.
 3. Malware scanning is not included (not specified); uploads are limited to verified image formats meanwhile.
+
+## Referrals & patients (Phase 5)
+
+- **Referral code:** 8 characters, unambiguous alphabet (no 0/O/1/I/L), ~40 bits of randomness — not guessable.
+  A code belongs to its doctor forever; creating a new link deactivates the old one (it then resolves as not found).
+  Link: `<PATIENT_APP_URL>/r/<code>`. Sharing is manual: the API returns the message and a `wa.me` share URL —
+  **no WhatsApp API is used**.
+- **Invitation languages:** English always, plus the doctor's choices (13 Indian languages, `src/referrals/languages.ts`).
+- **Resolution** (public): only the doctor's display name, department, photo, languages and availability — never the
+  full profile. Unknown, malformed, deactivated codes and deleted doctors all return the same 404 `REFERRAL_NOT_FOUND`.
+- **Personal invitations (client's rule):** the doctor enters the patient's **name and mobile** and gets a link
+  for that patient: `<PATIENT_APP_URL>/i/<code>?passcode=RAV3210`.
+  **Passcode** = first 3 letters of the **patient's** name + last 4 digits of the **patient's** mobile
+  (Ravi Kumar, …3210 → `RAV3210`). The patient app fills in the code and passcode from the URL; the patient types
+  only their mobile number.
+- **Bound to one patient:** only the invited mobile can sign in (`401 MOBILE_MISMATCH` otherwise), so a forwarded
+  link is useless to anyone else. A new invitation to the same number replaces the previous one; the doctor can
+  revoke any invitation. The doctor's list shows whether each link has been opened.
+- **Patient sign-in:** `POST /auth/patient/login { invitationCode, passcode, mobile }`. The mobile number identifies
+  the patient: an existing profile is reused — also when another doctor invites the same number — otherwise a profile
+  is created with the name the doctor entered (no self-registration, BR-01). Simultaneous first logins with one number
+  produce exactly one account. No SMS/OTP is used.
+- **Doctor code:** each doctor still has a referral (doctor) code holding their invitation languages; it is created
+  automatically with the first invitation. Invitations inherit its languages.
+- **Family members** are records owned by one patient, not accounts. Removal is soft so history stays correct;
+  a removed member cannot get new consultations.
+- **Consultations** are created `NOT_ACTIVATED` (awaiting payment). Every consultation stores the initiating patient,
+  also for family members. Repeated starts for the same doctor and person reuse the unpaid one (no duplicates).
+  **Consult Again** creates a new consultation linked via `consultAgainOf`; the earlier one is never changed.
+- **Availability:** `doctors.service_status` — TRIAL/ACTIVE accept new consultations; BUFFER/HARD_PAUSED return
+  409 `DOCTOR_UNAVAILABLE` "Currently Unavailable". Existing consultations are unaffected. Transitions come with the
+  subscription phase.
+- **Ownership:** every patient query is scoped to the signed-in patient; another patient's records return 404.
+
+### Security note (Phase 5)
+The passcode on its own is guessable (name + mobile digits), but sign-in also requires the invited mobile number,
+so someone who obtains a link cannot use it with their own number. What it does not prove is that the person typing
+the number actually owns that phone (that would need an OTP — not used, by client decision). Mitigations: login
+rate limit (10/min per IP), every sign-in and failure audited, invitations revocable.
+
+### To confirm with the client (Phase 5)
+- Language list and WhatsApp message wording (OI-16); family-member fields (name, relationship, optional date of
+  birth and gender — the SRS says only "basic details").
 
 ## Staff accounts
 
@@ -165,8 +221,6 @@ npm run test:e2e    # end-to-end against meraapnadoc_test (db:dev must be runnin
 
 - **Password reset** — blocked on HOI-08: email is ZIP-only, so the reset channel (SMS OTP?) needs a client decision.
 - **Doctor bank-details update endpoint** — not in the Phase 3 scope; the profile’s `pendingProfileItems` already flags missing bank details.
-- **Patient access to a doctor's photo** — not granted yet. Patients will see the doctor's name and photo (never the
-  signature) in consultation history (PRO-04); added with the patient module.
 - **Department list** — free text until the client supplies the list (OI-16).
 - **Reminders (NOT-08)** — bank details / onboarding fee / renewal; come with the scheduler + subscription phase.
 - Patient login — added with the patient module (auth method pending, OI-10); `refresh` already dispatches by role.

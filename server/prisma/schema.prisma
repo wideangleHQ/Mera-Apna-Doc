@@ -52,15 +52,22 @@ model Doctor {
   trialStartedAt DateTime @map("trial_started_at")
   trialEndsAt    DateTime @map("trial_ends_at")
 
+  // Whether the doctor may receive NEW consultations (BR-15, SUB-06). TRIAL/ACTIVE: yes; BUFFER/HARD_PAUSED: no
+  // (patients see "Currently Unavailable"). Transitions are driven by the subscription phase.
+  serviceStatus DoctorServiceStatus @default(TRIAL) @map("service_status")
+
   // Set when the account is deleted after NMC rejection (REG-08). Deleted doctors cannot log in.
   deletedAt DateTime? @map("deleted_at")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
 
   bankDetails   DoctorBankDetails?
-  photoFile     StoredFile?        @relation("DoctorPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
-  signatureFile StoredFile?        @relation("DoctorSignature", fields: [signatureFileId], references: [id], onDelete: SetNull)
-  ownedFiles    StoredFile[]       @relation("DoctorOwnedFiles")
+  photoFile     StoredFile?         @relation("DoctorPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  signatureFile StoredFile?         @relation("DoctorSignature", fields: [signatureFileId], references: [id], onDelete: SetNull)
+  ownedFiles    StoredFile[]        @relation("DoctorOwnedFiles")
+  referrals     DoctorReferral[]
+  invitations   PatientInvitation[]
+  consultations Consultation[]
 
   @@index([nmcStatus, createdAt])
   @@index([deletedMobile])
@@ -201,4 +208,160 @@ model StoredFile {
   @@index([doctorId, category])
   @@index([status, deletionRequestedAt])
   @@map("stored_files")
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Phase 5: referrals, patients, family members, consultations
+// ---------------------------------------------------------------------------------------------------------
+
+enum DoctorServiceStatus {
+  TRIAL
+  ACTIVE
+  BUFFER
+  HARD_PAUSED
+}
+
+// A doctor's shareable referral code (REF-01). The code always belongs to the doctor who created it.
+// Regenerating deactivates the previous code; old codes stay on record (consultations reference them).
+model DoctorReferral {
+  id        String    @id @default(uuid()) @db.Uuid
+  doctorId  String    @map("doctor_id") @db.Uuid
+  code      String    @unique
+  // Invitation languages (REF-06): "en" plus languages chosen by the doctor. ISO 639-1 codes.
+  languages String[]
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at")
+  revokedAt DateTime? @map("revoked_at")
+
+  doctor           Doctor              @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  consultations    Consultation[]
+  patientsReferred Patient[]
+  invitations      PatientInvitation[]
+
+  @@index([doctorId, active])
+  @@map("doctor_referrals")
+}
+
+// Permanent, mobile-number-based patient profile (PRO-01). Patients never self-register: the first profile is
+// created only through a doctor's referral (BR-01).
+model Patient {
+  id                String   @id @default(uuid()) @db.Uuid
+  mobile            String   @unique
+  name              String?
+  // Patient-side language (LANG-01). ISO 639-1.
+  preferredLanguage String   @default("en") @map("preferred_language")
+  firstReferralId   String?  @map("first_referral_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  firstReferral DoctorReferral?     @relation(fields: [firstReferralId], references: [id], onDelete: SetNull)
+  invitations   PatientInvitation[]
+  familyMembers FamilyMember[]
+  consultations Consultation[]
+
+  @@map("patients")
+}
+
+enum FamilyRelationship {
+  SPOUSE
+  CHILD
+  PARENT
+  SIBLING
+  GRANDPARENT
+  GRANDCHILD
+  OTHER
+}
+
+enum Gender {
+  FEMALE
+  MALE
+  OTHER
+  UNDISCLOSED
+}
+
+// A person the patient consults for (PRO-02). Not a user account: no login, owned by exactly one patient.
+// Removal is soft (deletedAt) because past consultations must still show who they were for.
+model FamilyMember {
+  id           String             @id @default(uuid()) @db.Uuid
+  patientId    String             @map("patient_id") @db.Uuid
+  name         String
+  relationship FamilyRelationship
+  dateOfBirth  DateTime?          @map("date_of_birth") @db.Date
+  gender       Gender?
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  deletedAt    DateTime?          @map("deleted_at")
+
+  patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  consultations Consultation[]
+
+  @@index([patientId, deletedAt])
+  @@map("family_members")
+}
+
+// Consultation lifecycle (SRS §8.2). Created NOT_ACTIVATED when the patient starts it; activated only after
+// verified payment (Phase 6), when the patient-facing publicId is assigned (PAY-03).
+enum ConsultationStatus {
+  NOT_ACTIVATED
+  ACTIVE
+  AWAITING_RESULTS
+  CLOSED_DOCTOR
+  CLOSED_NO_ACTION
+  CLOSED_AUTO
+}
+
+model Consultation {
+  id               String             @id @default(uuid()) @db.Uuid
+  publicId         String?            @unique @map("public_id")
+  doctorId         String             @map("doctor_id") @db.Uuid
+  // The patient who initiated it — always set, also for family-member consultations (BR-05).
+  patientId        String             @map("patient_id") @db.Uuid
+  // Null = for the patient themself.
+  familyMemberId   String?            @map("family_member_id") @db.Uuid
+  referralId       String?            @map("referral_id") @db.Uuid
+  // Set for "Consult Again": the earlier consultation this one follows. The earlier one is never modified.
+  consultAgainOfId String?            @map("consult_again_of_id") @db.Uuid
+  status           ConsultationStatus @default(NOT_ACTIVATED)
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  activatedAt      DateTime?          @map("activated_at")
+  closedAt         DateTime?          @map("closed_at")
+
+  doctor         Doctor          @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  patient        Patient         @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  familyMember   FamilyMember?   @relation(fields: [familyMemberId], references: [id], onDelete: Restrict)
+  referral       DoctorReferral? @relation(fields: [referralId], references: [id], onDelete: SetNull)
+  consultAgainOf Consultation?   @relation("ConsultAgain", fields: [consultAgainOfId], references: [id], onDelete: SetNull)
+  followUps      Consultation[]  @relation("ConsultAgain")
+
+  @@index([patientId, createdAt])
+  @@index([doctorId, status])
+  @@map("consultations")
+}
+
+// A doctor's personal invitation to ONE patient (client's rule). The doctor enters the patient's name and mobile;
+// the link carries a passcode = first 3 letters of the patient's name + last 4 digits of the patient's mobile.
+// Signing in through it requires that same mobile number, so a forwarded link is useless to anyone else.
+// Reusable by that patient until the doctor revokes it or sends a newer invitation to the same number.
+model PatientInvitation {
+  id            String    @id @default(uuid()) @db.Uuid
+  code          String    @unique
+  doctorId      String    @map("doctor_id") @db.Uuid
+  referralId    String    @map("referral_id") @db.Uuid
+  patientName   String    @map("patient_name")
+  // E.164, as entered by the doctor. The only number that can sign in with this invitation.
+  patientMobile String    @map("patient_mobile")
+  // Set the first time the patient signs in through it.
+  patientId     String?   @map("patient_id") @db.Uuid
+  firstUsedAt   DateTime? @map("first_used_at")
+  revokedAt     DateTime? @map("revoked_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  doctor   Doctor         @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  referral DoctorReferral @relation(fields: [referralId], references: [id], onDelete: Restrict)
+  patient  Patient?       @relation(fields: [patientId], references: [id], onDelete: SetNull)
+
+  @@index([doctorId, createdAt])
+  @@index([doctorId, patientMobile])
+  @@map("patient_invitations")
 }
