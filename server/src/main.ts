@@ -6,7 +6,8 @@ import { configureApp, setupSwagger } from './app.setup';
 import type { Env } from './config/env';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: payment webhooks are authenticated by an HMAC over the exact bytes received.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   configureApp(app);
 
   const config = app.get(ConfigService<Env, true>);

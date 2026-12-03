@@ -12,3 +12,8 @@ process.env.DOCTOR_PHOTO_MAX_BYTES = String(200 * 1024);
 process.env.DOCTOR_SIGNATURE_ALLOWED_TYPES = 'image/png';
 process.env.DOCTOR_SIGNATURE_MAX_BYTES = String(100 * 1024);
 process.env.PATIENT_APP_URL = 'http://localhost:5173';
+// Payments: fake test credentials (the e2e suite replaces Razorpay's HTTP calls; signatures use these secrets).
+process.env.CONSULTATION_FEE_PAISE = '10100';
+process.env.RAZORPAY_KEY_ID = 'rzp_test_E2EFAKEKEY0001';
+process.env.RAZORPAY_KEY_SECRET = 'e2e_fake_key_secret_not_real';
+process.env.RAZORPAY_WEBHOOK_SECRET = 'e2e_fake_webhook_secret_not_real';

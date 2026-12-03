@@ -7,6 +7,9 @@ import { PrismaService, PrismaTx } from '../prisma/prisma.service';
 export const NotificationType = {
   DOCTOR_REGISTERED: 'DOCTOR_REGISTERED', // NOT-01 → owner
   NMC_REJECTED: 'NMC_REJECTED', // NOT-02 → doctor
+  CONSULTATION_ACTIVATED: 'CONSULTATION_ACTIVATED', // NOT-03 → doctor
+  PAYMENT_FAILED: 'PAYMENT_FAILED', // NOT-04 → patient
+  PAYMENT_NEEDS_REVIEW: 'PAYMENT_NEEDS_REVIEW', // OPS-02 → owner
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 

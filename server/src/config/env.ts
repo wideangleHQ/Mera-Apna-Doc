@@ -79,6 +79,25 @@ export const envSchema = z.object({
   // Base URL of the patient web app; referral links are <PATIENT_APP_URL>/r/<code>.
   PATIENT_APP_URL: z.url().transform((u) => u.replace(/\/+$/, '')),
   // Patients sign in with the doctor's referral link (passcode embedded) + their mobile number — client's rule.
+
+  // --- Payments (Phase 6) ---
+  // Consultation fee in paise (integer): ₹101 = 10100 (BR-04, PAY-01). Server-side only; never taken from clients.
+  CONSULTATION_FEE_PAISE: z.coerce.number().int().min(100).max(10_000_000).default(10100),
+  // Razorpay credentials. Optional in development (payments then return 503 PAYMENTS_NOT_CONFIGURED); required —
+  // and must be LIVE keys — in production. Never commit real values.
+  RAZORPAY_KEY_ID: z
+    .string()
+    .trim()
+    .regex(/^rzp_(test|live)_[A-Za-z0-9]+$/, 'RAZORPAY_KEY_ID must look like rzp_test_… or rzp_live_…')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  RAZORPAY_KEY_SECRET: z.string().trim().min(8).optional().or(z.literal('').transform(() => undefined)),
+  RAZORPAY_WEBHOOK_SECRET: z.string().trim().min(8).optional().or(z.literal('').transform(() => undefined)),
+  // During webhook-secret rotation Razorpay may retry older events signed with the previous secret.
+  RAZORPAY_WEBHOOK_SECRET_PREVIOUS: z.string().trim().min(8).optional().or(z.literal('').transform(() => undefined)),
+  RAZORPAY_API_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(10_000),
+  // An unpaid checkout order is reused for this long (double clicks, reloads); after that a fresh order is created.
+  PAYMENT_ORDER_REUSE_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -94,6 +113,17 @@ function crossFieldIssues(env: Env): string[] {
           'with no redundancy or backups. Select and configure a cloud object-storage provider first.',
       );
     }
+  }
+  const rzp = [env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET];
+  if (rzp.some(Boolean) && !rzp.every(Boolean)) {
+    issues.push('RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET must be set together');
+  }
+  if (env.NODE_ENV === 'production') {
+    if (!rzp.every(Boolean)) issues.push('Razorpay credentials are required in production');
+    else if (!env.RAZORPAY_KEY_ID!.startsWith('rzp_live_')) issues.push('RAZORPAY_KEY_ID: production must use live keys (rzp_live_…)');
+  }
+  if (env.RAZORPAY_KEY_SECRET && env.RAZORPAY_KEY_SECRET === env.RAZORPAY_WEBHOOK_SECRET) {
+    issues.push('RAZORPAY_WEBHOOK_SECRET must differ from RAZORPAY_KEY_SECRET');
   }
   for (const prefix of ['DOCTOR_PHOTO', 'DOCTOR_SIGNATURE'] as const) {
     const types = env[`${prefix}_ALLOWED_TYPES`];

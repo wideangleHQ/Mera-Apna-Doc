@@ -13,7 +13,7 @@ SRS in the `wideangleHQ/Mera-Apna-Doc` docs repo.
 | 3 | File storage + doctor photo/signature uploads | ✅ (upload policy pending client approval) |
 | 4 | Verification & hardening: full test pass, live checks, Zod 4 security upgrade | ✅ |
 | 5 | Referrals, personal patient invitations, patient sign-in (link + mobile), profiles, family members, consultation start/history, Consult Again | ✅ |
-| 6 | ₹101 Razorpay payments + ledger; consultation activation | Next — awaiting approval |
+| 6 | ₹101 Razorpay payments, webhooks, reconciliation, ledger; consultation activation | ✅ (needs Razorpay keys to take real test payments) |
 | 7 | Consultation workflow: submission, tests, prescriptions, closure | Planned |
 | 8 | Doctor subscriptions: onboarding fee, plans, buffer, hard pause | Planned |
 | 9 | Scheduled jobs: auto-close, retention, reminders, monthly ZIP | Planned |
@@ -53,6 +53,11 @@ All paths below are under `/api/v1`.
 | `GET  /patients/me/consultations` · `POST /patients/me/consultations` | patient | History (filters: `self`, `familyMemberId`) / start a consultation (`invitationCode`, or the doctor's `referralCode`) |
 | `GET  /patients/me/consultations/:id` · `GET …/:id/doctor-photo` | patient | One consultation / its doctor's photo |
 | `POST /patients/me/consultations/:id/consult-again` | patient | New consultation with the same doctor for the same person |
+| `POST /payments/consultations/:consultationId/checkout` | patient | Start/resume paying ₹101 → Razorpay Checkout data |
+| `POST /payments/:reference/verify` | patient | Report the checkout result (verified server-side with Razorpay) |
+| `GET  /payments/:reference` · `GET /payments/consultations/:consultationId` | patient | Payment status / all attempts |
+| `POST /payments/webhooks/razorpay` | Razorpay (signed) | Webhook receiver — not in Swagger |
+| `GET  /admin/payments` · `POST /admin/payments/:reference/refresh` · `POST /admin/payments/reconcile` | verifier, owner | Look-over queue (OPS-02), re-check, reconciliation |
 | `GET  /health` | public | Liveness + DB check |
 
 ## File storage (Phase 3)
@@ -124,6 +129,83 @@ rate limit (10/min per IP), every sign-in and failure audited, invitations revoc
 ### To confirm with the client (Phase 5)
 - Language list and WhatsApp message wording (OI-16); family-member fields (name, relationship, optional date of
   birth and gender — the SRS says only "basic details").
+
+## Payments (Phase 6)
+
+### Architecture
+`src/payments/` — business logic depends only on the `PaymentGateway` interface; everything Razorpay-specific is in
+`gateway/razorpay.gateway.ts` (REST API over HTTPS, **no SDK**, strict timeouts). Adding another gateway = one adapter.
+
+| Piece | Job |
+|---|---|
+| `PaymentsService` | Checkout (order creation), checkout verification, status |
+| `PaymentSettlementService` | **The only code that changes a payment's state or activates a consultation** |
+| `PaymentWebhookService` | Signed webhook intake: verify → record once → process idempotently |
+| `PaymentReconciliationService` | Compares our records with Razorpay and repairs them (missed webhooks, stuck payments) |
+
+### Flow
+1. App → `POST /payments/consultations/:id/checkout` → server creates a ₹101 order (amount from config, never from
+   the client) → returns `{ keyId, orderId, amountPaise, currency, paymentReference, … }`.
+2. App opens Razorpay Checkout with those values.
+3. On success, app → `POST /payments/:reference/verify` with `razorpay_order_id`, `razorpay_payment_id`,
+   `razorpay_signature` (as `gatewayOrderId`, `gatewayPaymentId`, `signature`). The server checks the signature
+   against **its own stored order**, then **asks Razorpay** for the payment; only Razorpay's answer counts.
+4. In parallel Razorpay calls the webhook. Whichever arrives first activates the consultation; the other is a no-op.
+5. App polls `GET /payments/:reference` until `CAPTURED` (or `FAILED`). Open payments are re-checked with Razorpay.
+
+On activation, in **one database transaction**: consultation `NOT_ACTIVATED → ACTIVE`, patient-facing ID
+`MAD-XXXXX-XXXXX` assigned, one ledger entry written, doctor notified in-app (NOT-03). On failure the patient gets
+the clarification message (NOT-04) and can retry.
+
+### Payment states
+| State | Meaning | Can become |
+|---|---|---|
+| `CREATED` | order created, awaiting checkout | AUTHORIZED, CAPTURED, FAILED, UNDER_VERIFICATION, EXPIRED |
+| `AUTHORIZED` | bank approved; the server captures it | CAPTURED, FAILED, UNDER_VERIFICATION |
+| `UNDER_VERIFICATION` | unclear (Razorpay unreachable, mismatch) — never activates | AUTHORIZED, CAPTURED, FAILED |
+| `FAILED` | declined/abandoned | AUTHORIZED, CAPTURED *(Razorpay evidence only — documented UPI retry case)* |
+| `EXPIRED` | superseded/abandoned attempt | AUTHORIZED, CAPTURED *(late payment)* |
+| **`CAPTURED`** | **paid — terminal, can never be downgraded** | — |
+
+### Security & integrity
+- **Never trusts the browser:** amounts are server-side (integer paise, ₹101 = 10100); success requires a valid
+  HMAC-SHA256 signature for *our* order **and** Razorpay's own confirmation; amount, currency and order must match
+  what we charged, otherwise `UNDER_VERIFICATION` + staff review — never activation.
+- **Webhooks:** HMAC-SHA256 over the **raw** body (constant-time compare), unsigned/tampered requests rejected before
+  any work and never stored; previous secret accepted only during rotation (`RAZORPAY_WEBHOOK_SECRET_PREVIOUS`).
+- **Exactly once:** each Razorpay event stored once (`provider + event id` unique) before processing; consultation
+  row locked during settlement; activation is a conditional update in the same transaction as the ledger insert;
+  ledger is unique per consultation and per payment. Tested with concurrent webhooks + verification.
+- **No double charges:** one open attempt per consultation (row lock); a new checkout first re-checks older attempts
+  with Razorpay; a second captured payment is kept, **flagged for staff review and never auto-refunded**.
+- **Append-only money records:** `ledger_entries` and `payment_events` reject UPDATE/DELETE via **database triggers**;
+  CHECK constraints forbid non-positive amounts and non-INR currency.
+- **Privacy:** no card, bank, email or contact data stored — webhook payloads are reduced to ids, status, amount, codes.
+- **Secrets:** only the public key id reaches clients; key secret and webhook secret stay in `.env` (git-ignored);
+  production refuses to start without **live** keys, and the webhook secret must differ from the key secret.
+- Ownership checked on every patient call (others' payments → 404); rate limits on checkout/verify/status;
+  every state change, signature failure and review flag is audited.
+
+### Set up Razorpay (test mode)
+1. Razorpay Dashboard → **Test Mode** → Settings → API Keys → generate. Put them in `.env` yourself:
+   `RAZORPAY_KEY_ID=rzp_test_…`, `RAZORPAY_KEY_SECRET=…`.
+2. Settings → Webhooks → add `https://<public-host>/api/v1/payments/webhooks/razorpay`, choose your own secret
+   (put it in `RAZORPAY_WEBHOOK_SECRET`), events: **payment.authorized, payment.captured, payment.failed, order.paid**.
+   Locally Razorpay cannot reach `localhost` — use a tunnel (ngrok / Cloudflare Tunnel) or rely on verify + status
+   checks + reconciliation, which work without webhooks.
+3. Recommended: enable automatic capture in Razorpay settings (the server also captures authorised payments itself).
+4. Restart the API. Without keys, payment endpoints return 503 `PAYMENTS_NOT_CONFIGURED`.
+
+### Go-live checklist
+- [ ] Client (Deepak Rohella) completes Razorpay **KYC**; live keys generated by the account owner.
+- [ ] Live keys + webhook secret in the production secret store (never in git); `NODE_ENV=production`.
+- [ ] Public **HTTPS** webhook URL registered with the four events above.
+- [ ] Reconciliation scheduled (Phase 9) — until then staff run `POST /admin/payments/reconcile`.
+- [ ] Client approves: refund rules, wording of the failure/clarification message, handling of double payments (HOI-05).
+
+### Pending decisions (not built)
+Refunds (no approved rules — nothing is ever refunded automatically) · doctor onboarding/subscription payments and
+their gateway (OI-07, Phase 8) · exact gateway-status → UI mapping sign-off (PAY-09).
 
 ## Staff accounts
 
