@@ -148,9 +148,10 @@ export class PaymentWebhookService {
         }
       : {};
     // INSERT … ON CONFLICT DO NOTHING: concurrent duplicate deliveries collapse into one row.
+    // received_at in UTC (as Prisma writes timestamps), so stuck-event recovery compares like with like.
     await this.prisma.$executeRaw`
       INSERT INTO webhook_events (id, provider, event_id, event_type, payload, status, attempts, received_at)
-      VALUES (gen_random_uuid(), ${provider}, ${event.eventId}, ${event.eventType}, ${JSON.stringify(payload)}::jsonb, 'RECEIVED', 0, now())
+      VALUES (gen_random_uuid(), ${provider}, ${event.eventId}, ${event.eventType}, ${JSON.stringify(payload)}::jsonb, 'RECEIVED', 0, now() AT TIME ZONE 'UTC')
       ON CONFLICT (provider, event_id) DO NOTHING`;
     return this.prisma.webhookEvent.findUniqueOrThrow({ where: { provider_eventId: { provider, eventId: event.eventId } } });
   }

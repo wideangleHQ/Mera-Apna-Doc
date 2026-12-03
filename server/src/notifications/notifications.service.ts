@@ -10,6 +10,12 @@ export const NotificationType = {
   CONSULTATION_ACTIVATED: 'CONSULTATION_ACTIVATED', // NOT-03 → doctor
   PAYMENT_FAILED: 'PAYMENT_FAILED', // NOT-04 → patient
   PAYMENT_NEEDS_REVIEW: 'PAYMENT_NEEDS_REVIEW', // OPS-02 → owner
+  TESTS_REQUESTED: 'TESTS_REQUESTED', // NOT-05 → patient
+  TEST_RESULTS_SUBMITTED: 'TEST_RESULTS_SUBMITTED', // → doctor
+  CONSULTATION_CLOSED: 'CONSULTATION_CLOSED', // → patient
+  CONSULTATION_AUTO_CLOSED: 'CONSULTATION_AUTO_CLOSED', // NOT-07 → patient
+  CONSULTATION_DOCUMENTS_ADDED: 'CONSULTATION_DOCUMENTS_ADDED', // → doctor, at most one unread per consultation
+  PRESCRIPTION_ISSUED: 'PRESCRIPTION_ISSUED', // → patient (issue and amendment)
 } as const;
 export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
 

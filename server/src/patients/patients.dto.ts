@@ -164,6 +164,11 @@ export class ListConsultationsQuery {
   @IsBoolean()
   self?: boolean;
 
+  @ApiPropertyOptional({ enum: ['pending', 'active', 'closed'], description: 'pending = awaiting payment; active = in progress' })
+  @IsOptional()
+  @IsIn(['pending', 'active', 'closed'])
+  state?: 'pending' | 'active' | 'closed';
+
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
   @Transform(({ value }) => Number(value))

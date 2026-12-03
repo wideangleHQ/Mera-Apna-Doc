@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Consultation, ConsultationStatus, Doctor, FamilyMember, Prisma, StoredFile, UserRole } from '@prisma/client';
 import { AuditAction, AuditService } from '../audit/audit.service';
+import { CLOSED_STATUSES, OPEN_STATUSES } from '../consultations/consultation-lifecycle.service';
+import { ConsultationQueriesService } from '../consultations/consultation-queries.service';
 import type { RequestContext } from '../auth/auth.types';
 import { doctorDisplayName } from '../doctors/doctor.presenter';
 import { DoctorFilesService } from '../doctors/doctor-files.service';
@@ -48,6 +50,7 @@ export class PatientConsultationsService {
     private readonly audit: AuditService,
     private readonly doctorFiles: DoctorFilesService,
     private readonly invitations: InvitationsService,
+    private readonly queries: ConsultationQueriesService,
   ) {}
 
   /** Start a new consultation with the doctor behind a referral code, for the patient or one of their family members. */
@@ -127,12 +130,15 @@ export class PatientConsultationsService {
 
   async list(
     patientId: string,
-    opts: { familyMemberId?: string; self?: boolean; page: number; pageSize: number },
+    opts: { familyMemberId?: string; self?: boolean; state?: 'pending' | 'active' | 'closed'; page: number; pageSize: number },
   ): Promise<{ items: PatientConsultationView[]; page: number; pageSize: number; total: number }> {
     const where: Prisma.ConsultationWhereInput = {
       patientId,
       ...(opts.familyMemberId ? { familyMemberId: opts.familyMemberId } : {}),
       ...(opts.self ? { familyMemberId: null } : {}),
+      ...(opts.state === 'pending' ? { status: ConsultationStatus.NOT_ACTIVATED } : {}),
+      ...(opts.state === 'active' ? { status: { in: [...OPEN_STATUSES] } } : {}),
+      ...(opts.state === 'closed' ? { status: { in: [...CLOSED_STATUSES] } } : {}),
     };
     const [rows, total] = await Promise.all([
       this.prisma.consultation.findMany({
@@ -147,10 +153,12 @@ export class PatientConsultationsService {
     return { items: rows.map(toView), page: opts.page, pageSize: opts.pageSize, total };
   }
 
-  async get(patientId: string, id: string): Promise<PatientConsultationView> {
+  /** Summary + lifecycle detail: submission, test requests, documents, payment and closure (Phase 7). */
+  async get(patientId: string, id: string) {
     const row = await this.prisma.consultation.findFirst({ where: { id, patientId }, include: INCLUDE });
     if (!row) throw notFound();
-    return toView(row);
+    const detail = await this.queries.patientDetail(patientId, id);
+    return { ...toView(row), ...detail };
   }
 
   /** The doctor's photo for a consultation in the patient's own history (PRO-04). */

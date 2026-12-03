@@ -207,7 +207,10 @@ describe('Storage and upload-policy configuration', () => {
     ['local storage without a directory', { STORAGE_LOCAL_DIR: undefined }, /STORAGE_LOCAL_DIR/],
     ['local storage in production', { NODE_ENV: 'production' }, /not allowed in production/],
     ['type list without a size', { DOCTOR_PHOTO_ALLOWED_TYPES: 'image/png' }, /must be set together/],
-    ['a type we cannot verify', { DOCTOR_PHOTO_ALLOWED_TYPES: 'application/pdf', DOCTOR_PHOTO_MAX_BYTES: '10' }, /unsupported type/],
+    ['a type we cannot verify', { DOCTOR_PHOTO_ALLOWED_TYPES: 'application/zip', DOCTOR_PHOTO_MAX_BYTES: '10' }, /unsupported type/],
+    ['a PDF doctor photo', { DOCTOR_PHOTO_ALLOWED_TYPES: 'application/pdf', DOCTOR_PHOTO_MAX_BYTES: '10' }, /only image types/],
+    ['a PDF doctor signature', { DOCTOR_SIGNATURE_ALLOWED_TYPES: 'image/png,application/pdf', DOCTOR_SIGNATURE_MAX_BYTES: '10' }, /only image types/],
+    ['patient documents type list without a size', { PATIENT_DOCUMENT_ALLOWED_TYPES: 'application/pdf' }, /must be set together/],
     ['an invalid patient app URL', { PATIENT_APP_URL: 'not a url' }, /PATIENT_APP_URL/],
     ['a size above the hard ceiling', { DOCTOR_PHOTO_ALLOWED_TYPES: 'image/png', DOCTOR_PHOTO_MAX_BYTES: '99999999' }, /DOCTOR_PHOTO_MAX_BYTES/],
   ])('refuses to start with %s', (_n, override, message) => {

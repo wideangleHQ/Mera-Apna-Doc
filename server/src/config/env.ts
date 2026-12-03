@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ABSOLUTE_MAX_UPLOAD_BYTES, VERIFIABLE_TYPES, VerifiableMimeType, isVerifiableType } from '../file-storage/file-types';
+import { ABSOLUTE_MAX_UPLOAD_BYTES, VERIFIABLE_TYPES, VerifiableMimeType, isImageType, isVerifiableType } from '../file-storage/file-types';
 
 const optionalTypeList = z
   .string()
@@ -98,6 +98,36 @@ export const envSchema = z.object({
   RAZORPAY_API_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(10_000),
   // An unpaid checkout order is reused for this long (double clicks, reloads); after that a fresh order is created.
   PAYMENT_ORDER_REUSE_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
+
+  // --- Consultation lifecycle (Phase 7) ---
+  // Patient documents (supporting files + test results). PENDING CLIENT DECISION (OI-13): unset = uploads disabled.
+  PATIENT_DOCUMENT_ALLOWED_TYPES: optionalTypeList,
+  PATIENT_DOCUMENT_MAX_BYTES: optionalMaxBytes,
+  // Max files a patient may attach to one consultation (supporting + results), to bound storage abuse.
+  PATIENT_DOCUMENTS_PER_CONSULTATION: z.coerce.number().int().min(1).max(200).default(30),
+  // Automated content check (UPL-02). No vendor selected yet: "none" stores files as NOT_CHECKED.
+  // Not allowed in production — choose and configure a provider first.
+  CONTENT_CHECK_PROVIDER: z.enum(['none']).default('none'),
+  // BR-19: days a patient has to submit results for a test request before the consultation auto-closes.
+  TEST_RESULTS_WINDOW_DAYS: z.coerce.number().int().min(1).max(60).default(7),
+  // How long a closed consultation stays on the doctor's dashboard and its files stay viewable to the doctor.
+  DOCTOR_CLOSED_VISIBILITY_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  // In-process auto-close sweep. Disable on all but one instance if you run several.
+  AUTO_CLOSE_JOB_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  AUTO_CLOSE_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+
+  // --- Patient document library (Phase 8) ---
+  // Library uploads use PATIENT_DOCUMENT_ALLOWED_TYPES / _MAX_BYTES. Cap on active library documents per account.
+  PATIENT_LIBRARY_MAX_DOCUMENTS: z.coerce.number().int().min(1).max(10_000).default(500),
+  // Days after closure a patient can still open doctor-generated documents (prescriptions, Phase 9). Starting point
+  // agreed earlier (90); confirm against the final SRS.
+  PATIENT_GENERATED_DOCUMENT_ACCESS_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+
+  // --- Prescriptions (Phase 9) — safety defaults, PENDING CLIENT CONFIRMATION ---
+  // Only NMC-verified doctors may issue prescriptions.
+  PRESCRIPTION_REQUIRES_NMC_VERIFIED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  // A prescription must carry the doctor's signature image.
+  PRESCRIPTION_REQUIRES_SIGNATURE: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -125,12 +155,18 @@ function crossFieldIssues(env: Env): string[] {
   if (env.RAZORPAY_KEY_SECRET && env.RAZORPAY_KEY_SECRET === env.RAZORPAY_WEBHOOK_SECRET) {
     issues.push('RAZORPAY_WEBHOOK_SECRET must differ from RAZORPAY_KEY_SECRET');
   }
-  for (const prefix of ['DOCTOR_PHOTO', 'DOCTOR_SIGNATURE'] as const) {
+  for (const prefix of ['DOCTOR_PHOTO', 'DOCTOR_SIGNATURE', 'PATIENT_DOCUMENT'] as const) {
     const types = env[`${prefix}_ALLOWED_TYPES`];
     const max = env[`${prefix}_MAX_BYTES`];
     if ((types === undefined) !== (max === undefined)) {
       issues.push(`${prefix}_ALLOWED_TYPES and ${prefix}_MAX_BYTES must be set together (or both left unset)`);
     }
+    if (prefix !== 'PATIENT_DOCUMENT' && types?.some((t) => !isImageType(t))) {
+      issues.push(`${prefix}_ALLOWED_TYPES: only image types are allowed`);
+    }
+  }
+  if (env.NODE_ENV === 'production' && env.CONTENT_CHECK_PROVIDER === 'none') {
+    issues.push('CONTENT_CHECK_PROVIDER: "none" is not allowed in production — patient uploads must be content-checked (UPL-02)');
   }
   return issues;
 }

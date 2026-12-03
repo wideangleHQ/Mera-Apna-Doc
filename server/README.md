@@ -14,9 +14,10 @@ SRS in the `wideangleHQ/Mera-Apna-Doc` docs repo.
 | 4 | Verification & hardening: full test pass, live checks, Zod 4 security upgrade | ✅ |
 | 5 | Referrals, personal patient invitations, patient sign-in (link + mobile), profiles, family members, consultation start/history, Consult Again | ✅ |
 | 6 | ₹101 Razorpay payments, webhooks, reconciliation, ledger; consultation activation | ✅ (needs Razorpay keys to take real test payments) |
-| 7 | Consultation workflow: submission, tests, prescriptions, closure | Planned |
-| 8 | Doctor subscriptions: onboarding fee, plans, buffer, hard pause | Planned |
-| 9 | Scheduled jobs: auto-close, retention, reminders, monthly ZIP | Planned |
+| 7 | Consultation lifecycle: state machine, submission, documents, test requests/results, closure, auto-close | ✅ (upload policy + content-check vendor pending) |
+| 8 | Patient document library: upload, categories, versions, logical delete, family members, sharing into consultations, doctor access rules | ✅ (file types/sizes, malware scanning, retention pending) |
+| — | Doctor subscriptions: onboarding fee, plans, buffer, hard pause | Planned (phase number to confirm) |
+| 9 | Prescriptions; remaining scheduled jobs: retention, reminders, monthly ZIP | Planned |
 
 All paths below are under `/api/v1`.
 
@@ -206,6 +207,174 @@ the clarification message (NOT-04) and can retry.
 ### Pending decisions (not built)
 Refunds (no approved rules — nothing is ever refunded automatically) · doctor onboarding/subscription payments and
 their gateway (OI-07, Phase 8) · exact gateway-status → UI mapping sign-off (PAY-09).
+
+## Consultation lifecycle (Phase 7)
+
+### State machine — the only way a status changes
+`src/consultations/consultation-lifecycle.service.ts` holds the transition table. Every status change (including
+payment activation) goes through `ConsultationLifecycleService.transition()` inside a transaction, after
+`lock()` (`SELECT … FOR UPDATE`), with a conditional update on the expected status. Each change writes a
+`consultation_events` row (append-only, enforced by a DB trigger) and an audit entry. Clients never send a status.
+
+| From | To | Actor | Trigger / preconditions | Side effects | Notification |
+|---|---|---|---|---|---|
+| NOT_ACTIVATED | ACTIVE | SYSTEM | verified payment captured | public ID, ledger entry | doctor: CONSULTATION_ACTIVATED |
+| ACTIVE | AWAITING_RESULTS | DOCTOR | doctor requests tests (1–20 items) | test request, due in 7 days | patient: TESTS_REQUESTED |
+| AWAITING_RESULTS | ACTIVE | PATIENT | results submitted (≥1 visible file) and no other request open | request → RESULTS_SUBMITTED | doctor: TEST_RESULTS_SUBMITTED |
+| AWAITING_RESULTS | ACTIVE | DOCTOR | doctor cancels the last open request | request → CANCELLED | — |
+| ACTIVE / AWAITING_RESULTS | CLOSED_DOCTOR | DOCTOR | "End consultation" (no confirmation) | open requests cancelled | patient: CONSULTATION_CLOSED |
+| ACTIVE / AWAITING_RESULTS | CLOSED_NO_ACTION | DOCTOR | "No action needed – Close consult" | open requests cancelled | patient: CONSULTATION_CLOSED |
+| AWAITING_RESULTS | CLOSED_AUTO | SYSTEM | every open request past its due date | requests cancelled (NO_RESULTS_WITHIN_WINDOW) | patient + doctor: CONSULTATION_AUTO_CLOSED |
+| CLOSED_* | — | — | terminal — no reopening | | |
+
+Audit events: `CONSULTATION_STATUS_CHANGED`, `CONSULTATION_SUBMISSION_UPDATED` (never the medical text),
+`CONSULTATION_DOCUMENT_UPLOADED`, `PATIENT_DOCUMENT_RELEVANCE_CONFIRMED`, `TEST_REQUEST_CREATED`,
+`TEST_REQUEST_CANCELLED`, `TEST_RESULTS_SUBMITTED`, `TEST_RESULTS_REVIEWED`, `CONSULTATION_CLOSED`,
+`DOCTOR_VIEWED_PATIENT_DOCUMENT`.
+
+### Endpoints
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `GET /patients/me/consultations?state=pending\|active\|closed` | patient | History with state filter |
+| `GET /patients/me/consultations/:id` | patient | Summary + submission, tests, documents, payment, closure, allowed actions |
+| `PUT /patients/me/consultations/:id/submission` | patient | Problem + symptoms; editable until the doctor's first test request |
+| `POST /patients/me/consultations/:id/documents` | patient | Supporting file (multipart `file`) |
+| `GET /patients/me/consultations/:id/documents/:docId` | patient | Own file — not after closure |
+| `POST …/documents/:docId/confirm-relevance` | patient | Confirm a flagged file (then the doctor sees it) |
+| `GET /patients/me/consultations/:id/timeline` · `/test-requests` | patient | History · requests |
+| `POST …/test-requests/:rid/results` · `/submit` | patient | Upload result file(s) before the due date · submit them |
+| `GET /doctors/me/consultations/summary` · `GET /doctors/me/consultations?state=` | doctor | Dashboard counts · list (paid only; closed for 7 days) |
+| `GET /doctors/me/consultations/:id` · `/timeline` | doctor | Detail · history |
+| `GET /doctors/me/consultations/:id/documents/:docId` | doctor | View a patient file (audited; until closure + 7 days) |
+| `POST /doctors/me/consultations/:id/test-requests` | doctor | Request tests |
+| `POST …/test-requests/:rid/review` · `/cancel` | doctor | Mark reviewed · cancel |
+| `POST /doctors/me/consultations/:id/close` `{type: END\|NO_ACTION, reason?}` | doctor | Close |
+
+Other patients' and other doctors' consultations return `404 CONSULTATION_NOT_FOUND` (never 403), so IDs cannot be probed.
+Error codes: `CONSULTATION_NOT_ACTIVE`, `CONSULTATION_CLOSED`, `INVALID_TRANSITION`, `CONCURRENT_MODIFICATION`,
+`SUBMISSION_LOCKED`, `TEST_REQUEST_NOT_FOUND`, `TEST_REQUEST_NOT_OPEN`, `RESULTS_WINDOW_EXPIRED`, `RESULTS_REQUIRED`,
+`RESULTS_NOT_SUBMITTED`, `DOCUMENT_NOT_FOUND`, `DOCUMENT_NOT_FLAGGED`, `DOCUMENT_LIMIT_REACHED`, plus the upload codes
+(`UNSUPPORTED_FILE_TYPE`, `FILE_TYPE_MISMATCH`, `MALFORMED_FILE`, `ACTIVE_CONTENT_NOT_ALLOWED`, `FILE_TOO_LARGE`).
+
+### Files
+Patient documents accept JPEG, PNG and PDF (dev policy; **OI-13 pending**). PDFs are checked from content: header,
+`%%EOF`, no encryption, no scripts/actions/embedded files; they are served as downloads (`attachment`).
+`CONTENT_CHECK_PROVIDER=none` stores files as `NOT_CHECKED` and is **refused in production** until a vendor is chosen
+(UPL-02). A `FLAGGED` file stays hidden from the doctor until the patient confirms it (UPL-03).
+
+### Auto-close
+An in-process timer (`AUTO_CLOSE_JOB_ENABLED`, every `AUTO_CLOSE_INTERVAL_MINUTES`) closes AWAITING_RESULTS
+consultations whose open requests are all past due. Each one is re-checked under its row lock, so a last-moment
+submission and the sweep cannot both win. With several instances, enable it on one.
+
+### Decisions applied (flag to client if they disagree)
+D1 submission after payment, editable until the doctor's first test request · D2 7-day window per request, a new
+request has its own window · D3 results need ≥1 file + submit · D4 closing cancels open requests · D5 no prescription
+needed to close (prescriptions = Phase 9) · D6 no doctor notes · D9 auto-close job built now · D12 a doctor sees only
+their own consultations. Out of scope, flagged: EC-22 (rejected doctor with open consultations), EC-04.
+
+## Patient documents (Phase 8)
+
+### Model
+- `patient_documents` — one row per document in the patient's library: owner (`patient_id`), optional
+  `family_member_id`, `category` (MEDICAL_REPORT, DIAGNOSTIC_REPORT, LAB_REPORT, PRESCRIPTION_DOCUMENT, MEDICAL_IMAGE,
+  DISCHARGE_SUMMARY, PREVIOUS_MEDICAL_RECORD, OTHER), `title`, `source` (PATIENT_UPLOAD / DOCTOR_GENERATED for Phase 9),
+  `status` (ACTIVE / DELETED) and the deletion record.
+- `patient_document_versions` — every file a document ever had (append-only, DB trigger). Replacing adds a version.
+- Files stay in `stored_files` (private, server-generated keys, `original_name` kept for display only).
+- **Sharing** a version into a consultation creates a Phase 7 `consultation_documents` row pointing at the SAME stored
+  file (`library_version_id`) — no copy. Phase 7 test results keep their own model and endpoints unchanged.
+- DB checks: deleted ⇔ deletion time set; doctor-generated ⇔ consultation set; version numbers ≥ 1; one share per
+  (consultation, version).
+
+### Access rules (`src/documents/document-access.policy.ts`, computed on the server)
+| Document | Patient | Doctor |
+|---|---|---|
+| Library document | always, until they delete it | never directly — only copies shared into their consultation |
+| Consultation upload / test result | until the consultation closes | consulting doctor only, until closure + 7 days |
+| Doctor-generated (Phase 9) | until closure + 90 days (starting point) | until closure + 7 days |
+
+Refused doctor requests are audited (`DOCUMENT_ACCESS_DENIED`, or `DOCUMENT_ACCESS_EXPIRED` for their own
+consultation past the window) and answered with 404.
+
+### Endpoints (patient only)
+| Endpoint | Purpose |
+|---|---|
+| `POST /patients/me/documents` (multipart: `file`, `category`, `title?`, `familyMemberId?`, `consultationId?`) | Upload (optionally straight into a consultation) |
+| `GET /patients/me/documents?category&familyMemberId&self&consultationId&from&to&q&sort&page&pageSize` | List / filter / search |
+| `GET /patients/me/documents/:id` | Details, version history, consultations it was shared to |
+| `GET /patients/me/documents/:id/file` · `/versions/:n/file` | Download current / earlier version |
+| `PUT /patients/me/documents/:id/file` (multipart: `file`, `expectedVersion?`) | Replace (new version; `VERSION_CONFLICT` if stale) |
+| `PATCH /patients/me/documents/:id` | Rename / recategorise |
+| `DELETE /patients/me/documents/:id` | Logical delete — files kept for the retention engine (Phase 13) |
+| `POST /patients/me/documents/:id/share` `{consultationId}` | Attach the current version to an in-progress consultation for the same person |
+| `GET /doctors/me/consultations/:id/documents` (doctor) | Documents of that consultation + when the doctor's access ends |
+
+Errors: `DOCUMENT_NOT_FOUND`, `DOCUMENT_VERSION_NOT_FOUND`, `DOCUMENT_DELETED`, `DOCUMENT_ALREADY_DELETED`,
+`DOCUMENT_NOT_REPLACEABLE`, `DOCUMENT_NOT_DELETABLE`, `DUPLICATE_DOCUMENT`, `DOCUMENT_LIMIT_REACHED`, `VERSION_CONFLICT`,
+`ALREADY_SHARED`, `PERSON_MISMATCH`, `FAMILY_MEMBER_NOT_FOUND`, `DOCUMENT_ACCESS_EXPIRED`, `STORAGE_UNAVAILABLE`, plus the
+upload codes.
+
+### Consistency
+Upload/replace: validate → store object → one transaction (row locks) → on any failure the new object is deleted, so
+there are no orphans and a failed replace never changes the current version. Duplicate files (same content, same person)
+are refused; concurrent duplicates are serialised per account.
+
+### Pending client decisions
+Allowed types / max size (dev: JPEG, PNG, PDF ≤ 10 MB — OI-13) · production storage provider · malware / content
+scanning vendor (`CONTENT_CHECK_PROVIDER`; production refuses `none`) · retention and physical deletion (Phase 13) ·
+whether family members' documents need extra consent rules · 90-day patient access to doctor-generated documents.
+
+## Prescriptions (Phase 9)
+
+### Model
+- One `Prescription` per consultation. The doctor edits a private **draft** (JSON, normalised, `draftRevision` for
+  optimistic concurrency). **Issuing** freezes it into a `PrescriptionVersion` (content, SHA-256 of the content, the
+  doctor/patient header as printed, issue time, amendment reason) — append-only by DB trigger, like the ledger.
+- Amendments are new versions (v2, v3 …) and **require a reason**; nothing issued is ever changed or deleted.
+- Each version's PDF is filed in the patient's library as one `DOCTOR_GENERATED` / `PRESCRIPTION_DOCUMENT` document
+  (Phase 8 versioning), so the patient cannot delete or replace it and access follows the Phase 8 policy
+  (patient: until closure + `PATIENT_GENERATED_DOCUMENT_ACCESS_DAYS`; doctor: until closure + 7 days).
+- Issuing needs: own, open consultation · NMC `VERIFIED` (`PRESCRIPTION_REQUIRES_NMC_VERIFIED`) · a signature on file
+  (`PRESCRIPTION_REQUIRES_SIGNATURE`) · a non-empty draft (a medicine, investigation or advice).
+
+### PDF
+- Generated in-process by `src/prescriptions/pdf/` (no new dependency): A4, Helvetica, doctor header with registration,
+  patient, consultation ID, IST date, version + amendment note, diagnosis, Rx, investigations, advice, follow-up,
+  embedded signature (PNG/JPEG), and a footer with the record hash and page numbers. Long prescriptions flow onto more pages.
+- Characters outside Latin-1/WinAnsi cannot be printed with the built-in fonts; they show as `?` and the issue
+  response carries `UNPRINTABLE_CHARACTERS:n` (also `NO_SIGNATURE_ON_FILE`, `SIGNATURE_FORMAT_NOT_EMBEDDABLE`).
+
+### Multilingual (pending — see decisions)
+The English PDF is the authoritative prescription. The patient's `preferredLanguage` is recorded on every version with a
+translation status: `NOT_NEEDED` (English), `RENDERED` (a renderer for that language exists), or `UNAVAILABLE` (with a
+note). No language other than English is rendered today: Indic scripts need embedded Unicode fonts with shaping, and a
+translated medical document needs a reviewed translation source. Renderers plug in through `PRESCRIPTION_RENDERERS`.
+
+### Endpoints
+| Method | Path | Who |
+|---|---|---|
+| GET | `/doctors/me/consultations/:id/prescription` | doctor — draft, revision, versions, `canEdit` |
+| PUT | `/doctors/me/consultations/:id/prescription/draft` | doctor — `{ content, expectedRevision? }` |
+| DELETE | `/doctors/me/consultations/:id/prescription/draft` | doctor |
+| POST | `/doctors/me/consultations/:id/prescription/issue` | doctor — `{ expectedRevision?, amendmentReason? }` |
+| GET | `/doctors/me/consultations/:id/prescription/versions/:n/pdf` | doctor |
+| GET | `/patients/me/consultations/:id/prescription` | patient — latest content + versions |
+| GET | `/patients/me/consultations/:id/prescription/versions/:n/pdf` | patient |
+
+Errors: `NO_DRAFT`, `DRAFT_CHANGED` (with current `draftRevision`), `EMPTY_PRESCRIPTION`, `AMENDMENT_REASON_REQUIRED`,
+`NMC_VERIFICATION_REQUIRED`, `SIGNATURE_REQUIRED`, `CONSULTATION_CLOSED`, `PRESCRIPTION_NOT_FOUND`,
+`PRESCRIPTION_VERSION_NOT_FOUND`, `DOCUMENT_ACCESS_EXPIRED`, `STORAGE_UNAVAILABLE`.
+
+### Consistency
+Render → store PDF → one transaction under the consultation lock that re-checks the draft revision and version count
+→ on any failure the PDF is deleted and the draft is kept. A double-click or two tabs issue exactly one version.
+The audit log records hashes and counts, never the clinical text.
+
+### Pending client decisions
+Languages + font licensing + translation source/review for patient-language PDFs · whether NMC verification and a
+signature are mandatory to prescribe (both on by default) · amendments after closure (currently only while open) ·
+letterhead/clinic details and any regulatory footer text · 90-day patient access window.
 
 ## Staff accounts
 

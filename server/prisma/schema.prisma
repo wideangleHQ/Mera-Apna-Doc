@@ -68,6 +68,8 @@ model Doctor {
   referrals     DoctorReferral[]
   invitations   PatientInvitation[]
   consultations Consultation[]
+  testRequests  TestRequest[]
+  prescriptions Prescription[]
 
   @@index([nmcStatus, createdAt])
   @@index([deletedMobile])
@@ -172,6 +174,10 @@ model Notification {
 enum FileCategory {
   DOCTOR_PHOTO
   DOCTOR_SIGNATURE
+  PATIENT_SUPPORTING_DOCUMENT
+  PATIENT_TEST_RESULT
+  PATIENT_LIBRARY_DOCUMENT
+  DOCTOR_GENERATED_DOCUMENT
 }
 
 // ACTIVE: in use. PENDING_DELETION: no longer referenced; the storage object still has to be removed
@@ -194,18 +200,26 @@ model StoredFile {
   mimeType            String           @map("mime_type")
   sizeBytes           Int              @map("size_bytes")
   sha256              String
+  // Sanitised client file name, for display only. Never used to build storage keys.
+  originalName        String?          @map("original_name")
   // Owner. Exactly one owner column is set; more owner types are added in later phases.
   doctorId            String?          @map("doctor_id") @db.Uuid
+  // Patient-owned files (Phase 7: consultation documents). Exactly one owner column is set.
+  patientId           String?          @map("patient_id") @db.Uuid
   uploadedAt          DateTime         @default(now()) @map("uploaded_at")
   deletionRequestedAt DateTime?        @map("deletion_requested_at")
   createdAt           DateTime         @default(now()) @map("created_at")
   updatedAt           DateTime         @updatedAt @map("updated_at")
 
-  doctor      Doctor? @relation("DoctorOwnedFiles", fields: [doctorId], references: [id], onDelete: Restrict)
-  photoOf     Doctor? @relation("DoctorPhoto")
-  signatureOf Doctor? @relation("DoctorSignature")
+  doctor                Doctor?                 @relation("DoctorOwnedFiles", fields: [doctorId], references: [id], onDelete: Restrict)
+  patient               Patient?                @relation("PatientOwnedFiles", fields: [patientId], references: [id], onDelete: Restrict)
+  consultationDocuments ConsultationDocument[]
+  documentVersion       PatientDocumentVersion?
+  photoOf               Doctor?                 @relation("DoctorPhoto")
+  signatureOf           Doctor?                 @relation("DoctorSignature")
 
   @@index([doctorId, category])
+  @@index([patientId, category])
   @@index([status, deletionRequestedAt])
   @@map("stored_files")
 }
@@ -254,11 +268,14 @@ model Patient {
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
-  firstReferral DoctorReferral?     @relation(fields: [firstReferralId], references: [id], onDelete: SetNull)
-  invitations   PatientInvitation[]
-  familyMembers FamilyMember[]
-  consultations Consultation[]
-  payments      Payment[]
+  firstReferral    DoctorReferral?        @relation(fields: [firstReferralId], references: [id], onDelete: SetNull)
+  invitations      PatientInvitation[]
+  familyMembers    FamilyMember[]
+  consultations    Consultation[]
+  payments         Payment[]
+  ownedFiles       StoredFile[]           @relation("PatientOwnedFiles")
+  documents        ConsultationDocument[]
+  libraryDocuments PatientDocument[]
 
   @@map("patients")
 }
@@ -293,8 +310,9 @@ model FamilyMember {
   updatedAt    DateTime           @updatedAt @map("updated_at")
   deletedAt    DateTime?          @map("deleted_at")
 
-  patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  patient       Patient           @relation(fields: [patientId], references: [id], onDelete: Restrict)
   consultations Consultation[]
+  documents     PatientDocument[]
 
   @@index([patientId, deletedAt])
   @@map("family_members")
@@ -327,18 +345,32 @@ model Consultation {
   updatedAt        DateTime           @updatedAt @map("updated_at")
   activatedAt      DateTime?          @map("activated_at")
   closedAt         DateTime?          @map("closed_at")
+  // CON-02: what the patient reports, submitted after activation; editable until the doctor's first action.
+  problem          String?
+  symptoms         String?
+  submittedAt      DateTime?          @map("submitted_at")
+  // Closure record (BR-20). The closure TYPE is the final status (CLOSED_DOCTOR / CLOSED_NO_ACTION / CLOSED_AUTO).
+  closureReason    String?            @map("closure_reason")
+  closedById       String?            @map("closed_by_id") @db.Uuid
+  closedByRole     String?            @map("closed_by_role")
 
-  doctor         Doctor          @relation(fields: [doctorId], references: [id], onDelete: Restrict)
-  patient        Patient         @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  familyMember   FamilyMember?   @relation(fields: [familyMemberId], references: [id], onDelete: Restrict)
-  referral       DoctorReferral? @relation(fields: [referralId], references: [id], onDelete: SetNull)
-  consultAgainOf Consultation?   @relation("ConsultAgain", fields: [consultAgainOfId], references: [id], onDelete: SetNull)
-  followUps      Consultation[]  @relation("ConsultAgain")
-  payments       Payment[]
-  ledgerEntry    LedgerEntry?
+  doctor             Doctor                 @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  patient            Patient                @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  familyMember       FamilyMember?          @relation(fields: [familyMemberId], references: [id], onDelete: Restrict)
+  referral           DoctorReferral?        @relation(fields: [referralId], references: [id], onDelete: SetNull)
+  consultAgainOf     Consultation?          @relation("ConsultAgain", fields: [consultAgainOfId], references: [id], onDelete: SetNull)
+  followUps          Consultation[]         @relation("ConsultAgain")
+  payments           Payment[]
+  ledgerEntry        LedgerEntry?
+  events             ConsultationEvent[]
+  testRequests       TestRequest[]
+  documents          ConsultationDocument[]
+  generatedDocuments PatientDocument[]
+  prescription       Prescription?
 
   @@index([patientId, createdAt])
   @@index([doctorId, status])
+  @@index([doctorId, status, updatedAt])
   @@map("consultations")
 }
 
@@ -496,4 +528,256 @@ model LedgerEntry {
 
   @@index([doctorId, paidAt])
   @@map("ledger_entries")
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Phase 7: consultation lifecycle — history, test requests, patient documents
+// ---------------------------------------------------------------------------------------------------------
+
+// Append-only timeline of a consultation: every status change and every significant action, with its actor.
+// Protected by a database trigger (no UPDATE / DELETE). Source of the timeline APIs.
+model ConsultationEvent {
+  id             BigInt              @id @default(autoincrement())
+  consultationId String              @map("consultation_id") @db.Uuid
+  // STATUS_CHANGED | SUBMISSION_UPDATED | DOCUMENT_UPLOADED | TEST_REQUESTED | TEST_RESULTS_SUBMITTED |
+  // TEST_RESULTS_REVIEWED | TEST_REQUEST_CANCELLED | (Phase 9) PRESCRIPTION_SENT
+  type           String
+  fromStatus     ConsultationStatus? @map("from_status")
+  toStatus       ConsultationStatus? @map("to_status")
+  // DOCTOR | PATIENT | SYSTEM
+  actorRole      String              @map("actor_role")
+  actorId        String?             @map("actor_id") @db.Uuid
+  reason         String?
+  data           Json?
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  consultation Consultation @relation(fields: [consultationId], references: [id], onDelete: Restrict)
+
+  @@index([consultationId, id])
+  @@map("consultation_events")
+}
+
+// Test request lifecycle: REQUESTED → RESULTS_SUBMITTED → REVIEWED; REQUESTED → CANCELLED.
+// "More information needed" is a NEW request in the same consultation, so history stays traceable (CON-06).
+enum TestRequestStatus {
+  REQUESTED
+  RESULTS_SUBMITTED
+  REVIEWED
+  CANCELLED
+}
+
+model TestRequest {
+  id             String            @id @default(uuid()) @db.Uuid
+  consultationId String            @map("consultation_id") @db.Uuid
+  doctorId       String            @map("doctor_id") @db.Uuid
+  instructions   String?
+  status         TestRequestStatus @default(REQUESTED)
+  // Results must be submitted before this (BR-19: 7 days; window per request — decision D2).
+  dueAt          DateTime          @map("due_at")
+  submittedAt    DateTime?         @map("submitted_at")
+  reviewedAt     DateTime?         @map("reviewed_at")
+  cancelledAt    DateTime?         @map("cancelled_at")
+  cancelReason   String?           @map("cancel_reason")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  consultation Consultation           @relation(fields: [consultationId], references: [id], onDelete: Restrict)
+  doctor       Doctor                 @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  items        TestRequestItem[]
+  documents    ConsultationDocument[]
+
+  @@index([consultationId, createdAt])
+  @@index([status, dueAt])
+  @@map("test_requests")
+}
+
+model TestRequestItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  testRequestId String   @map("test_request_id") @db.Uuid
+  name          String
+  notes         String?
+  position      Int
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  testRequest TestRequest @relation(fields: [testRequestId], references: [id], onDelete: Restrict)
+
+  @@unique([testRequestId, position])
+  @@map("test_request_items")
+}
+
+enum ConsultationDocumentKind {
+  SUPPORTING
+  TEST_RESULT
+}
+
+// A patient-uploaded file attached to a consultation (and, for results, to one test request).
+// The bytes live in object storage (StoredFile); this row is the authorisation link.
+model ConsultationDocument {
+  id                   String                   @id @default(uuid()) @db.Uuid
+  consultationId       String                   @map("consultation_id") @db.Uuid
+  testRequestId        String?                  @map("test_request_id") @db.Uuid
+  storedFileId         String                   @map("stored_file_id") @db.Uuid
+  kind                 ConsultationDocumentKind
+  uploadedById         String                   @map("uploaded_by_id") @db.Uuid
+  // Automated content check (UPL-02): NOT_CHECKED (no provider configured) | PASSED | FLAGGED.
+  contentCheck         String                   @map("content_check")
+  // UPL-03: a FLAGGED file is hidden from the doctor until the patient confirms medical relevance.
+  relevanceConfirmedAt DateTime?                @map("relevance_confirmed_at")
+  // Phase 8: set when the patient shared a version of a library document into this consultation (same physical file).
+  libraryVersionId     String?                  @map("library_version_id") @db.Uuid
+  createdAt            DateTime                 @default(now()) @map("created_at")
+
+  consultation   Consultation            @relation(fields: [consultationId], references: [id], onDelete: Restrict)
+  testRequest    TestRequest?            @relation(fields: [testRequestId], references: [id], onDelete: Restrict)
+  storedFile     StoredFile              @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  uploadedBy     Patient                 @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  libraryVersion PatientDocumentVersion? @relation(fields: [libraryVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([consultationId, libraryVersionId])
+  @@index([consultationId, createdAt])
+  @@index([testRequestId])
+  @@index([storedFileId])
+  @@map("consultation_documents")
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Phase 8: patient document library (with versions). Prescriptions (Phase 9) reuse it as DOCTOR_GENERATED.
+// ---------------------------------------------------------------------------------------------------------
+
+enum DocumentCategory {
+  MEDICAL_REPORT
+  DIAGNOSTIC_REPORT
+  LAB_REPORT
+  PRESCRIPTION_DOCUMENT
+  MEDICAL_IMAGE
+  DISCHARGE_SUMMARY
+  PREVIOUS_MEDICAL_RECORD
+  OTHER
+}
+
+// Who produced a document — decides its access policy (see documents/document-access.policy.ts).
+enum DocumentSource {
+  PATIENT_UPLOAD
+  DOCTOR_GENERATED
+}
+
+// Logical lifecycle. Physical deletion is decided by the retention engine (Phase 13), never by a user action.
+enum DocumentStatus {
+  ACTIVE
+  DELETED
+}
+
+model PatientDocument {
+  id             String           @id @default(uuid()) @db.Uuid
+  // Owner account. Always set, also for family-member documents.
+  patientId      String           @map("patient_id") @db.Uuid
+  // Null = the patient themself.
+  familyMemberId String?          @map("family_member_id") @db.Uuid
+  // Only for DOCTOR_GENERATED documents (Phase 9): the consultation that produced it. Patient uploads are
+  // linked to consultations by sharing (ConsultationDocument.libraryVersionId), not here.
+  consultationId String?          @map("consultation_id") @db.Uuid
+  source         DocumentSource   @default(PATIENT_UPLOAD)
+  category       DocumentCategory
+  title          String
+  status         DocumentStatus   @default(ACTIVE)
+  currentVersion Int              @default(1) @map("current_version")
+  createdByRole  String           @map("created_by_role")
+  createdById    String           @map("created_by_id") @db.Uuid
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  deletedAt      DateTime?        @map("deleted_at")
+  deletedByRole  String?          @map("deleted_by_role")
+  deletedById    String?          @map("deleted_by_id") @db.Uuid
+
+  patient      Patient                  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  familyMember FamilyMember?            @relation(fields: [familyMemberId], references: [id], onDelete: Restrict)
+  consultation Consultation?            @relation(fields: [consultationId], references: [id], onDelete: Restrict)
+  versions     PatientDocumentVersion[]
+  prescription Prescription?
+
+  @@index([patientId, status, createdAt])
+  @@index([patientId, familyMemberId, status])
+  @@index([patientId, category])
+  @@index([consultationId])
+  @@map("patient_documents")
+}
+
+// Every file a document has ever had. Replacing adds a version; old versions are kept (traceability).
+model PatientDocumentVersion {
+  id             String   @id @default(uuid()) @db.Uuid
+  documentId     String   @map("document_id") @db.Uuid
+  versionNo      Int      @map("version_no")
+  storedFileId   String   @unique @map("stored_file_id") @db.Uuid
+  uploadedByRole String   @map("uploaded_by_role")
+  uploadedById   String   @map("uploaded_by_id") @db.Uuid
+  // Automated content check at upload (UPL-02): NOT_CHECKED | PASSED | FLAGGED. Copied to consultation shares.
+  contentCheck   String   @default("NOT_CHECKED") @map("content_check")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  document                PatientDocument        @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  storedFile              StoredFile             @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  consultationShares      ConsultationDocument[]
+  prescriptionVersion     PrescriptionVersion?
+  prescriptionTranslation PrescriptionVersion?   @relation("TranslatedPdf")
+
+  @@unique([documentId, versionNo])
+  @@map("patient_document_versions")
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Phase 9: prescriptions. One prescription per consultation; every issue/amendment is an immutable version
+// whose PDF is a DOCTOR_GENERATED document in the patient's library (Phase 8).
+// ---------------------------------------------------------------------------------------------------------
+
+model Prescription {
+  id             String    @id @default(uuid()) @db.Uuid
+  consultationId String    @unique @map("consultation_id") @db.Uuid
+  doctorId       String    @map("doctor_id") @db.Uuid
+  // Latest issued version; 0 = only a draft so far.
+  currentVersion Int       @default(0) @map("current_version")
+  // Work in progress (validated JSON, same shape as an issued version's content). Never shown to the patient.
+  draft          Json?
+  draftRevision  Int       @default(0) @map("draft_revision")
+  draftUpdatedAt DateTime? @map("draft_updated_at")
+  // The library document holding every issued PDF (created at first issue).
+  documentId     String?   @unique @map("document_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  consultation Consultation          @relation(fields: [consultationId], references: [id], onDelete: Restrict)
+  doctor       Doctor                @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  document     PatientDocument?      @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  versions     PrescriptionVersion[]
+
+  @@index([doctorId, updatedAt])
+  @@map("prescriptions")
+}
+
+// An issued prescription. Immutable (DB trigger): corrections are new versions that supersede earlier ones.
+model PrescriptionVersion {
+  id                  String   @id @default(uuid()) @db.Uuid
+  prescriptionId      String   @map("prescription_id") @db.Uuid
+  versionNo           Int      @map("version_no")
+  // Validated content snapshot (diagnosis, medicines, advice, follow-up) — the authoritative record.
+  content             Json
+  contentSha256       String   @map("content_sha256")
+  // Snapshot of who/for whom at issue time, as printed (doctor name, registration, patient name/age/gender).
+  header              Json
+  amendmentReason     String?  @map("amendment_reason")
+  issuedById          String   @map("issued_by_id") @db.Uuid
+  issuedAt            DateTime @default(now()) @map("issued_at")
+  // English PDF (authoritative) — a version of the prescription's library document.
+  documentVersionId   String   @unique @map("document_version_id") @db.Uuid
+  // Patient-language copy: requested language and outcome (RENDERED | NOT_NEEDED | UNAVAILABLE).
+  patientLanguage     String   @map("patient_language")
+  translationStatus   String   @map("translation_status")
+  translationNote     String?  @map("translation_note")
+  translatedVersionId String?  @unique @map("translated_version_id") @db.Uuid
+
+  prescription      Prescription            @relation(fields: [prescriptionId], references: [id], onDelete: Restrict)
+  documentVersion   PatientDocumentVersion  @relation(fields: [documentVersionId], references: [id], onDelete: Restrict)
+  translatedVersion PatientDocumentVersion? @relation("TranslatedPdf", fields: [translatedVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([prescriptionId, versionNo])
+  @@map("prescription_versions")
 }

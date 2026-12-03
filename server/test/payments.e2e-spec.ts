@@ -1,13 +1,12 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { createHmac, randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { PasswordService } from '../src/auth/password.service';
-import { GatewayUnavailableError, PAYMENT_GATEWAY } from '../src/payments/gateway/payment-gateway';
-import { RazorpayGateway } from '../src/payments/gateway/razorpay.gateway';
+import { PAYMENT_GATEWAY } from '../src/payments/gateway/payment-gateway';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { SimulatedRazorpay, rid, sign } from './fixtures/simulated-razorpay';
 
 const api = '/api/v1';
 const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET!;
@@ -16,71 +15,6 @@ const run = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 const block = Math.floor(Math.random() * 90_000) + 10_000;
 let n = 0;
 const nextMobile = () => `7${block}${String(++n).padStart(4, '0')}`;
-const rid = (prefix: string) => `${prefix}_${randomBytes(9).toString('base64').replace(/[^A-Za-z0-9]/g, 'x').slice(0, 14)}`;
-const sign = (secret: string, msg: string) => createHmac('sha256', secret).update(msg).digest('hex');
-
-type RzpPayment = { id: string; entity: 'payment'; order_id: string; amount: number; currency: string; status: string; method: string; captured: boolean; error_code?: string; error_description?: string };
-
-/**
- * Simulated Razorpay: the REAL adapter (signatures, parsing, validation) with only the HTTP layer replaced by an
- * in-memory implementation of the documented endpoints.
- */
-class SimulatedRazorpay extends RazorpayGateway {
-  orders = new Map<string, { id: string; amount: number; currency: string; receipt: string }>();
-  payments = new Map<string, RzpPayment>();
-  ordersCreated = 0;
-  down = false;
-  autoCapture = true;
-
-  constructor() {
-    super({ keyId: process.env.RAZORPAY_KEY_ID!, keySecret: KEY_SECRET, webhookSecret: WEBHOOK_SECRET, timeoutMs: 1000 });
-  }
-
-  /** What the customer does in the checkout widget. Returns the payment id. */
-  pay(orderId: string, outcome: 'captured' | 'authorized' | 'failed', amount?: number): string {
-    const order = this.orders.get(orderId)!;
-    const id = rid('pay');
-    this.payments.set(id, {
-      id, entity: 'payment', order_id: orderId, amount: amount ?? order.amount, currency: order.currency, method: 'upi',
-      status: outcome === 'captured' && !this.autoCapture ? 'authorized' : outcome,
-      captured: outcome === 'captured' && this.autoCapture,
-      ...(outcome === 'failed' ? { error_code: 'BAD_REQUEST_ERROR', error_description: 'Payment declined by bank' } : {}),
-    });
-    return id;
-  }
-
-  protected override async request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-    if (this.down) throw new GatewayUnavailableError('simulated outage');
-    let m: RegExpMatchArray | null;
-    if (method === 'POST' && path === '/orders') {
-      const b = body as { amount: number; currency: string; receipt: string };
-      if ([...this.orders.values()].some((o) => o.receipt === b.receipt)) throw new Error('Duplicate request (receipt)');
-      const order = { id: rid('order'), amount: b.amount, currency: b.currency, receipt: b.receipt };
-      this.orders.set(order.id, order);
-      this.ordersCreated++;
-      return { ...order, status: 'created' } as T;
-    }
-    if (method === 'GET' && (m = path.match(/^\/payments\/(pay_\w+)$/))) {
-      const p = this.payments.get(m[1]);
-      if (!p) throw Object.assign(new Error('not found'), {});
-      return { ...p } as T;
-    }
-    if (method === 'GET' && (m = path.match(/^\/orders\/(order_\w+)\/payments$/))) {
-      return { entity: 'collection', items: [...this.payments.values()].filter((p) => p.order_id === m![1]) } as T;
-    }
-    if (method === 'POST' && (m = path.match(/^\/payments\/(pay_\w+)\/capture$/))) {
-      const p = this.payments.get(m[1])!;
-      if (p.status !== 'authorized') {
-        const { GatewayRejectedError } = await import('../src/payments/gateway/payment-gateway');
-        throw new GatewayRejectedError('Only authorized payments can be captured', 400, 'BAD_REQUEST_ERROR');
-      }
-      p.status = 'captured';
-      p.captured = true;
-      return { ...p } as T;
-    }
-    throw new Error(`Unhandled simulated call ${method} ${path}`);
-  }
-}
 
 describe('Payments (e2e)', () => {
   let app: INestApplication;
@@ -402,6 +336,16 @@ describe('Payments (e2e)', () => {
       await webhook('payment.captured', payId, { eventId }).expect(200);
       const stored = JSON.stringify((await prisma.webhookEvent.findFirstOrThrow({ where: { eventId } })).payload);
       expect(stored).not.toMatch(/example\.com|9812345678|4242/);
+    });
+
+    it('records received_at in UTC whatever the database session time zone (stuck-event recovery compares with app time)', async () => {
+      const s = await setup();
+      const co = (await checkout(s.token, s.consultationId)).body;
+      const payId = rzp.pay(co.orderId, 'captured');
+      const eventId = rid('evt');
+      await webhook('payment.captured', payId, { eventId }).expect(200);
+      const row = await prisma.webhookEvent.findFirstOrThrow({ where: { eventId } });
+      expect(Math.abs(row.receivedAt.getTime() - Date.now())).toBeLessThan(60_000);
     });
 
     it('events for unknown orders or unhandled types are ignored safely', async () => {

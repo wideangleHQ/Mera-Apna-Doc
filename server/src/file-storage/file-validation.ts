@@ -21,8 +21,11 @@ export interface ValidatedFile {
   storageExtension: string; // chosen by us, never taken from the client's filename
   sizeBytes: number;
   sha256: string;
-  width: number;
-  height: number;
+  /** Sanitised client file name — for display only, never for storage keys or headers. */
+  originalName: string;
+  /** Image dimensions; null for documents (PDF). */
+  width: number | null;
+  height: number | null;
 }
 
 export type UploadRejectionCode =
@@ -31,7 +34,8 @@ export type UploadRejectionCode =
   | 'INVALID_FILENAME'
   | 'UNSUPPORTED_FILE_TYPE'
   | 'FILE_TYPE_MISMATCH'
-  | 'MALFORMED_FILE';
+  | 'MALFORMED_FILE'
+  | 'ACTIVE_CONTENT_NOT_ALLOWED';
 
 export class UploadRejectedError extends Error {
   constructor(
@@ -89,9 +93,14 @@ export function validateUpload(file: IncomingFile, policy: UploadPolicy): Valida
     throw new UploadRejectedError('FILE_TYPE_MISMATCH', 'The file content does not match its extension.');
   }
 
-  const dims = readDimensions(detected, buffer);
-  if (!dims || dims.width < 1 || dims.height < 1) {
-    throw new UploadRejectedError('MALFORMED_FILE', 'The file is damaged or not a valid image.');
+  let dims: { width: number; height: number } | null = null;
+  if (detected === 'application/pdf') {
+    checkPdf(buffer);
+  } else {
+    dims = readDimensions(detected, buffer);
+    if (!dims || dims.width < 1 || dims.height < 1) {
+      throw new UploadRejectedError('MALFORMED_FILE', 'The file is damaged or not a valid image.');
+    }
   }
 
   return {
@@ -100,8 +109,9 @@ export function validateUpload(file: IncomingFile, policy: UploadPolicy): Valida
     storageExtension: VERIFIABLE_TYPES[detected].storageExtension,
     sizeBytes: buffer.length,
     sha256: createHash('sha256').update(buffer).digest('hex'),
-    width: dims.width,
-    height: dims.height,
+    originalName: sanitiseOriginalName(file.originalname),
+    width: dims?.width ?? null,
+    height: dims?.height ?? null,
   };
 }
 
@@ -130,11 +140,33 @@ export function sniffType(b: Buffer): VerifiableMimeType | null {
   if (b.length >= 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') {
     return 'image/webp';
   }
+  if (b.length >= 8 && /^%PDF-[12]\.\d/.test(b.toString('latin1', 0, 8))) return 'application/pdf';
   return null;
 }
 
+// Names that make a PDF do something when opened. Patient files are shown to doctors, so these are refused.
+// (Uncompressed dictionaries only — a defence in depth, not a substitute for the content-check provider.)
+const PDF_ACTIVE_CONTENT = /\/(JavaScript|JS|Launch|EmbeddedFile|OpenAction|AA|RichMedia|XFA|SubmitForm|ImportData)\b/;
+
+/** Structural check for a PDF: header, an end-of-file marker near the end, and no active content. */
+export function checkPdf(b: Buffer): void {
+  if (b.length < 64 || !/^%PDF-[12]\.\d/.test(b.toString('latin1', 0, 8))) {
+    throw new UploadRejectedError('MALFORMED_FILE', 'The file is damaged or not a valid PDF.');
+  }
+  const tail = b.toString('latin1', Math.max(0, b.length - 1024));
+  if (!tail.includes('%%EOF') || !b.includes('obj', 0, 'latin1')) {
+    throw new UploadRejectedError('MALFORMED_FILE', 'The file is damaged or not a valid PDF.');
+  }
+  if (b.includes('/Encrypt', 0, 'latin1')) {
+    throw new UploadRejectedError('MALFORMED_FILE', 'Password-protected PDFs cannot be accepted.');
+  }
+  if (PDF_ACTIVE_CONTENT.test(b.toString('latin1'))) {
+    throw new UploadRejectedError('ACTIVE_CONTENT_NOT_ALLOWED', 'PDFs with scripts, actions or embedded files are not accepted.');
+  }
+}
+
 /** Parse image dimensions from the header. Returns null if the structure is invalid or truncated. */
-export function readDimensions(type: VerifiableMimeType, b: Buffer): { width: number; height: number } | null {
+export function readDimensions(type: Exclude<VerifiableMimeType, 'application/pdf'>, b: Buffer): { width: number; height: number } | null {
   try {
     switch (type) {
       case 'image/png': {
@@ -188,6 +220,23 @@ export function readDimensions(type: VerifiableMimeType, b: Buffer): { width: nu
   } catch {
     return null; // read past the end → truncated
   }
+}
+
+/**
+ * Display-safe version of a client file name: last path segment only, no control/format characters, no quotes or
+ * angle brackets, whitespace collapsed, at most 150 characters (extension kept).
+ */
+export function sanitiseOriginalName(name: string): string {
+  const base = String(name).split(/[\\/]/).pop() ?? '';
+  const cleaned = base
+    .normalize('NFC')
+    .replace(/[\p{Cc}\p{Cf}"'<>`|*?:]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length <= 150) return cleaned || 'file';
+  const dot = cleaned.lastIndexOf('.');
+  const ext = dot > 0 && cleaned.length - dot <= 10 ? cleaned.slice(dot) : '';
+  return cleaned.slice(0, 150 - ext.length) + ext;
 }
 
 function describeTypes(types: readonly VerifiableMimeType[]): string {

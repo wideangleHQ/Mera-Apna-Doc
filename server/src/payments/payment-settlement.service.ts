@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConsultationStatus, Notification, Payment, PaymentStatus, Prisma, UserRole } from '@prisma/client';
 import { randomInt } from 'node:crypto';
 import { AuditAction, AuditService } from '../audit/audit.service';
+import { ConsultationLifecycleService } from '../consultations/consultation-lifecycle.service';
 import { NotificationsService, NotificationType } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { GatewayPayment } from './gateway/payment-gateway';
@@ -50,6 +51,7 @@ export class PaymentSettlementService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly lifecycle: ConsultationLifecycleService,
   ) {}
 
   async settle(paymentId: string, evidence: Evidence, source: SettlementSource): Promise<SettlementResult> {
@@ -200,12 +202,13 @@ export class PaymentSettlementService {
       return { payment: flagged, activated: false };
     }
 
+    // Activation goes through the central consultation state machine (same transaction, row already locked).
     const publicId = newConsultationPublicId();
-    const { count } = await tx.consultation.updateMany({
-      where: { id: consultation.id, status: ConsultationStatus.NOT_ACTIVATED },
-      data: { status: ConsultationStatus.ACTIVE, publicId, activatedAt: now },
+    await this.lifecycle.transition(tx, consultation, ConsultationStatus.ACTIVE, { role: 'SYSTEM', id: null }, {
+      reason: 'verified payment captured',
+      data: { paymentReference: payment.reference },
+      fields: { publicId, activatedAt: now },
     });
-    if (count !== 1) throw new Error('Consultation activation lost a race despite the row lock');
 
     await tx.ledgerEntry.create({
       data: {

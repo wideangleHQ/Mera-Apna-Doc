@@ -17,3 +17,12 @@ process.env.CONSULTATION_FEE_PAISE = '10100';
 process.env.RAZORPAY_KEY_ID = 'rzp_test_E2EFAKEKEY0001';
 process.env.RAZORPAY_KEY_SECRET = 'e2e_fake_key_secret_not_real';
 process.env.RAZORPAY_WEBHOOK_SECRET = 'e2e_fake_webhook_secret_not_real';
+// Consultation lifecycle (Phase 7): explicit document policy; the auto-close timer is off (tests call the sweep).
+process.env.PATIENT_DOCUMENT_ALLOWED_TYPES = 'image/jpeg,image/png,application/pdf';
+process.env.PATIENT_DOCUMENT_MAX_BYTES = String(300 * 1024);
+process.env.PATIENT_DOCUMENTS_PER_CONSULTATION = '5';
+process.env.CONTENT_CHECK_PROVIDER = 'none';
+process.env.AUTO_CLOSE_JOB_ENABLED = 'false';
+// Prescriptions (Phase 9): explicit safety settings.
+process.env.PRESCRIPTION_REQUIRES_NMC_VERIFIED = 'true';
+process.env.PRESCRIPTION_REQUIRES_SIGNATURE = 'true';

@@ -9,6 +9,10 @@ import { STORAGE_PROVIDER, StorageProvider } from './storage-provider';
 const CATEGORY_PREFIX: Record<FileCategory, string> = {
   DOCTOR_PHOTO: 'doctor-photos',
   DOCTOR_SIGNATURE: 'doctor-signatures',
+  PATIENT_SUPPORTING_DOCUMENT: 'patient-documents',
+  PATIENT_TEST_RESULT: 'patient-test-results',
+  PATIENT_LIBRARY_DOCUMENT: 'patient-library',
+  DOCTOR_GENERATED_DOCUMENT: 'doctor-generated',
 };
 
 /**

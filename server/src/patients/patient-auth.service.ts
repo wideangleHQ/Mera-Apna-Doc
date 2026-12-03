@@ -107,9 +107,10 @@ export class PatientAuthService {
     // First invitation language other than English is a sensible starting language; the patient can change it.
     const preferredLanguage = languages.find((l) => l !== 'en') ?? 'en';
     // ON CONFLICT DO NOTHING: simultaneous first logins with one number end up on a single profile.
+    // Timestamps are UTC wall-clock (as Prisma writes them) whatever the DB session time zone is.
     const inserted = await tx.$queryRaw<{ id: string }[]>`
       INSERT INTO patients (id, mobile, name, first_referral_id, preferred_language, created_at, updated_at)
-      VALUES (gen_random_uuid(), ${mobile}, ${name}, ${referralId}::uuid, ${preferredLanguage}, now(), now())
+      VALUES (gen_random_uuid(), ${mobile}, ${name}, ${referralId}::uuid, ${preferredLanguage}, now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC')
       ON CONFLICT (mobile) DO NOTHING
       RETURNING id`;
     let patient = await tx.patient.findUniqueOrThrow({ where: { mobile } });

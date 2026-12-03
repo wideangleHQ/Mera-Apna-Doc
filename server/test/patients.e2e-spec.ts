@@ -364,6 +364,13 @@ describe('Referrals & patients (e2e)', () => {
 
   // ======================================================================================================
   describe('patient profile', () => {
+    it('account creation time is stored in UTC whatever the database session time zone', async () => {
+      const d = await newDoctor();
+      const p = await newPatient(d.code);
+      const me = (await http().get(`${api}/patients/me`).set(auth(p.token)).expect(200)).body;
+      expect(Math.abs(new Date(me.createdAt).getTime() - Date.now())).toBeLessThan(60_000);
+    });
+
     it('reads and updates name and language', async () => {
       const d = await newDoctor();
       const p = await newPatient(d.code);

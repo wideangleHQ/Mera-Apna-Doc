@@ -15,6 +15,10 @@ import { HealthController } from './health/health.controller';
 import { NmcModule } from './nmc/nmc.module';
 import { PatientsModule } from './patients/patients.module';
 import { PaymentsModule } from './payments/payments.module';
+import { ConsultationLifecycleModule } from './consultations/consultation-lifecycle.service';
+import { ConsultationsModule } from './consultations/consultations.module';
+import { DocumentsModule } from './documents/documents.module';
+import { PrescriptionsModule } from './prescriptions/prescriptions.module';
 import { ReferralsModule } from './referrals/referrals.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -42,6 +46,10 @@ import { PrismaModule } from './prisma/prisma.module';
     ReferralsModule,
     PatientsModule,
     PaymentsModule,
+    ConsultationLifecycleModule,
+    ConsultationsModule,
+    DocumentsModule,
+    PrescriptionsModule,
   ],
   controllers: [HealthController],
   providers: [
