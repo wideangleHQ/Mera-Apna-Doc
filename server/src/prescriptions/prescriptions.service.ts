@@ -313,6 +313,7 @@ export class PrescriptionsService {
         outbox.push(
           ...(await this.notifications.create(tx, [{ role: UserRole.PATIENT, id: c.patientId }], {
             type: NotificationType.PRESCRIPTION_ISSUED,
+            dedupeKey: `prescription-issued:${consultationId}:v${versionNo}`,
             title: versionNo === 1 ? 'Your prescription is ready' : 'Your prescription was updated',
             body:
               versionNo === 1
@@ -340,11 +341,11 @@ export class PrescriptionsService {
 
   async getForPatient(patientId: string, consultationId: string) {
     const c = await this.workflow.ownedByPatient(patientId, consultationId);
-    this.assertPatientAccess(c);
     const p = await this.prisma.prescription.findUnique({
       where: { consultationId },
       include: { versions: { orderBy: { versionNo: 'desc' } } },
     });
+    this.assertPatientAccess(c, p?.versions[0]?.issuedAt ?? null);
     if (!p || p.currentVersion === 0) throw notFound();
     const latest = p.versions[0];
     return {
@@ -358,14 +359,21 @@ export class PrescriptionsService {
 
   async pdfForPatient(patientId: string, consultationId: string, versionNo: number) {
     const c = await this.workflow.ownedByPatient(patientId, consultationId);
-    this.assertPatientAccess(c);
+    const latest = await this.prisma.prescriptionVersion.findFirst({ where: { prescription: { consultationId } }, orderBy: { versionNo: 'desc' }, select: { issuedAt: true } });
+    this.assertPatientAccess(c, latest?.issuedAt ?? null);
+    if (!latest) throw notFound();
     return this.openVersionPdf(consultationId, versionNo);
   }
 
   // ============================================================================================ helpers
 
-  private assertPatientAccess(c: Consultation) {
-    const d = evaluateDocumentAccess('DOCTOR_GENERATED', 'PATIENT', c, this.workflow.accessWindows);
+  /** RET-04/05: the patient's window runs from the latest issued version (generation), in calendar days. */
+  private assertPatientAccess(c: Consultation, generatedAt: Date | null) {
+    if (!generatedAt) {
+      if (c.status === 'NOT_ACTIVATED') throw notFound();
+      return; // nothing issued yet: the caller answers 404
+    }
+    const d = evaluateDocumentAccess('DOCTOR_GENERATED', 'PATIENT', c, this.workflow.accessWindows, new Date(), generatedAt);
     if (!d.allowed) {
       if (d.reason === 'CONSULTATION_NOT_ACTIVE') throw notFound();
       throw new ConflictException({ code: 'DOCUMENT_ACCESS_EXPIRED', message: 'This prescription is no longer available.' });

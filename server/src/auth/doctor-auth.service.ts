@@ -28,6 +28,7 @@ const INVALID_CREDENTIALS = 'Invalid mobile number or password';
 @Injectable()
 export class DoctorAuthService {
   private readonly trialDays: number;
+  private readonly onboardingDueDays: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -40,6 +41,7 @@ export class DoctorAuthService {
     config: ConfigService<Env, true>,
   ) {
     this.trialDays = config.get('DOCTOR_TRIAL_DAYS', { infer: true });
+    this.onboardingDueDays = config.get('ONBOARDING_FEE_DUE_DAYS_AFTER_TRIAL', { infer: true });
   }
 
   /**
@@ -77,6 +79,8 @@ export class DoctorAuthService {
             passwordHash,
             trialStartedAt: now,
             trialEndsAt: new Date(now.getTime() + this.trialDays * DAY_MS),
+            // Phase 10: the one-time onboarding fee falls due a fixed number of days after the trial ends.
+            onboardingDueAt: new Date(now.getTime() + (this.trialDays + this.onboardingDueDays) * DAY_MS),
             bankDetails: dto.bankDetails
               ? {
                   create: {
@@ -108,6 +112,7 @@ export class DoctorAuthService {
         // NOT-01: in-software notification to the platform owner for every new registration (REG-06).
         const ownerAlerts = await this.notifications.create(tx, await this.notifications.owners(tx), {
           type: NotificationType.DOCTOR_REGISTERED,
+          dedupeKey: `doctor-registered:${doctor.id}`,
           title: 'New doctor registered',
           body: `${doctorDisplayName(doctor.name)} (${doctor.department}) registered — NMC verification pending.`,
           data: {

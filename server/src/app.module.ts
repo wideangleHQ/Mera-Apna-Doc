@@ -22,6 +22,10 @@ import { PrescriptionsModule } from './prescriptions/prescriptions.module';
 import { ReferralsModule } from './referrals/referrals.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { JobsModule } from './jobs/jobs.module';
+import { RetentionModule } from './retention/retention.module';
+import { ReportsModule } from './reports/reports.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 
 @Module({
   imports: [
@@ -50,6 +54,10 @@ import { PrismaModule } from './prisma/prisma.module';
     ConsultationsModule,
     DocumentsModule,
     PrescriptionsModule,
+    SubscriptionsModule,
+    JobsModule,
+    RetentionModule,
+    ReportsModule,
   ],
   controllers: [HealthController],
   providers: [

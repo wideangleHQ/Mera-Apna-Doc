@@ -54,24 +54,41 @@ model Doctor {
 
   // Whether the doctor may receive NEW consultations (BR-15, SUB-06). TRIAL/ACTIVE: yes; BUFFER/HARD_PAUSED: no
   // (patients see "Currently Unavailable"). Transitions are driven by the subscription phase.
-  serviceStatus DoctorServiceStatus @default(TRIAL) @map("service_status")
+  serviceStatus          DoctorServiceStatus @default(TRIAL) @map("service_status")
+  // When serviceStatus last changed (Phase 10). Null until the first transition.
+  serviceStatusChangedAt DateTime?           @map("service_status_changed_at")
+
+  // Subscription facts (Phase 10), maintained only by verified payment settlement under a doctor row lock.
+  // Availability is computed from these at request time, so a missed deadline blocks new consultations even
+  // before the state evaluator has run.
+  // One-time onboarding fee due date: trial end + ONBOARDING_FEE_DUE_DAYS_AFTER_TRIAL (approved: 30 days).
+  onboardingDueAt  DateTime  @map("onboarding_due_at")
+  onboardingPaidAt DateTime? @map("onboarding_paid_at")
+  // End of the latest paid plan period. Null = no plan bought yet (the first plan is due at trial end).
+  planPaidThrough  DateTime? @map("plan_paid_through")
 
   // Set when the account is deleted after NMC rejection (REG-08). Deleted doctors cannot log in.
   deletedAt DateTime? @map("deleted_at")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
 
-  bankDetails   DoctorBankDetails?
-  photoFile     StoredFile?         @relation("DoctorPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
-  signatureFile StoredFile?         @relation("DoctorSignature", fields: [signatureFileId], references: [id], onDelete: SetNull)
-  ownedFiles    StoredFile[]        @relation("DoctorOwnedFiles")
-  referrals     DoctorReferral[]
-  invitations   PatientInvitation[]
-  consultations Consultation[]
-  testRequests  TestRequest[]
-  prescriptions Prescription[]
+  bankDetails          DoctorBankDetails?
+  photoFile            StoredFile?          @relation("DoctorPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  signatureFile        StoredFile?          @relation("DoctorSignature", fields: [signatureFileId], references: [id], onDelete: SetNull)
+  ownedFiles           StoredFile[]         @relation("DoctorOwnedFiles")
+  referrals            DoctorReferral[]
+  invitations          PatientInvitation[]
+  consultations        Consultation[]
+  testRequests         TestRequest[]
+  prescriptions        Prescription[]
+  subscriptions        DoctorSubscription[]
+  subscriptionPayments DoctorPayment[]
+  subscriptionEvents   SubscriptionEvent[]
+  monthlyReports       MonthlyReport[]
 
   @@index([nmcStatus, createdAt])
+  @@index([serviceStatus])
+  @@index([planPaidThrough])
   @@index([deletedMobile])
   @@map("doctors")
 }
@@ -124,11 +141,18 @@ model AuditLog {
   targetId   String?   @map("target_id")
   metadata   Json?
   ipAddress  String?   @map("ip_address")
+  // Phase 11: request correlation (X-Request-Id), client, and outcome (SUCCESS | FAILURE | DENIED).
+  requestId  String?   @map("request_id")
+  userAgent  String?   @map("user_agent")
+  outcome    String    @default("SUCCESS")
   createdAt  DateTime  @default(now()) @map("created_at")
 
   @@index([targetType, targetId])
   @@index([actorRole, actorId])
   @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([requestId])
+  @@index([outcome, createdAt])
   @@map("audit_logs")
 }
 
@@ -154,18 +178,25 @@ model StaffUser {
 // In-software / browser notifications (NOT-01..NOT-08). Email is never used here — only for the monthly ZIP.
 // createdAt is the "sent time" and readAt the "read time" from SRS §7.
 model Notification {
-  id            String    @id @default(uuid()) @db.Uuid
-  recipientRole UserRole  @map("recipient_role")
-  recipientId   String    @map("recipient_id") @db.Uuid
-  type          String
-  title         String
-  body          String
-  data          Json?
-  createdAt     DateTime  @default(now()) @map("created_at")
-  readAt        DateTime? @map("read_at")
+  id              String    @id @default(uuid()) @db.Uuid
+  recipientRole   UserRole  @map("recipient_role")
+  recipientId     String    @map("recipient_id") @db.Uuid
+  type            String
+  title           String
+  body            String
+  data            Json?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  readAt          DateTime? @map("read_at")
+  // Phase 11. Idempotency: a producer may pass a key so retries / duplicate events create one notification.
+  dedupeKey       String?   @unique @map("dedupe_key")
+  // When it was pushed to at least one open browser stream (null = not pushed: offline, or muted by preference).
+  liveDeliveredAt DateTime? @map("live_delivered_at")
+
+  emails EmailOutbox[]
 
   @@index([recipientRole, recipientId, createdAt])
   @@index([recipientRole, recipientId, readAt])
+  @@index([recipientRole, recipientId, type])
   @@map("notifications")
 }
 
@@ -178,6 +209,7 @@ enum FileCategory {
   PATIENT_TEST_RESULT
   PATIENT_LIBRARY_DOCUMENT
   DOCTOR_GENERATED_DOCUMENT
+  MONTHLY_REPORT_ARCHIVE
 }
 
 // ACTIVE: in use. PENDING_DELETION: no longer referenced; the storage object still has to be removed
@@ -185,6 +217,9 @@ enum FileCategory {
 enum StoredFileStatus {
   ACTIVE
   PENDING_DELETION
+  // Object removed under a retention policy (Phase 13). The row stays as a tombstone so consultation history,
+  // foreign keys and the audit trail remain intact; the file can never be served again.
+  DELETED
 }
 
 // Metadata for a file held in object storage. File contents are never stored in PostgreSQL.
@@ -208,6 +243,7 @@ model StoredFile {
   patientId           String?          @map("patient_id") @db.Uuid
   uploadedAt          DateTime         @default(now()) @map("uploaded_at")
   deletionRequestedAt DateTime?        @map("deletion_requested_at")
+  deletedAt           DateTime?        @map("deleted_at")
   createdAt           DateTime         @default(now()) @map("created_at")
   updatedAt           DateTime         @updatedAt @map("updated_at")
 
@@ -215,6 +251,8 @@ model StoredFile {
   patient               Patient?                @relation("PatientOwnedFiles", fields: [patientId], references: [id], onDelete: Restrict)
   consultationDocuments ConsultationDocument[]
   documentVersion       PatientDocumentVersion?
+  retentionDeletions    RetentionDeletion[]
+  monthlyReport         MonthlyReport?
   photoOf               Doctor?                 @relation("DoctorPhoto")
   signatureOf           Doctor?                 @relation("DoctorSignature")
 
@@ -780,4 +818,438 @@ model PrescriptionVersion {
 
   @@unique([prescriptionId, versionNo])
   @@map("prescription_versions")
+}
+
+// ============================================================================================ Phase 10: billing
+// Doctor subscription billing. Kept entirely apart from patient consultation payments (payments / ledger_entries):
+// different tables, different references (dp_…), routed by gateway order id.
+
+enum SubscriptionFeeType {
+  ONBOARDING // one-time ₹2,000 (BR-12) — never modelled as a plan
+  PLAN // recurring plan (BR-13)
+}
+
+enum DoctorPaymentPurpose {
+  ONBOARDING
+  SUBSCRIPTION_PURCHASE // first plan
+  SUBSCRIPTION_RENEWAL // any later plan
+}
+
+// Plan catalogue (BR-13). Seeded by migration; prices are server-side integer paise. Purchases snapshot the price
+// and duration, so later catalogue changes never rewrite history.
+model SubscriptionPlan {
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique // QUARTERLY | HALF_YEARLY | ANNUAL
+  name           String
+  durationMonths Int      @map("duration_months")
+  amountPaise    Int      @map("amount_paise")
+  currency       String   @default("INR")
+  active         Boolean  @default(true)
+  sortOrder      Int      @default(0) @map("sort_order")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  payments      DoctorPayment[]
+  subscriptions DoctorSubscription[]
+
+  @@map("subscription_plans")
+}
+
+// One attempt to pay a doctor charge through the gateway. Mirrors patient payments (same status machine).
+model DoctorPayment {
+  id               String               @id @default(uuid()) @db.Uuid
+  // Public, unguessable reference (dp_…), also sent as the gateway receipt.
+  reference        String               @unique
+  doctorId         String               @map("doctor_id") @db.Uuid
+  purpose          DoctorPaymentPurpose
+  feeType          SubscriptionFeeType  @map("fee_type")
+  // Plan snapshot at checkout (PLAN only).
+  planId           String?              @map("plan_id") @db.Uuid
+  planCode         String?              @map("plan_code")
+  durationMonths   Int?                 @map("duration_months")
+  amountPaise      Int                  @map("amount_paise")
+  currency         String               @default("INR")
+  status           PaymentStatus        @default(CREATED)
+  gateway          String
+  gatewayOrderId   String?              @unique @map("gateway_order_id")
+  gatewayPaymentId String?              @unique @map("gateway_payment_id")
+  gatewayStatus    String?              @map("gateway_status")
+  failureCode      String?              @map("failure_code")
+  failureReason    String?              @map("failure_reason")
+  // Captured but not granted (e.g. a second onboarding payment): kept for a staff decision, never auto-refunded.
+  requiresReview   Boolean              @default(false) @map("requires_review")
+  reviewReason     String?              @map("review_reason")
+  paidAt           DateTime?            @map("paid_at")
+  lastCheckedAt    DateTime?            @map("last_checked_at")
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+
+  doctor       Doctor               @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  plan         SubscriptionPlan?    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  events       DoctorPaymentEvent[]
+  subscription DoctorSubscription?
+
+  @@index([doctorId, createdAt])
+  @@index([status, updatedAt])
+  @@index([requiresReview])
+  @@index([paidAt])
+  @@map("doctor_payments")
+}
+
+// Append-only status history of a doctor payment (DB trigger).
+model DoctorPaymentEvent {
+  id               BigInt         @id @default(autoincrement())
+  doctorPaymentId  String         @map("doctor_payment_id") @db.Uuid
+  fromStatus       PaymentStatus? @map("from_status")
+  toStatus         PaymentStatus  @map("to_status")
+  source           String
+  gatewayPaymentId String?        @map("gateway_payment_id")
+  gatewayStatus    String?        @map("gateway_status")
+  note             String?
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  doctorPayment DoctorPayment @relation(fields: [doctorPaymentId], references: [id], onDelete: Restrict)
+
+  @@index([doctorPaymentId, id])
+  @@map("doctor_payment_events")
+}
+
+// A paid charge (SRS "SUBSCRIPTION": doctor, fee type, period). Created exactly once per captured payment
+// (unique doctor_payment_id) — duplicate webhooks/verifications cannot extend twice. Append-only (DB trigger);
+// expiry never deletes anything. Onboarding: at most one per doctor (partial unique index).
+model DoctorSubscription {
+  id              String              @id @default(uuid()) @db.Uuid
+  doctorId        String              @map("doctor_id") @db.Uuid
+  feeType         SubscriptionFeeType @map("fee_type")
+  doctorPaymentId String              @unique @map("doctor_payment_id") @db.Uuid
+  planId          String?             @map("plan_id") @db.Uuid
+  planCode        String?             @map("plan_code")
+  planName        String?             @map("plan_name")
+  durationMonths  Int?                @map("duration_months")
+  amountPaise     Int                 @map("amount_paise")
+  currency        String
+  // PLAN only: [periodStart, periodEnd).
+  periodStart     DateTime?           @map("period_start")
+  periodEnd       DateTime?           @map("period_end")
+  paidAt          DateTime            @map("paid_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+
+  doctor        Doctor            @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  doctorPayment DoctorPayment     @relation(fields: [doctorPaymentId], references: [id], onDelete: Restrict)
+  plan          SubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([doctorId, periodEnd])
+  @@index([feeType, paidAt])
+  @@index([planCode, paidAt])
+  @@map("doctor_subscriptions")
+}
+
+// Append-only history of a doctor's service state: transitions, grants, reminders (DB trigger).
+// dedupeKey makes reminders and transitions idempotent when the evaluator runs repeatedly or concurrently.
+model SubscriptionEvent {
+  id         BigInt               @id @default(autoincrement())
+  doctorId   String               @map("doctor_id") @db.Uuid
+  // STATUS_CHANGED | ONBOARDING_PAID | PLAN_PERIOD_ADDED | REMINDER_SENT
+  type       String
+  fromStatus DoctorServiceStatus? @map("from_status")
+  toStatus   DoctorServiceStatus? @map("to_status")
+  reason     String?
+  data       Json?
+  dedupeKey  String?              @unique @map("dedupe_key")
+  createdAt  DateTime             @default(now()) @map("created_at")
+
+  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+
+  @@index([doctorId, id])
+  @@index([type, createdAt])
+  @@map("subscription_events")
+}
+
+// ======================================================================================= Phase 11: notifications
+
+// Per-user, per-type delivery preferences. The in-app record is ALWAYS kept (nothing is ever lost, NOT-10);
+// preferences only control the live browser alert and — for the few email-eligible types — email.
+model NotificationPreference {
+  id            String   @id @default(uuid()) @db.Uuid
+  recipientRole UserRole @map("recipient_role")
+  recipientId   String   @map("recipient_id") @db.Uuid
+  type          String
+  browserPush   Boolean  @default(true) @map("browser_push")
+  email         Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@unique([recipientRole, recipientId, type])
+  @@map("notification_preferences")
+}
+
+enum EmailStatus {
+  PENDING // waiting for a send attempt (nextAttemptAt)
+  SENDING // claimed by a worker
+  SENT
+  FAILED // gave up (permanent error or attempts exhausted)
+  SKIPPED // never sent: email disabled, no address, or opted out
+  CANCELLED
+}
+
+// Transactional email outbox: rows are written in the producer's transaction and sent later by a worker
+// (Phase 12 scheduler), with retries and delivery tracking. Per DL-13, email is used only for the monthly ZIP;
+// no operational notification type is email-eligible.
+model EmailOutbox {
+  id                String      @id @default(uuid()) @db.Uuid
+  recipientRole     UserRole?   @map("recipient_role")
+  recipientId       String?     @map("recipient_id") @db.Uuid
+  toAddress         String      @map("to_address")
+  template          String
+  subject           String
+  bodyText          String      @map("body_text")
+  notificationId    String?     @map("notification_id") @db.Uuid
+  dedupeKey         String?     @unique @map("dedupe_key")
+  status            EmailStatus @default(PENDING)
+  attempts          Int         @default(0)
+  maxAttempts       Int         @default(5) @map("max_attempts")
+  nextAttemptAt     DateTime    @default(now()) @map("next_attempt_at")
+  lockedAt          DateTime?   @map("locked_at")
+  lastError         String?     @map("last_error")
+  provider          String?
+  providerMessageId String?     @map("provider_message_id")
+  sentAt            DateTime?   @map("sent_at")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  notification Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextAttemptAt])
+  @@index([recipientRole, recipientId, createdAt])
+  @@index([createdAt])
+  @@map("email_outbox")
+}
+
+// ============================================================================================================
+// Background jobs (Phase 12). PostgreSQL-backed queue: workers claim rows with FOR UPDATE SKIP LOCKED, so any
+// number of API / worker instances can run safely. Recurring jobs get one row per time slot (idempotency_key
+// "<type>@<slot>"), so a slot is enqueued once no matter how many schedulers tick.
+// ============================================================================================================
+
+// PENDING: waiting for run_at. PROCESSING: claimed by a worker (lock_expires_at bounds it). RETRY_PENDING: failed,
+// waiting for its backoff. COMPLETED / DEAD_LETTER (failed for good, kept for inspection) / CANCELLED are final.
+enum JobStatus {
+  PENDING
+  PROCESSING
+  RETRY_PENDING
+  COMPLETED
+  DEAD_LETTER
+  CANCELLED
+}
+
+enum JobAttemptOutcome {
+  SUCCEEDED
+  RETRYABLE_FAILURE
+  PERMANENT_FAILURE
+  TIMED_OUT
+  LOST
+}
+
+model BackgroundJob {
+  id             String    @id @default(uuid()) @db.Uuid
+  type           String
+  // Small, validated payload: ids and periods only — never personal, medical or secret data (size-capped by CHECK).
+  payload        Json      @default("{}")
+  status         JobStatus @default(PENDING)
+  priority       Int       @default(0)
+  runAt          DateTime  @default(now()) @map("run_at")
+  attempts       Int       @default(0)
+  maxAttempts    Int       @map("max_attempts")
+  idempotencyKey String    @unique @map("idempotency_key")
+  correlationId  String    @map("correlation_id")
+  // Who created it: SCHEDULER, SYSTEM, or the staff user who requested it.
+  createdBy      String    @map("created_by")
+  lockedBy       String?   @map("locked_by")
+  lockExpiresAt  DateTime? @map("lock_expires_at")
+  startedAt      DateTime? @map("started_at")
+  finishedAt     DateTime? @map("finished_at")
+  // Sanitized, size-capped error text and result summary.
+  lastError      String?   @map("last_error")
+  result         Json?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  executions JobExecution[]
+
+  @@index([status, runAt, priority])
+  @@index([type, createdAt])
+  @@index([status, lockExpiresAt])
+  @@map("background_jobs")
+}
+
+// One row per attempt: who ran it, how long it took, and how it ended.
+model JobExecution {
+  id            BigInt            @id @default(autoincrement())
+  jobId         String            @map("job_id") @db.Uuid
+  attempt       Int
+  workerId      String            @map("worker_id")
+  startedAt     DateTime          @map("started_at")
+  finishedAt    DateTime          @map("finished_at")
+  durationMs    Int               @map("duration_ms")
+  outcome       JobAttemptOutcome
+  errorCategory String?           @map("error_category")
+  errorMessage  String?           @map("error_message")
+
+  job BackgroundJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, attempt])
+  @@index([outcome, startedAt])
+  @@map("job_executions")
+}
+
+// ============================================================================================================
+// Data retention (Phase 13). Policies live in code (src/retention/retention-policies.ts, versioned and validated);
+// the database records every deletion decision and every legal hold. Access expiry is computed at request time
+// (document-access.policy.ts) and never deletes anything.
+// ============================================================================================================
+
+// SCHEDULED: due, job queued. PROCESSING: deletion intent recorded, storage removal under way. COMPLETED: object
+// removed and the file tombstoned. BLOCKED: re-evaluation refused it (legal hold, policy off, new reference…).
+// FAILED: storage removal failed for good (retryable by the owner).
+enum RetentionDeletionStatus {
+  SCHEDULED
+  PROCESSING
+  COMPLETED
+  BLOCKED
+  FAILED
+}
+
+// One logical deletion per (file, policy). Kept forever as deletion history (rows cannot be deleted).
+model RetentionDeletion {
+  id            String                  @id @default(uuid()) @db.Uuid
+  storedFileId  String                  @map("stored_file_id") @db.Uuid
+  policyId      String                  @map("policy_id")
+  policyVersion Int                     @map("policy_version")
+  // Policy parameters in force when scheduled (e.g. deleteAfterDays) — the audit trail of what rule applied.
+  parameters    Json
+  // Ids only (consultation, patient, doctor): never names, contents or storage keys.
+  context       Json
+  status        RetentionDeletionStatus @default(SCHEDULED)
+  // Bumped when an owner retries; part of the job idempotency key.
+  round         Int                     @default(1)
+  eligibleAt    DateTime                @map("eligible_at")
+  scheduledAt   DateTime                @default(now()) @map("scheduled_at")
+  startedAt     DateTime?               @map("started_at")
+  completedAt   DateTime?               @map("completed_at")
+  blockedReason String?                 @map("blocked_reason")
+  lastError     String?                 @map("last_error")
+  jobId         String?                 @map("job_id") @db.Uuid
+  createdAt     DateTime                @default(now()) @map("created_at")
+  updatedAt     DateTime                @updatedAt @map("updated_at")
+
+  storedFile StoredFile @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+
+  @@unique([storedFileId, policyId])
+  @@index([status, scheduledAt])
+  @@index([policyId, status])
+  @@map("retention_deletions")
+}
+
+enum LegalHoldTarget {
+  STORED_FILE
+  CONSULTATION
+  PATIENT
+  DOCTOR
+}
+
+// Blocks every automatic deletion touching the target. Applied and released only by the owner (audited); a hold
+// is released once and never deleted (database trigger).
+model LegalHold {
+  id            String          @id @default(uuid()) @db.Uuid
+  targetType    LegalHoldTarget @map("target_type")
+  targetId      String          @map("target_id") @db.Uuid
+  reason        String
+  appliedById   String          @map("applied_by_id") @db.Uuid
+  appliedAt     DateTime        @default(now()) @map("applied_at")
+  releasedById  String?         @map("released_by_id") @db.Uuid
+  releasedAt    DateTime?       @map("released_at")
+  releaseReason String?         @map("release_reason")
+
+  @@index([targetType, targetId])
+  @@index([releasedAt])
+  @@map("legal_holds")
+}
+
+// ============================================================================================ Phase 14: monthly ZIP
+
+enum MonthlyReportStatus {
+  PENDING // created by the monthly trigger, generation job queued
+  GENERATING // a worker is building the archive
+  GENERATED // archive stored and verified; notifications queued in the same transaction
+  FAILED // generation gave up (retries exhausted or permanent error); the owner may regenerate
+  CANCELLED
+}
+
+enum MonthlyReportDeliveryStatus {
+  NOT_STARTED
+  QUEUED // emails queued in the outbox
+  DELIVERED // every email accepted by the provider
+  PARTIAL // some sent, some failed / skipped
+  FAILED // no email could be sent
+  SKIPPED // email disabled / no address — in-app notification only
+}
+
+// RET-07..RET-10 / BR-24 (MONTHLY_PACKAGE): one archive per doctor per closed month. Unique (doctor, period) (TR-06).
+model MonthlyReport {
+  id                   String                      @id @default(uuid()) @db.Uuid
+  doctorId             String                      @map("doctor_id") @db.Uuid
+  // "YYYY-MM" of the reporting month; [periodStart, periodEnd) in `timezone`.
+  period               String                      @db.VarChar(7)
+  periodStart          DateTime                    @map("period_start")
+  periodEnd            DateTime                    @map("period_end")
+  timezone             String                      @db.VarChar(64)
+  status               MonthlyReportStatus         @default(PENDING)
+  // Generation attempt counter (fencing: only the current attempt may complete the report).
+  attempt              Int                         @default(0)
+  generationStartedAt  DateTime?                   @map("generation_started_at")
+  generatedAt          DateTime?                   @map("generated_at")
+  // Storage key written by an attempt that has not completed yet — removed on the next attempt (orphan cleanup).
+  pendingArchiveKey    String?                     @map("pending_archive_key")
+  archiveFileId        String?                     @unique @map("archive_file_id") @db.Uuid
+  archiveName          String?                     @map("archive_name")
+  archiveSha256        String?                     @map("archive_sha256") @db.Char(64)
+  archiveBytes         Int?                        @map("archive_bytes")
+  consultationCount    Int                         @default(0) @map("consultation_count")
+  documentCount        Int                         @default(0) @map("document_count")
+  missingDocumentCount Int                         @default(0) @map("missing_document_count")
+  paymentCount         Int                         @default(0) @map("payment_count")
+  totalPaise           Int                         @default(0) @map("total_paise")
+  currency             String                      @default("INR") @db.VarChar(3)
+  failureReason        String?                     @map("failure_reason")
+  deliveryStatus       MonthlyReportDeliveryStatus @default(NOT_STARTED) @map("delivery_status")
+  notifiedAt           DateTime?                   @map("notified_at")
+  deliveredAt          DateTime?                   @map("delivered_at")
+  createdAt            DateTime                    @default(now()) @map("created_at")
+  updatedAt            DateTime                    @updatedAt @map("updated_at")
+
+  doctor      Doctor                  @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  archiveFile StoredFile?             @relation(fields: [archiveFileId], references: [id], onDelete: Restrict)
+  deliveries  MonthlyReportDelivery[]
+
+  @@unique([doctorId, period])
+  @@index([period, status])
+  @@index([status, updatedAt])
+  @@index([deliveryStatus])
+  @@map("monthly_reports")
+}
+
+// One row per recipient (the doctor, each owner): links the in-app notification and its email outbox row.
+model MonthlyReportDelivery {
+  id             String   @id @default(uuid()) @db.Uuid
+  reportId       String   @map("report_id") @db.Uuid
+  recipientRole  UserRole @map("recipient_role")
+  recipientId    String   @map("recipient_id") @db.Uuid
+  notificationId String?  @map("notification_id") @db.Uuid
+  emailOutboxId  String?  @map("email_outbox_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  report MonthlyReport @relation(fields: [reportId], references: [id], onDelete: Restrict)
+
+  @@unique([reportId, recipientRole, recipientId])
+  @@map("monthly_report_deliveries")
 }

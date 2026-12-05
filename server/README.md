@@ -16,8 +16,12 @@ SRS in the `wideangleHQ/Mera-Apna-Doc` docs repo.
 | 6 | ₹101 Razorpay payments, webhooks, reconciliation, ledger; consultation activation | ✅ (needs Razorpay keys to take real test payments) |
 | 7 | Consultation lifecycle: state machine, submission, documents, test requests/results, closure, auto-close | ✅ (upload policy + content-check vendor pending) |
 | 8 | Patient document library: upload, categories, versions, logical delete, family members, sharing into consultations, doctor access rules | ✅ (file types/sizes, malware scanning, retention pending) |
-| — | Doctor subscriptions: onboarding fee, plans, buffer, hard pause | Planned (phase number to confirm) |
-| 9 | Prescriptions; remaining scheduled jobs: retention, reminders, monthly ZIP | Planned |
+| 9 | Prescriptions: versions, PDF, translated copies | ✅ (translation vendor pending) |
+| 10 | Doctor subscriptions: onboarding fee, plans, buffer, hard pause | ✅ |
+| 11 | Notifications & audit | ✅ (email provider pending) |
+| 12 | Background jobs: queue, retries, schedules, worker | ✅ |
+| 13 | Data retention & deletion, legal holds, audit retention | ✅ |
+| 14 | Monthly per-doctor ZIP, payment ledger, delivery tracking | ✅ (trigger off until the time/timezone is approved) |
 
 All paths below are under `/api/v1`.
 
@@ -245,7 +249,7 @@ Audit events: `CONSULTATION_STATUS_CHANGED`, `CONSULTATION_SUBMISSION_UPDATED` (
 | `POST …/test-requests/:rid/results` · `/submit` | patient | Upload result file(s) before the due date · submit them |
 | `GET /doctors/me/consultations/summary` · `GET /doctors/me/consultations?state=` | doctor | Dashboard counts · list (paid only; closed for 7 days) |
 | `GET /doctors/me/consultations/:id` · `/timeline` | doctor | Detail · history |
-| `GET /doctors/me/consultations/:id/documents/:docId` | doctor | View a patient file (audited; until closure + 7 days) |
+| `GET /doctors/me/consultations/:id/documents/:docId` | doctor | View a patient file (audited; until the end of calendar day 7 after closure) |
 | `POST /doctors/me/consultations/:id/test-requests` | doctor | Request tests |
 | `POST …/test-requests/:rid/review` · `/cancel` | doctor | Mark reviewed · cancel |
 | `POST /doctors/me/consultations/:id/close` `{type: END\|NO_ACTION, reason?}` | doctor | Close |
@@ -263,9 +267,9 @@ Patient documents accept JPEG, PNG and PDF (dev policy; **OI-13 pending**). PDFs
 (UPL-02). A `FLAGGED` file stays hidden from the doctor until the patient confirms it (UPL-03).
 
 ### Auto-close
-An in-process timer (`AUTO_CLOSE_JOB_ENABLED`, every `AUTO_CLOSE_INTERVAL_MINUTES`) closes AWAITING_RESULTS
-consultations whose open requests are all past due. Each one is re-checked under its row lock, so a last-moment
-submission and the sweep cannot both win. With several instances, enable it on one.
+The background job `consultation.auto-close` (Phase 12; `AUTO_CLOSE_JOB_ENABLED`, every `AUTO_CLOSE_INTERVAL_MINUTES`)
+closes AWAITING_RESULTS consultations whose open requests are all past due. Each one is re-checked under its row
+lock, so a last-moment submission and the sweep cannot both win. Safe with any number of instances.
 
 ### Decisions applied (flag to client if they disagree)
 D1 submission after payment, editable until the doctor's first test request · D2 7-day window per request, a new
@@ -291,8 +295,8 @@ their own consultations. Out of scope, flagged: EC-22 (rejected doctor with open
 | Document | Patient | Doctor |
 |---|---|---|
 | Library document | always, until they delete it | never directly — only copies shared into their consultation |
-| Consultation upload / test result | until the consultation closes | consulting doctor only, until closure + 7 days |
-| Doctor-generated (Phase 9) | until closure + 90 days (starting point) | until closure + 7 days |
+| Consultation upload / test result | until the consultation closes | consulting doctor only, until the end of calendar day 7 after closure |
+| Doctor-generated (Phase 9) | 90 calendar days from generation (latest version), then deleted (RET-04) | until the end of calendar day 7 after closure |
 
 Refused doctor requests are audited (`DOCUMENT_ACCESS_DENIED`, or `DOCUMENT_ACCESS_EXPIRED` for their own
 consultation past the window) and answered with 404.
@@ -334,7 +338,7 @@ whether family members' documents need extra consent rules · 90-day patient acc
 - Amendments are new versions (v2, v3 …) and **require a reason**; nothing issued is ever changed or deleted.
 - Each version's PDF is filed in the patient's library as one `DOCTOR_GENERATED` / `PRESCRIPTION_DOCUMENT` document
   (Phase 8 versioning), so the patient cannot delete or replace it and access follows the Phase 8 policy
-  (patient: until closure + `PATIENT_GENERATED_DOCUMENT_ACCESS_DAYS`; doctor: until closure + 7 days).
+  (patient: `PATIENT_GENERATED_DOCUMENT_ACCESS_DAYS` calendar days from generation; doctor: 7 calendar days after closure).
 - Issuing needs: own, open consultation · NMC `VERIFIED` (`PRESCRIPTION_REQUIRES_NMC_VERIFIED`) · a signature on file
   (`PRESCRIPTION_REQUIRES_SIGNATURE`) · a non-empty draft (a medicine, investigation or advice).
 
@@ -375,6 +379,326 @@ The audit log records hashes and counts, never the clinical text.
 Languages + font licensing + translation source/review for patient-language PDFs · whether NMC verification and a
 signature are mandatory to prescribe (both on by default) · amendments after closure (currently only while open) ·
 letterhead/clinic details and any regulatory footer text · 90-day patient access window.
+
+## Doctor subscriptions & billing (Phase 10)
+
+### Approved rules
+30-day trial → the **first plan is due at trial end** · plans ₹1,500 / 3 months, ₹3,000 / 6 months, ₹6,000 / 12
+months, in **calendar months** (IST calendar, month-end clamped: 31 Jan + 1 month = 28/29 Feb) · paying while a
+period (or the trial) is running **adds the new period after it ends**; after a lapse the period starts at payment ·
+**one-time ₹2,000 onboarding fee**, separate from plans, due **30 days after trial end**, charged once per doctor ever ·
+a missed plan **or** onboarding deadline → **1-day BUFFER → HARD_PAUSED**. Both block **new** consultations only
+(patients see "Currently Unavailable"); existing consultations always continue. Paying restores service at once.
+Bank details, NMC status and account deletion are never changed by billing.
+
+### Model (`prisma/migrations/20261207090000_doctor_subscriptions`)
+| Table | Purpose |
+|---|---|
+| `subscription_plans` | Plan catalogue (code, months, paise). Seeded by the migration; purchases snapshot price + months. |
+| `doctor_payments` | Gateway attempts for doctor charges (`dp_…` reference, purpose ONBOARDING / SUBSCRIPTION_PURCHASE / SUBSCRIPTION_RENEWAL). **Separate from consultation `payments`.** |
+| `doctor_payment_events` | Append-only status history (DB trigger). |
+| `doctor_subscriptions` | One row per **granted** charge (onboarding, or a plan period). Unique per payment → a payment can never extend twice; partial unique index → one onboarding per doctor. Append-only. |
+| `subscription_events` | Append-only service-state history (transitions, grants, reminders; `dedupe_key` makes reminders idempotent). |
+| `doctors` (+4 columns) | `onboarding_due_at`, `onboarding_paid_at`, `plan_paid_through`, `service_status_changed_at`. |
+
+CHECK constraints keep onboarding and plans apart, money positive INR, and a trigger refuses to record one gateway
+order in both the consultation and the doctor domain.
+
+### How it works
+- **Policy** (`src/subscriptions/subscription-policy.ts`) is pure: status = f(stored deadlines, now). The central
+  availability check (`isAcceptingNewConsultations`) uses it at request time, so a lapse blocks new consultations
+  **at the deadline itself**, even before any evaluator run (no scheduler needed for correctness).
+- **Payments** reuse the Phase 6 Razorpay client and the **same webhook**: an order not found among consultation
+  payments is routed (`PaymentOrderRouter`) to doctor billing. Same verification as patients: signature against
+  OUR order, then the gateway's own answer; amount/currency/order must match or the payment goes to review.
+- **Settlement** (`DoctorPaymentSettlementService`) is the only writer: doctor row lock → payment row lock, no
+  gateway calls inside, grant + state re-evaluation + notification in one transaction.
+- **For Phase 12** (no timer started here): `SubscriptionStateService.evaluateAll()` (JOB-05),
+  `SubscriptionStateService.sendDueReminders()` (JOB-06), `DoctorBillingService.reconcileOpen()`. All idempotent.
+
+### Endpoints
+Doctor (`doctors/me/subscription`): `GET /` (status, trial, dues, deadlines) · `GET /plans` · `POST /checkout`
+`{kind: ONBOARDING|PLAN, planCode?}` · `POST /payments/:reference/verify` · `GET /payments/:reference` ·
+`GET /payments` · `GET /history`.
+Owner only (`admin/subscriptions`, read-only by decision): `GET /doctors` (computed status filter, search) ·
+`GET /doctors/:doctorId` · `GET /expiring?withinDays=` · `GET /paused` · `GET /payments` · `GET /revenue?from&to`
+(granted payments only; captured-under-review shown separately) · `GET /plans/stats`.
+No manual pause/restore, extension or price-editing endpoints (not approved).
+
+### Pending client decisions
+Reminder cadence (`SUBSCRIPTION_REMINDER_DAYS_BEFORE`, off by default) · whether a plan paid **during the trial**
+should start at trial end (implemented, as "extend from end") · refunds for doctor fees · plan changes / proration ·
+distinct HARD_PAUSED experience beyond blocking new consultations (OI-09) · deadline time of day (currently the exact
+instant: trial end = registration + 30 days).
+
+## Notifications & audit (Phase 11)
+
+### Notifications
+- **One service, one catalogue.** `NotificationsService` is the only way to create a notification;
+  `src/notifications/notification-catalogue.ts` lists every type with its category, audience, email policy and spec ref.
+  Outside production a type sent to the wrong role (or an unknown type) throws; in production it is logged.
+- **Created in the business transaction** (`create(tx, …)`), pushed live after commit (`publish`). Live delivery never
+  throws and never blocks the request; `live_delivered_at` records that it reached an open stream.
+- **No duplicates.** Every producer passes a `dedupeKey` (e.g. `payment-failed:<paymentId>`); a retried webhook,
+  job or request cannot create a second notification for the same recipient (unique index + `ON CONFLICT DO NOTHING`).
+- **History is permanent** (NOT-10): preferences never stop the in-app record.
+
+### Preferences
+`GET/PUT /notifications/preferences` — per type for the caller's role: `browserPush` (live alert on/off, default on) and
+`email` (only for types whose policy is `optional`; none today). `MONTHLY_ZIP_READY` email is `required`. Changes are audited.
+
+### Email (DL-13: monthly ZIP only)
+Transactional outbox `email_outbox`: queued in the producer's transaction, sent by `EmailOutboxService.processOutbox()`
+(rows claimed with `FOR UPDATE SKIP LOCKED`, so parallel workers never double-send). Retries: 1 m, 5 m, 30 m, 2 h, 6 h up
+to `EMAIL_MAX_ATTEMPTS`; permanent provider errors fail at once. Failures are audited; the owner can re-queue.
+Providers: `none` (default — rows recorded as SKIPPED) and `log` (dev only, logs masked address + subject).
+**A real provider (SMTP / API) is pending the client's choice.** Only `MONTHLY_ZIP_READY` can email; its producer
+arrives with the monthly ZIP feature.
+
+### Audit
+- Every entry carries `request_id`, IP, user agent and `outcome` (SUCCESS / FAILURE / DENIED). Metadata is redacted
+  (passwords, tokens, signatures, account numbers…) and size-capped. `audit_logs` is append-only **in the database**
+  (trigger rejects UPDATE/DELETE).
+- Every role refusal (403) is recorded as `ACCESS_DENIED`.
+- Each response has an `X-Request-Id` header (a valid incoming one is reused) — quote it in bug reports; one JSON access
+  log line per request (`REQUEST_LOGGING`).
+
+### Endpoints
+User (any signed-in role): `GET /notifications?unreadOnly&type&category&from&to&page&pageSize` · `GET /notifications/:id` ·
+`GET /notifications/unread-count` → `{ unread, byCategory }` · `POST /notifications/:id/read` ·
+`POST /notifications/read { ids }` · `POST /notifications/read-all?category=` · `GET|PUT /notifications/preferences` ·
+`GET /notifications/stream` (SSE).
+Owner: `GET /admin/audit-logs?action&actorRole&actorId&targetType&targetId&outcome&requestId&from&to&before&limit`
+(newest first, cursor `nextCursor`) · `GET /admin/audit-logs/actions` · `GET /admin/audit-logs/:id` (every view is
+itself audited) · `GET /admin/notifications/catalogue` · `GET /admin/notifications/emails?status` (no bodies, masked
+addresses) · `POST /admin/notifications/emails/:id/retry`.
+
+### Scheduled by Phase 12 (see Background jobs)
+`EmailOutboxService.processOutbox(limit)` · `SubscriptionStateService.evaluateAll()` / `sendDueReminders()` ·
+`DoctorBillingService.reconcileOpen()` · `PaymentReconciliationService.reconcileOpenPayments()`. All are idempotent and safe to run on several instances at once.
+
+### Pending client decisions
+Audit retention period (OI-04) · email provider and sender address · notification language (Hindi?) ·
+whether verifiers should see audit history (owner-only for now).
+
+## Background jobs (Phase 12)
+
+### Design
+- **PostgreSQL-backed queue** (`background_jobs`, `job_executions`) — no Redis or extra service. Workers claim rows with
+  `FOR UPDATE SKIP LOCKED`, so any number of API / worker instances can run together and a job runs on one worker.
+- **Scheduler**: every 30 s each instance computes the current slot of every recurring job and inserts
+  `"<type>@<slot>"`; the unique key means one job per slot however many instances tick. Timers only decide *when to
+  look* — jobs live in the database, so restarts and crashes lose nothing.
+- **Jobs call existing services** (`src/jobs/job-handlers.ts`); no business rule is duplicated. Those services already
+  lock rows, check the current state and de-duplicate notifications, so a repeated run has no extra effect.
+- **Reliability**: per-type timeout; retries with exponential backoff + jitter (`JOB_RETRY_BASE_SECONDS` …
+  `JOB_RETRY_MAX_SECONDS`); bounded attempts, then `DEAD_LETTER` (kept, audited, owner can retry). A crashed worker's
+  job is recovered when its lock expires (attempt recorded `LOST`). Results are written only by the claim holder
+  (worker id + attempt), so a stale worker can never overwrite a newer state. Errors are stored sanitized.
+- **Correlation**: every audit entry written by a job carries the job's correlation id.
+
+### Job catalogue
+| Type | Purpose (SRS) | Schedule | Notes |
+|---|---|---|---|
+| `consultation.auto-close` | JOB-01 / BR-19 test-window expiry | every `AUTO_CLOSE_INTERVAL_MINUTES` (15) | Phase 7 workflow; only from AWAITING_RESULTS |
+| `subscription.evaluate` | JOB-05 trial/active → buffer → hard pause (and back) | 15 min | Phase 10 state service |
+| `subscription.reminders` | JOB-06 fee / renewal reminders | 60 min | no-op until `SUBSCRIPTION_REMINDER_DAYS_BEFORE` is approved |
+| `email.outbox` | send queued email (monthly ZIP only) | 1 min | Phase 11 outbox, own per-email retries |
+| `payments.reconcile` | JOB-07 consultation payments + failed webhooks | 10 min | Phase 6 reconciliation (gateway-verified) |
+| `doctor-payments.reconcile` | JOB-07 doctor fee / plan payments | 10 min | Phase 10 billing |
+| `files.purge-pending` | finish deletions already decided | 60 min | storage two-step delete |
+| `reports.monthly-trigger` | JOB-04 / RET-07 monthly ZIP for the previous month | 2nd of month, 02:00 `JOBS_TIMEZONE` | **off** until `MONTHLY_REPORT_TRIGGER_ENABLED=true` (time needs approval) |
+| `reports.doctor-generate` | build one doctor's monthly ZIP | on demand (from the trigger / regenerate) | Phase 14; fenced, idempotent, 5 attempts |
+| `reports.delivery-sync` | follow the email outbox for ZIP notifications | 10 min | Phase 14; DELIVERED / PARTIAL / FAILED / SKIPPED |
+| `retention.scan` | JOB-02 / RET-03 / RET-04 find files past their deadline | 60 min | runs while a file deletion policy is on (Phase 13) |
+| `audit.prune` | RET-11 remove audit rows past `AUDIT_LOG_RETENTION_DAYS` | daily | legal holds respected; DB enforces the 365-day floor |
+| `files.retention-delete` | delete one file under a retention policy | on demand (from the scan) | Phase 13 engine re-checks eligibility under the row lock |
+| `jobs.prune-history` | drop old finished job rows | daily | **off** unless `JOB_HISTORY_RETENTION_DAYS` is set |
+
+### Owner endpoints
+`GET /admin/jobs?type&status&from&to&page&pageSize` · `GET /admin/jobs/stats` · `GET /admin/jobs/schedules` ·
+`GET /admin/jobs/:id` (with attempts) · `POST /admin/jobs/schedules/:type/run` · `POST /admin/jobs/:id/retry` (dead
+letters only) · `POST /admin/jobs/:id/cancel` (pending only). Payloads are never shown or editable; actions are audited.
+
+### Deployment
+Single instance: nothing to do (API runs worker + scheduler). Scaled: API instances `JOBS_WORKER_ENABLED=false`, one
+or more `npm run start:worker` processes (no HTTP server). Scheduler may stay on everywhere. SIGTERM stops claiming and
+waits `JOB_SHUTDOWN_GRACE_SECONDS` for running jobs.
+
+### Monthly reports
+Phase 14 registers the generator (`MonthlyReportService`). Turn the trigger on with
+`MONTHLY_REPORT_TRIGGER_ENABLED=true` once the client approves the time. New job types: `JobRegistry.register(handler)`.
+
+### Pending client decisions
+Monthly trigger time and timezone (RET-07 says the 2nd; 02:00 IST assumed) · run frequencies (SRS: not specified) ·
+job-history retention · bank-details reminders · DCE collection (JOB-08, OI-14).
+
+## Data retention & deletion (Phase 13)
+
+Code: `src/retention/`. Migrations: `20261210090000_data_retention`, `20261211090000_audit_retention`.
+Client decisions of **2026-12-05** are applied below.
+
+### Three separate concepts
+- **Access expiry**: who may still open a file. Computed per request in `documents/document-access.policy.ts`
+  (TR-07); expired access is refused, and nothing is deleted by it.
+- **Retention**: how long data is kept. This is the policy catalogue in `retention-policies.ts`, the single source of truth.
+- **Deletion**: removal of storage objects (or old audit rows). Only an approved policy that is switched on can
+  delete; startup refuses anything else.
+
+### Day rule (client decision)
+"N days after X" means **until the end of the Nth calendar day after X's date** in `DAY_BOUNDARY_TIMEZONE`
+(Asia/Kolkata). For example, closed on 1 Dec at 18:30 with 7 days → open until 8 Dec 23:59:59 IST, deletable from
+9 Dec 00:00 IST. The same rule is used for access windows and for deletion deadlines.
+
+### Policy catalogue (`GET /admin/retention/policies`)
+| Id | Data | Access | Deletion | Status |
+|---|---|---|---|---|
+| RET-03 | Patient media in consultations (supporting files, test results) | patient until closure; doctor 7 calendar days after closure | file deleted after 7 calendar days from the **latest** closure of every consultation using it | **ON** (client approved) |
+| RET-04 | Doctor-generated documents (prescription PDFs) | patient 90 calendar days from **generation** (latest issued version; a re-issue restarts it); doctor 7 days after closure | files deleted when the patient window ends, never before the consultation is closed and past the doctor's 7 days | **ON** (client decision) |
+| PRS-01 | Prescription content and versions | — | **kept** (only the PDF files are deleted under RET-04) | — |
+| LIB-01 | Patient library | patient always | patient-controlled; a library file shared into a consultation is **protected** from RET-03 | — |
+| DOC-01 / DOC-02 | Doctor photo and signature | — | account assets, not automatic | — |
+| CON-01 | Consultation records and file metadata | — | kept (deleted files stay as tombstones) | — |
+| RET-06 / SUB-RET | Payments, ledger, doctor billing | — | kept (append-only) | — |
+| RET-11 | Audit log | owner | rows older than `AUDIT_LOG_RETENTION_DAYS` (**3 years**) removed daily; rows about a held record are kept | **ON** (delegated) |
+| BKP-01 | Backups | — | infrastructure: encrypted, in India, rolling **30 days** | delegated, ops |
+
+Policies are deployment-controlled (code plus validated env), not editable through the API. Each deletion record
+stores the policy id, version and parameters that applied to it.
+
+### Legal basis for the delegated choices (RET-11 / BKP-01) — to be confirmed by the client's legal adviser
+- **Audit log, 3 years.** Floor is 1 year: DPDP Rules 2025, r.8(3), which require logs to be kept at least one year
+  and, from about May 2027, also enforced by the database. CERT-In Directions 2022 require ICT logs for 180 days.
+  3 years matches the general limitation period for claims (Limitation Act 1963). Configurable (`AUDIT_LOG_RETENTION_DAYS`, 365–36500).
+- **Backups, 30 days rolling.** Deleted files then disappear from backups within 30 days. After any restore, run
+  `retention.scan` (`POST /admin/jobs/schedules/retention.scan/run`) before reopening the system.
+- **Medical records.** The Telemedicine Practice Guidelines 2020 require the doctor (RMP) to keep the records used
+  in a consultation and prescription records for the period prescribed from time to time. RET-03 / RET-04 delete the
+  **platform's** copies. Prescription content (PRS-01), consultation records and audit are kept. Doctors should
+  download what they must keep within their 7-day window. **The client should confirm this split with their lawyer.**
+
+### How deletion runs
+1. `retention.scan` runs hourly while a file policy is on. It finds candidate files. Per file, under its row lock,
+   it evaluates eligibility, writes a `retention_deletions` record and enqueues `files.retention-delete` in the
+   **same transaction**.
+2. Eligibility is re-checked from the database right before deletion, under the row lock. The checks are:
+   - the policy is on;
+   - the file category is covered;
+   - the file is not a protected library file or a doctor photo/signature;
+   - every consultation involved is closed and past its deadline;
+   - there is no active legal hold on the file, consultation, patient or doctor.
+3. The record moves to **PROCESSING** (the recorded intent). The storage object is then deleted and checked to be
+   gone. Finally the file becomes a **tombstone** (`DELETED`) and the record becomes **COMPLETED**. Downloads of a
+   deleted file return **410 FILE_DELETED**.
+4. Failures:
+   - A storage failure is retried with backoff; on the last attempt the record becomes **FAILED** (audited) and the
+     owner can retry.
+   - A lost database update after storage succeeded is finalized on the next attempt.
+   - An object that is already missing counts as deleted.
+   - Concurrent attempts finalize once.
+5. A block (hold, open consultation, policy off) leaves the record **BLOCKED** with a reason. It is re-checked after 6 h.
+6. `audit.prune` runs daily. The database allows an audit DELETE only inside its guarded transaction and only for
+   rows at least 365 days old. UPDATE is never allowed.
+
+### Owner endpoints (OWNER only, audited)
+- `GET /admin/retention/policies`
+- `GET /admin/retention/policies/:id/preview` (read-only impact)
+- `GET /admin/retention/files/:fileId/eligibility?policyId=`
+- `GET /admin/retention/deletions?status&policyId&page&pageSize`
+- `GET /admin/retention/deletions/:id`
+- `POST /admin/retention/deletions/:id/retry` (FAILED or BLOCKED only)
+- `GET /admin/retention/holds?active&targetType`
+- `POST /admin/retention/holds {targetType, targetId, reason}`
+- `POST /admin/retention/holds/:id/release {reason}`
+
+There is deliberately no "delete this file now" endpoint. Holds and deletion records cannot be deleted (database
+triggers), and a hold can only be released once.
+
+### Known limits
+- A hold placed in the moment between the final eligibility check and the storage call cannot stop that one
+  deletion, because storage cannot join a database transaction. The audit trail shows the order.
+- **Phase 14 link:** prescription PDFs are deleted 90 days after generation. When `MONTHLY_REPORT_TRIGGER_ENABLED`
+  is true, RET-04 also waits until the doctor's monthly ZIP for the closure month is GENERATED (reason
+  `AWAITING_MONTHLY_REPORT`), so a document is never deleted before it is archived. With the trigger off, there is no
+  wait and no ZIP copy.
+
+## Monthly ZIP & reporting (Phase 14)
+
+On the 2nd of each month (RET-07) every eligible doctor gets one ZIP for the previous calendar month (IST, from
+`JOBS_TIMEZONE`). Built on the Phase 12 jobs; nothing runs inside an HTTP request.
+
+### Flow
+1. `reports.monthly-trigger` → `generate(period)`: pages through eligible doctors, creates one `MonthlyReport` per
+   doctor + month (unique) and one `reports.doctor-generate` job each. Re-running creates nothing new.
+2. `reports.doctor-generate` → claims the report under a row lock (attempt counter fences stale workers; a stuck
+   GENERATING is taken over after 25 min), builds the archive in memory, validates it (re-reads every entry, CRC, sizes,
+   manifest hashes), records the storage key *before* upload (so a crash leaves a known orphan that the next attempt
+   removes), uploads to private storage, reads it back and compares SHA-256, then in **one transaction**: creates the
+   `StoredFile` (`MONTHLY_REPORT_ARCHIVE`, owner = doctor), marks GENERATED, queues the notifications, writes audit.
+3. Failure: retried with backoff; after the last attempt (or a permanent error) → FAILED with a reason. The owner can
+   regenerate a FAILED report.
+4. `reports.delivery-sync` maps the email outbox to delivery status: DELIVERED (all sent), PARTIAL, FAILED, SKIPPED (no
+   provider configured).
+
+**Eligible doctor (interpretation of HOI-04 — confirm):** at least one consultation **closed** in the month; not
+deleted; not NMC-rejected.
+
+### Archive structure
+```
+MeraApnaDoc_Doctor_<REF>_<YYYY-MM>.zip
+├── README.pdf                                    summary: period, counts, totals, what is not included
+├── Consultation_Reports/Consultation_<publicId>/
+│   ├── Prescription_v<n>.pdf                     every issued version
+│   └── Prescription_v<n>_<lang>.pdf              translated copies
+├── Payment_Reports/
+│   ├── Payment_Ledger.csv                        verified ledger entries only, amounts from integer paise
+│   └── Consultations.csv                         one row per consultation, incl. test-request count
+└── Metadata/Report_Manifest.json                 schema, counts, SHA-256 of every file, notIncluded list
+```
+- Doctor-generated documents only; patient uploads are never included. Patient names are not included (consultation
+  reference only).
+- A document that cannot be included is **listed, never silently dropped**: `DELETED`, `MISSING_OBJECT`,
+  `CORRUPT_SOURCE` (hash mismatch), `WITHHELD_LEGAL_HOLD`, `NOT_OWNED`.
+- CSV cells that start with `= + - @ TAB CR` are prefixed with `'` (spreadsheet formula injection).
+- Entry names are sanitised (no `..`, absolute paths or control characters). Limits: `MONTHLY_REPORT_MAX_BYTES`
+  (200 MB) and `MONTHLY_REPORT_MAX_DOCUMENTS` (5000) — over the limit the report FAILS with a clear reason.
+- The ZIP writer/reader is in-house (`src/reports/zip-archive.ts`, Node `zlib`) — no new dependency.
+
+### Endpoints
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `GET /doctors/me/monthly-reports` | doctor | Own reports (no storage keys) |
+| `GET /doctors/me/monthly-reports/:id` | doctor | One own report (404 for anyone else's) |
+| `GET /doctors/me/monthly-reports/:id/download` | doctor | Stream the ZIP (`no-store`, audited) |
+| `GET /admin/monthly-reports?period&status&doctorId` | owner | All reports |
+| `GET /admin/monthly-reports/:id` | owner | Detail + deliveries (audited) |
+| `GET /admin/monthly-reports/:id/download` | owner | Stream the ZIP (audited) |
+| `POST /admin/monthly-reports/:id/regenerate` | owner | FAILED reports only |
+| `POST /admin/monthly-reports/runs` `{period}` | owner | Backfill a finished month through the trigger job (202) |
+
+Verifiers have no access. A deleted archive answers `410`.
+
+### Notifications
+`MONTHLY_ZIP_READY` to the doctor and to every **active OWNER** staff account (the admin recipient is configured by
+staff role, not a hard-coded address). The email carries a link to sign in, **not the attachment** (RK-07: patient data
+should not travel by email). One notification per recipient per report (`dedupeKey`), queued in the same transaction
+as GENERATED.
+
+### Integrity & history
+`monthly_reports` rows cannot be deleted and delivery rows are append-only (database triggers). CHECK constraints:
+period format, window, non-negative counts, GENERATED requires an archive, currency INR. Audit actions:
+`MONTHLY_REPORT_RUN`, `_RUN_REQUESTED`, `_GENERATION_STARTED`, `_GENERATED`, `_GENERATION_FAILED`,
+`_VALIDATION_FAILED`, `_REGENERATE_REQUESTED`, `_DELIVERED`, `_DELIVERY_FAILED`, `_VIEWED`, `_DOWNLOADED`.
+
+### Pending client decisions
+- Trigger time and timezone (RET-07 gives only the day) — the trigger stays **off** until approved.
+- How long monthly ZIPs are kept (RPT-01: kept, no deletion).
+- HOI-04 eligibility interpretation (above); whether rejected/deleted doctors should still get a final ZIP.
+- Email with link vs. attachment (link chosen for RK-07).
+- Admin recipient = all active owners ("Deepak Sir" is not hard-coded).
+- Legally held documents are withheld and listed — confirm.
+- No refunds column (refunds are not built); test requests appear as a count (no doctor-generated test PDFs exist).
+- The Phase 14 brief was received truncated at section 18 (API design); anything after that was not seen.
 
 ## Staff accounts
 
@@ -432,7 +756,8 @@ npm run test:e2e    # end-to-end against meraapnadoc_test (db:dev must be runnin
   - `notification` — data is the notification object (`id, type, title, body, data, createdAt, readAt`).
     Show it in the list and, if the user granted permission, as a browser notification (`new Notification(title, { body })`).
   - `ping` every 25 s — ignore. The server closes the stream when the session ends; reconnect after refreshing the token.
-- **Notification types so far:** `DOCTOR_REGISTERED` (owner; `data.doctorId`), `NMC_REJECTED` (doctor; `data.reason`).
+- **Notification types:** see `GET /admin/notifications/catalogue` or `notification-catalogue.ts`; each view carries `category`.
+- **`X-Request-Id`** is on every response (exposed via CORS) — show it on error screens.
 
 ## Security design
 
@@ -444,7 +769,7 @@ npm run test:e2e    # end-to-end against meraapnadoc_test (db:dev must be runnin
 | Refresh tokens | Opaque 384-bit, stored as SHA-256 only, rotated on use; reuse ⇒ whole family revoked |
 | Instant revocation | Every request checks the session is live (logout / deletion apply immediately) |
 | Bank account number | AES-256-GCM field encryption; API only ever returns the last 4 digits |
-| Audit (NFR-07) | Append-only `audit_logs`: registration, login success/failure, logout, token reuse |
+| Audit (NFR-07) | `audit_logs` append-only (DB trigger); request id, IP, user agent, outcome; secrets redacted; access denials recorded; owner-only search API |
 | Transport/headers | Helmet, CORS allow-list, `trust proxy` for real client IPs |
 
 ## Decisions made here (flag to client if they disagree)
@@ -464,6 +789,7 @@ npm run test:e2e    # end-to-end against meraapnadoc_test (db:dev must be runnin
 
 - Live notification delivery is in-process: with more than one API instance, add a shared bus (Redis pub/sub).
   Stored notifications are unaffected.
+- Email: no real provider is wired (pending choice). The outbox is processed every minute by the `email.outbox` job.
 - Browser push while the app is closed (Web Push / service worker) is not built — the stream works while a tab is open.
 - **EC-22** (a rejected doctor with open paid consultations) — the `doctor.nmc_rejected` event is emitted for the
   consultation module; the behaviour itself is a pending client decision.
@@ -473,5 +799,6 @@ npm run test:e2e    # end-to-end against meraapnadoc_test (db:dev must be runnin
 - **Password reset** — blocked on HOI-08: email is ZIP-only, so the reset channel (SMS OTP?) needs a client decision.
 - **Doctor bank-details update endpoint** — not in the Phase 3 scope; the profile’s `pendingProfileItems` already flags missing bank details.
 - **Department list** — free text until the client supplies the list (OI-16).
-- **Reminders (NOT-08)** — bank details / onboarding fee / renewal; come with the scheduler + subscription phase.
+- **Reminders (NOT-08)** — onboarding fee / renewal reminders are built (Phase 10, off until the cadence is approved) and
+  run as the `subscription.reminders` job; bank-details reminders are not built (cadence unspecified, JOB-06).
 - Patient login — added with the patient module (auth method pending, OI-10); `refresh` already dispatches by role.

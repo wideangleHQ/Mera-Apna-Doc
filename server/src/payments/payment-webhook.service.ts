@@ -3,6 +3,7 @@ import { Prisma, WebhookEventStatus } from '@prisma/client';
 import { AuditAction, AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { GatewayPayment, GatewayRejectedError, GatewayWebhookEvent, PAYMENT_GATEWAY, PaymentGateway } from './gateway/payment-gateway';
+import { PaymentOrderRouter } from './payment-order-router';
 import { PaymentSettlementService } from './payment-settlement.service';
 
 /** Webhook events this integration acts on. Everything else is stored and marked IGNORED. */
@@ -25,6 +26,7 @@ export class PaymentWebhookService {
     private readonly prisma: PrismaService,
     private readonly settlement: PaymentSettlementService,
     private readonly audit: AuditService,
+    private readonly orderRouter: PaymentOrderRouter,
     @Optional() @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway | null,
   ) {}
 
@@ -115,7 +117,11 @@ export class PaymentWebhookService {
   private async process(gateway: PaymentGateway, event: GatewayWebhookEvent): Promise<'processed' | 'ignored'> {
     if (!HANDLED_EVENTS.has(event.eventType) || !event.payment?.orderId) return 'ignored';
     const payment = await this.prisma.payment.findUnique({ where: { gatewayOrderId: event.payment.orderId }, select: { id: true, amountPaise: true, currency: true } });
-    if (!payment) return 'ignored'; // not one of our orders
+    if (!payment) {
+      // Not a consultation payment: another domain (doctor subscription billing) may own the order. Never mixed:
+      // each domain settles only orders recorded in its own table.
+      return (await this.orderRouter.route(event.payment.orderId, event.payment, gateway)) ? 'processed' : 'ignored';
+    }
 
     let gp: GatewayPayment = event.payment;
     // Authorised only: capture server-side (expected amount only), then settle on the gateway's answer.

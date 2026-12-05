@@ -314,7 +314,7 @@ describe('Prescriptions (e2e)', () => {
       await http().get(`${api}/doctors/me/consultations/not-a-uuid/prescription`).set(auth(s.doctorToken)).expect(400);
     });
 
-    it('closed consultation: read-only; patient keeps access for the window, doctor for 7 days', async () => {
+    it('closed consultation: read-only; patient keeps access 90 days from issue, doctor 7 days from closure', async () => {
       const s = await setup();
       await draft(s).expect(200);
       await issue(s).expect(200);
@@ -332,7 +332,16 @@ describe('Prescriptions (e2e)', () => {
       await http().get(`${D(s.id)}/versions/1/pdf`).set(auth(s.doctorToken)).expect(404); // doctor window over
       await http().get(`${P(s.id)}/versions/1/pdf`).set(auth(s.token)).expect(200); // patient still within 90 days
 
+      // RET-05 (client decision): the patient's 90 calendar days run from GENERATION, not closure.
       await prisma.consultation.update({ where: { id: s.id }, data: { closedAt: new Date(Date.now() - 91 * DAY) } });
+      await http().get(`${P(s.id)}/versions/1/pdf`).set(auth(s.token)).expect(200); // issued just now → still open
+      // Age the issue date (test DB only: prescription versions are append-only, so the trigger is paused here).
+      const issued = new Date(Date.now() - 92 * DAY);
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe('ALTER TABLE prescription_versions DISABLE TRIGGER prescription_versions_append_only');
+        await tx.prescriptionVersion.updateMany({ where: { prescription: { consultationId: s.id } }, data: { issuedAt: issued } });
+        await tx.$executeRawUnsafe('ALTER TABLE prescription_versions ENABLE TRIGGER prescription_versions_append_only');
+      });
       expect((await http().get(P(s.id)).set(auth(s.token)).expect(409)).body.code).toBe('DOCUMENT_ACCESS_EXPIRED');
       expect((await http().get(`${P(s.id)}/versions/1/pdf`).set(auth(s.token)).expect(409)).body.code).toBe('DOCUMENT_ACCESS_EXPIRED');
     });

@@ -5,16 +5,11 @@ import { AuditAction, AuditService } from '../audit/audit.service';
 import { ConsultationLifecycleService } from '../consultations/consultation-lifecycle.service';
 import { NotificationsService, NotificationType } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
-import type { GatewayPayment } from './gateway/payment-gateway';
-import { STATUS_MESSAGES, canTransition } from './payment-state';
+import { Evidence, STATUS_MESSAGES, SettlementDecision, canTransition, decideSettlement } from './payment-state';
 
 export type SettlementSource = 'INITIATE' | 'CHECKOUT_VERIFY' | 'WEBHOOK' | 'STATUS_CHECK' | 'RECONCILIATION';
 
-/** What a source of truth says about one payment attempt. */
-export type Evidence =
-  | { kind: 'gateway'; payment: GatewayPayment }
-  | { kind: 'uncertain'; note: string } // e.g. gateway unreachable after a valid checkout signature
-  | { kind: 'expired'; note: string }; // abandoned before any gateway payment existed
+export type { Evidence } from './payment-state';
 
 export interface SettlementResult {
   payment: Payment;
@@ -123,6 +118,7 @@ export class PaymentSettlementService {
         outbox.push(
           ...(await this.notifications.create(tx, [{ role: UserRole.PATIENT, id: payment.patientId }], {
             type: NotificationType.PAYMENT_FAILED,
+            dedupeKey: `payment-failed:${payment.id}`,
             title: 'Payment not completed',
             body: STATUS_MESSAGES.FAILED,
             data: { paymentReference: payment.reference, consultationId: payment.consultationId },
@@ -140,41 +136,8 @@ export class PaymentSettlementService {
   }
 
   /** Map evidence to a target status, validating it against what we expect for this attempt. */
-  private decide(
-    payment: Payment,
-    evidence: Evidence,
-  ): { to: PaymentStatus | null; review?: string; note?: string } {
-    if (evidence.kind === 'uncertain') return { to: 'UNDER_VERIFICATION', note: evidence.note };
-    if (evidence.kind === 'expired') return { to: 'EXPIRED', note: evidence.note };
-
-    const gp = evidence.payment;
-    // Evidence for another order is never applied to this attempt.
-    if (!payment.gatewayOrderId || gp.orderId !== payment.gatewayOrderId) {
-      return { to: 'UNDER_VERIFICATION', review: 'ORDER_MISMATCH', note: `gateway order ${gp.orderId ?? 'none'}` };
-    }
-    // Money that does not match what we charged must never activate anything.
-    if (gp.amountPaise !== payment.amountPaise || gp.currency !== payment.currency) {
-      return {
-        to: 'UNDER_VERIFICATION',
-        review: 'AMOUNT_MISMATCH',
-        note: `gateway ${gp.amountPaise} ${gp.currency} vs expected ${payment.amountPaise} ${payment.currency}`,
-      };
-    }
-    switch (gp.status) {
-      case 'CAPTURED':
-        return { to: 'CAPTURED' };
-      case 'AUTHORIZED':
-        return { to: 'AUTHORIZED' };
-      case 'FAILED':
-        return { to: 'FAILED' };
-      case 'REFUNDED':
-        // Refunds are not issued by this system; one appearing at the gateway needs a human.
-        return payment.status === 'CAPTURED'
-          ? { to: null }
-          : { to: 'UNDER_VERIFICATION', review: 'REFUNDED_AT_GATEWAY' };
-      default:
-        return { to: null }; // created / unknown: nothing decisive yet
-    }
+  private decide(payment: Payment, evidence: Evidence): SettlementDecision {
+    return decideSettlement(payment, evidence);
   }
 
   private async activate(
@@ -238,6 +201,7 @@ export class PaymentSettlementService {
     outbox.push(
       ...(await this.notifications.create(tx, [{ role: UserRole.DOCTOR, id: consultation.doctorId }], {
         type: NotificationType.CONSULTATION_ACTIVATED,
+        dedupeKey: `consultation-activated:${consultation.id}`,
         title: 'New paid consultation',
         body: `Consultation ${publicId} is active${consultation.familyMember ? ` (for ${consultation.familyMember.name})` : ''}.`,
         data: { consultationId: consultation.id, publicId },
@@ -259,6 +223,7 @@ export class PaymentSettlementService {
     outbox.push(
       ...(await this.notifications.create(tx, await this.notifications.owners(tx), {
         type: NotificationType.PAYMENT_NEEDS_REVIEW,
+        dedupeKey: `payment-review:${payment.id}:${reason}`,
         title: 'Payment needs review',
         body: `Payment ${payment.reference} (${payment.status}) needs a manual check: ${reason}.`,
         data: { paymentReference: payment.reference, reason },

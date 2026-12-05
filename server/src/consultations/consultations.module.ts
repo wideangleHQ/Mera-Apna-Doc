@@ -1,4 +1,4 @@
-import { Injectable, Logger, Module, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MulterModule } from '@nestjs/platform-express';
 import { ABSOLUTE_MAX_UPLOAD_BYTES } from '../file-storage/file-types';
@@ -8,49 +8,6 @@ import { CONTENT_CHECKER, ContentChecker, NoContentChecker } from './content-che
 import { ConsultationQueriesService } from './consultation-queries.service';
 import { ConsultationWorkflowService } from './consultation-workflow.service';
 import { DoctorConsultationsController, PatientConsultationLifecycleController } from './consultations.controller';
-
-/**
- * In-process sweep for BR-19 auto-closure. No scheduler dependency; overlapping runs are skipped.
- * With several API instances, enable it on one only (AUTO_CLOSE_JOB_ENABLED) — the per-row lock keeps it safe anyway.
- */
-@Injectable()
-export class AutoCloseJob implements OnApplicationBootstrap, OnApplicationShutdown {
-  private readonly logger = new Logger(AutoCloseJob.name);
-  private timer: NodeJS.Timeout | null = null;
-  private running = false;
-
-  constructor(
-    private readonly workflow: ConsultationWorkflowService,
-    private readonly config: ConfigService<Env, true>,
-  ) {}
-
-  onApplicationBootstrap(): void {
-    if (!this.config.get('AUTO_CLOSE_JOB_ENABLED', { infer: true })) {
-      this.logger.log('Auto-close job disabled (AUTO_CLOSE_JOB_ENABLED=false)');
-      return;
-    }
-    const minutes = this.config.get('AUTO_CLOSE_INTERVAL_MINUTES', { infer: true });
-    this.timer = setInterval(() => void this.runOnce(), minutes * 60_000);
-    this.timer.unref();
-  }
-
-  onApplicationShutdown(): void {
-    if (this.timer) clearInterval(this.timer);
-  }
-
-  async runOnce(): Promise<string[]> {
-    if (this.running) return [];
-    this.running = true;
-    try {
-      return await this.workflow.autoCloseExpired();
-    } catch (err) {
-      this.logger.error(`Auto-close sweep failed: ${(err as Error).message}`);
-      return [];
-    } finally {
-      this.running = false;
-    }
-  }
-}
 
 @Module({
   imports: [
@@ -69,11 +26,11 @@ export class AutoCloseJob implements OnApplicationBootstrap, OnApplicationShutdo
       }),
     }),
   ],
+  // BR-19 auto-close runs as the background job "consultation.auto-close" (src/jobs, Phase 12).
   controllers: [PatientConsultationLifecycleController, DoctorConsultationsController],
   providers: [
     ConsultationWorkflowService,
     ConsultationQueriesService,
-    AutoCloseJob,
     {
       provide: CONTENT_CHECKER,
       inject: [ConfigService],

@@ -134,6 +134,7 @@ export class NmcService {
       // 1. Notify (before deletion, as the flow requires) — NOT-02.
       const notifications = await this.notifications.create(tx, [{ role: UserRole.DOCTOR, id: doctorId }], {
         type: NotificationType.NMC_REJECTED,
+        dedupeKey: `nmc-rejected:${doctorId}`,
         title: 'NMC verification unsuccessful',
         body: `Your medical registration could not be verified. Reason: ${reason}`,
         data: { reason, rejectedAt: now.toISOString() },

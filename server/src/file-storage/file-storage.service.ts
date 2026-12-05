@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { GoneException, Inject, Injectable, Logger } from '@nestjs/common';
 import { FileCategory, StoredFile, StoredFileStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
@@ -13,6 +13,7 @@ const CATEGORY_PREFIX: Record<FileCategory, string> = {
   PATIENT_TEST_RESULT: 'patient-test-results',
   PATIENT_LIBRARY_DOCUMENT: 'patient-library',
   DOCTOR_GENERATED_DOCUMENT: 'doctor-generated',
+  MONTHLY_REPORT_ARCHIVE: 'monthly-reports',
 };
 
 /**
@@ -39,19 +40,38 @@ export class FileStorageService {
 
   /** Write an object under a fresh, random key. Throws StorageUnavailableError on failure. */
   async putObject(category: FileCategory, data: Buffer, extension: string, contentType: string): Promise<string> {
-    const now = new Date();
-    const key = [
-      CATEGORY_PREFIX[category],
-      String(now.getUTCFullYear()),
-      String(now.getUTCMonth() + 1).padStart(2, '0'),
-      `${randomUUID()}.${extension}`,
-    ].join('/');
+    const key = this.reserveKey(category, extension);
     await this.provider.put(key, data, { contentType });
     return key;
   }
 
-  /** Open a stored file for reading. */
-  openObject(file: Pick<StoredFile, 'storageKey' | 'storageProvider'>): Promise<{ stream: Readable; sizeBytes: number }> {
+  /**
+   * A fresh random key, without writing anything — for callers that must record the key BEFORE the upload so an
+   * interrupted upload can be cleaned up later (monthly archives). Write it with putAt().
+   */
+  reserveKey(category: FileCategory, extension: string): string {
+    const now = new Date();
+    return [CATEGORY_PREFIX[category], String(now.getUTCFullYear()), String(now.getUTCMonth() + 1).padStart(2, '0'), `${randomUUID()}.${extension}`].join('/');
+  }
+
+  /** Write to a key obtained from reserveKey() (server-generated, validated by the provider). */
+  async putAt(key: string, data: Buffer, contentType: string): Promise<void> {
+    await this.provider.put(key, data, { contentType });
+  }
+
+  /** Remove an object that has no metadata row (an orphan of an interrupted write). Idempotent. */
+  async removeOrphan(key: string): Promise<void> {
+    await this.provider.delete(key);
+  }
+
+  /**
+   * Open a stored file for reading. A file deleted under a retention policy (or awaiting deletion) is never served,
+   * whichever endpoint asks — 410 Gone, so clients can tell "removed" from "not found".
+   */
+  openObject(file: Pick<StoredFile, 'storageKey' | 'storageProvider' | 'status'>): Promise<{ stream: Readable; sizeBytes: number }> {
+    if (file.status !== StoredFileStatus.ACTIVE) {
+      throw new GoneException({ code: 'FILE_DELETED', message: 'This file is no longer available.' });
+    }
     this.assertSameProvider(file.storageProvider);
     return this.provider.get(file.storageKey);
   }
@@ -97,6 +117,23 @@ export class FileStorageService {
       }
     }
     return removed;
+  }
+
+  /**
+   * Retention deletion (Phase 13): remove the storage object but KEEP the metadata row (the caller tombstones it as
+   * DELETED). Idempotent — an object that is already gone counts as removed. Returns whether the object is now absent
+   * (verified with the provider).
+   */
+  async removeObjectKeepRecord(file: Pick<StoredFile, 'storageKey' | 'storageProvider'>): Promise<boolean> {
+    this.assertSameProvider(file.storageProvider);
+    await this.provider.delete(file.storageKey);
+    return !(await this.provider.exists(file.storageKey));
+  }
+
+  /** Whether the storage object still exists (deletion recovery). */
+  async objectExists(file: Pick<StoredFile, 'storageKey' | 'storageProvider'>): Promise<boolean> {
+    this.assertSameProvider(file.storageProvider);
+    return this.provider.exists(file.storageKey);
   }
 
   /** Retry every pending deletion (for the scheduler in a later phase, and for operations). */

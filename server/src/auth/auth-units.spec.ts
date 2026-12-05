@@ -60,9 +60,10 @@ describe('RolesGuard', () => {
     const ctx = {
       getHandler: () => undefined,
       getClass: () => undefined,
-      switchToHttp: () => ({ getRequest: () => ({ user: role ? { id: 'x', role, sessionId: 's' } : undefined }) }),
+      switchToHttp: () => ({ getRequest: () => ({ method: 'GET', path: '/x', user: role ? { id: 'x', role, sessionId: 's' } : undefined }) }),
     } as unknown as ExecutionContext;
-    return { guard: new RolesGuard(reflector), ctx };
+    const audit = { recordSafely: jest.fn().mockResolvedValue(undefined) };
+    return { guard: new RolesGuard(reflector, audit as never), ctx, audit };
   };
 
   it('allows routes without @Roles', () => {
@@ -78,6 +79,17 @@ describe('RolesGuard', () => {
   it('blocks other roles', () => {
     const { guard, ctx } = contextFor(UserRole.PATIENT, [UserRole.DOCTOR]);
     expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
+  });
+
+  it('audits every refusal (outcome DENIED) and nothing when allowed', () => {
+    const denied = contextFor(UserRole.PATIENT, [UserRole.OWNER]);
+    expect(() => denied.guard.canActivate(denied.ctx)).toThrow(ForbiddenException);
+    expect(denied.audit.recordSafely).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'ACCESS_DENIED', actorRole: UserRole.PATIENT, actorId: 'x', metadata: { requiredRoles: [UserRole.OWNER] } }),
+    );
+    const allowed = contextFor(UserRole.OWNER, [UserRole.OWNER]);
+    allowed.guard.canActivate(allowed.ctx);
+    expect(allowed.audit.recordSafely).not.toHaveBeenCalled();
   });
 });
 

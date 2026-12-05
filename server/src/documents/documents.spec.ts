@@ -1,12 +1,29 @@
 import { ConsultationStatus } from '@prisma/client';
 import { sanitiseOriginalName } from '../file-storage/file-validation';
-import { evaluateDocumentAccess } from './document-access.policy';
+import { calendarWindowEnd, calendarWindowOpenSince, evaluateDocumentAccess } from './document-access.policy';
 
-const DAY = 24 * 60 * 60 * 1000;
-const windows = { doctorAfterClosureDays: 7, patientGeneratedAfterClosureDays: 90 };
-const now = new Date('2026-12-05T12:00:00Z');
+const windows = { doctorAfterClosureDays: 7, patientGeneratedDays: 90, timeZone: 'Asia/Kolkata' };
+const now = new Date('2026-12-05T12:00:00Z'); // 5 Dec 17:30 IST
 const open = { status: ConsultationStatus.ACTIVE, closedAt: null };
-const closedDaysAgo = (d: number) => ({ status: ConsultationStatus.CLOSED_DOCTOR, closedAt: new Date(now.getTime() - d * DAY) });
+const closedAt = (iso: string) => ({ status: ConsultationStatus.CLOSED_DOCTOR, closedAt: new Date(iso) });
+
+describe('calendar-day windows (client decision: end of the Nth calendar day, IST)', () => {
+  it('closed 1 Dec 18:30 IST with 7 days → open until 8 Dec 23:59:59 IST', () => {
+    const end = calendarWindowEnd(new Date('2026-12-01T13:00:00Z'), 7, 'Asia/Kolkata');
+    expect(end.toISOString()).toBe('2026-12-08T18:30:00.000Z'); // 9 Dec 00:00 IST
+    // the same calendar day early in the morning gives the same end
+    expect(calendarWindowEnd(new Date('2026-11-30T18:31:00Z'), 7, 'Asia/Kolkata').toISOString()).toBe(end.toISOString());
+  });
+
+  it('open-since is local midnight N days ago (doctor dashboard query)', () => {
+    expect(calendarWindowOpenSince(now, 7, 'Asia/Kolkata').toISOString()).toBe('2026-11-27T18:30:00.000Z'); // 28 Nov 00:00 IST
+  });
+
+  it('crosses month and year ends', () => {
+    expect(calendarWindowEnd(new Date('2026-12-30T10:00:00Z'), 7, 'Asia/Kolkata').toISOString()).toBe('2027-01-06T18:30:00.000Z');
+    expect(calendarWindowEnd(new Date('2026-12-01T10:00:00Z'), 90, 'Asia/Kolkata').toISOString()).toBe('2027-03-01T18:30:00.000Z');
+  });
+});
 
 describe('document access policy', () => {
   it('library: the patient always, a doctor never (only shared copies)', () => {
@@ -14,36 +31,41 @@ describe('document access policy', () => {
     expect(evaluateDocumentAccess('PATIENT_LIBRARY', 'DOCTOR', open, windows, now)).toMatchObject({ allowed: false, reason: 'NOT_SHARED' });
   });
 
-  it('consultation uploads and results: patient until closure, doctor until closure + 7 days', () => {
+  it('consultation uploads and results: patient until closure, doctor until the end of the 7th calendar day', () => {
     for (const ctx of ['CONSULTATION_UPLOAD', 'TEST_RESULT'] as const) {
       expect(evaluateDocumentAccess(ctx, 'PATIENT', open, windows, now).allowed).toBe(true);
-      expect(evaluateDocumentAccess(ctx, 'PATIENT', closedDaysAgo(0), windows, now)).toMatchObject({ allowed: false, reason: 'CONSULTATION_CLOSED' });
+      expect(evaluateDocumentAccess(ctx, 'PATIENT', closedAt('2026-12-05T10:00:00Z'), windows, now)).toMatchObject({ allowed: false, reason: 'CONSULTATION_CLOSED' });
       expect(evaluateDocumentAccess(ctx, 'DOCTOR', open, windows, now)).toEqual({ allowed: true, expiresAt: null });
-      const six = evaluateDocumentAccess(ctx, 'DOCTOR', closedDaysAgo(6), windows, now);
-      expect(six).toMatchObject({ allowed: true });
-      expect(six.expiresAt!.getTime()).toBe(now.getTime() + DAY);
-      expect(evaluateDocumentAccess(ctx, 'DOCTOR', closedDaysAgo(7), windows, now)).toMatchObject({ allowed: false, reason: 'ACCESS_EXPIRED' });
+      // closed 28 Nov 00:05 IST → still open on 5 Dec (until 5 Dec 23:59:59 IST)
+      const edge = evaluateDocumentAccess(ctx, 'DOCTOR', closedAt('2026-11-27T18:35:00Z'), windows, now);
+      expect(edge).toMatchObject({ allowed: true });
+      expect(edge.expiresAt!.toISOString()).toBe('2026-12-05T18:30:00.000Z');
+      // closed 27 Nov 23:55 IST → expired at the end of 4 Dec
+      expect(evaluateDocumentAccess(ctx, 'DOCTOR', closedAt('2026-11-27T18:25:00Z'), windows, now)).toMatchObject({ allowed: false, reason: 'ACCESS_EXPIRED' });
     }
   });
 
-  it('doctor-generated: patient keeps access 90 days after closure', () => {
-    expect(evaluateDocumentAccess('DOCTOR_GENERATED', 'PATIENT', closedDaysAgo(89), windows, now).allowed).toBe(true);
-    expect(evaluateDocumentAccess('DOCTOR_GENERATED', 'PATIENT', closedDaysAgo(90), windows, now)).toMatchObject({ allowed: false, reason: 'ACCESS_EXPIRED' });
-    expect(evaluateDocumentAccess('DOCTOR_GENERATED', 'DOCTOR', closedDaysAgo(8), windows, now).allowed).toBe(false);
+  it('doctor-generated: patient keeps access 90 calendar days after GENERATION (open or closed)', () => {
+    const c = closedAt('2026-09-01T00:00:00Z');
+    // generated 6 Sep 12:00 IST → open until the end of 5 Dec IST
+    expect(evaluateDocumentAccess('DOCTOR_GENERATED', 'PATIENT', c, windows, now, new Date('2026-09-06T06:30:00Z')).allowed).toBe(true);
+    expect(evaluateDocumentAccess('DOCTOR_GENERATED', 'PATIENT', c, windows, now, new Date('2026-09-05T06:30:00Z'))).toMatchObject({ allowed: false, reason: 'ACCESS_EXPIRED' });
+    expect(evaluateDocumentAccess('DOCTOR_GENERATED', 'PATIENT', open, windows, now, new Date('2026-08-01T00:00:00Z'))).toMatchObject({ allowed: false, reason: 'ACCESS_EXPIRED' });
+    expect(evaluateDocumentAccess('DOCTOR_GENERATED', 'PATIENT', c, windows, now, null)).toMatchObject({ allowed: false });
+    expect(evaluateDocumentAccess('DOCTOR_GENERATED', 'DOCTOR', closedAt('2026-11-20T00:00:00Z'), windows, now).allowed).toBe(false);
   });
 
   it('unpaid or missing consultations give nobody access', () => {
     const unpaid = { status: ConsultationStatus.NOT_ACTIVATED, closedAt: null };
     for (const v of ['PATIENT', 'DOCTOR'] as const) {
       expect(evaluateDocumentAccess('CONSULTATION_UPLOAD', v, unpaid, windows, now)).toMatchObject({ allowed: false, reason: 'CONSULTATION_NOT_ACTIVE' });
-      expect(evaluateDocumentAccess('DOCTOR_GENERATED', v, null, windows, now).allowed).toBe(false);
+      expect(evaluateDocumentAccess('DOCTOR_GENERATED', v, null, windows, now, now).allowed).toBe(false);
     }
   });
 
-  it('a closed row without a closure time fails closed for everyone', () => {
+  it('a closed row without a closure time fails closed for the doctor', () => {
     const odd = { status: ConsultationStatus.CLOSED_AUTO, closedAt: null };
     expect(evaluateDocumentAccess('CONSULTATION_UPLOAD', 'DOCTOR', odd, windows, now)).toMatchObject({ allowed: false, reason: 'ACCESS_EXPIRED' });
-    expect(evaluateDocumentAccess('DOCTOR_GENERATED', 'PATIENT', odd, windows, now)).toMatchObject({ allowed: false, reason: 'ACCESS_EXPIRED' });
     expect(evaluateDocumentAccess('CONSULTATION_UPLOAD', 'PATIENT', odd, windows, now).allowed).toBe(false);
   });
 });

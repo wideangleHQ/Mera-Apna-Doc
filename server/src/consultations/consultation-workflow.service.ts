@@ -30,7 +30,7 @@ import { IncomingFile, UploadPolicy, UploadRejectedError, validateUpload } from 
 import { StorageObjectNotFoundError, StorageUnavailableError } from '../file-storage/storage-provider';
 import { NotificationsService, NotificationType } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { AccessWindows, evaluateDocumentAccess } from '../documents/document-access.policy';
+import { AccessWindows, calendarWindowOpenSince, evaluateDocumentAccess } from '../documents/document-access.policy';
 import { CONTENT_CHECKER, ContentChecker } from './content-checker';
 import { ConsultationLifecycleService, LifecycleActor, isClosed } from './consultation-lifecycle.service';
 
@@ -104,13 +104,14 @@ export class ConsultationWorkflowService {
     this.closedVisibilityDays = config.get('DOCTOR_CLOSED_VISIBILITY_DAYS', { infer: true });
     this.accessWindows = {
       doctorAfterClosureDays: this.closedVisibilityDays,
-      patientGeneratedAfterClosureDays: config.get('PATIENT_GENERATED_DOCUMENT_ACCESS_DAYS', { infer: true }),
+      patientGeneratedDays: config.get('PATIENT_GENERATED_DOCUMENT_ACCESS_DAYS', { infer: true }),
+      timeZone: config.get('DAY_BOUNDARY_TIMEZONE', { infer: true }),
     };
   }
 
-  /** Oldest closure a doctor can still see (dashboard, detail, files). */
+  /** Oldest closure a doctor can still see (dashboard, detail, files): N calendar days (RET-02, calendar-day rule). */
   doctorVisibleSince(now = new Date()): Date {
-    return new Date(now.getTime() - this.closedVisibilityDays * DAY_MS);
+    return calendarWindowOpenSince(now, this.closedVisibilityDays, this.accessWindows.timeZone);
   }
 
   // =====================================================================================================
@@ -347,6 +348,7 @@ export class ConsultationWorkflowService {
       outbox.push(
         ...(await this.notifications.create(tx, [{ role: UserRole.DOCTOR, id: c.doctorId }], {
           type: NotificationType.TEST_RESULTS_SUBMITTED,
+          dedupeKey: `test-results-submitted:${tr.id}`,
           title: 'Test results received',
           body: `New test results for consultation ${c.publicId}.`,
           data: { consultationId: c.id, publicId: c.publicId, testRequestId: tr.id },
@@ -420,6 +422,7 @@ export class ConsultationWorkflowService {
       outbox.push(
         ...(await this.notifications.create(tx, [{ role: UserRole.PATIENT, id: c.patientId }], {
           type: NotificationType.TESTS_REQUESTED,
+          dedupeKey: `tests-requested:${tr.id}`,
           title: 'Your doctor has requested tests',
           body: `Please upload the results for consultation ${c.publicId} by ${tr.dueAt.toISOString().slice(0, 10)}.`,
           data: { consultationId: c.id, publicId: c.publicId, testRequestId: tr.id, dueAt: tr.dueAt.toISOString() },
@@ -533,6 +536,7 @@ export class ConsultationWorkflowService {
       outbox.push(
         ...(await this.notifications.create(tx, [{ role: UserRole.PATIENT, id: c.patientId }], {
           type: NotificationType.CONSULTATION_CLOSED,
+          dedupeKey: `consultation-closed:${c.id}`,
           title: 'Consultation closed',
           body:
             to === ConsultationStatus.CLOSED_NO_ACTION
@@ -635,12 +639,14 @@ export class ConsultationWorkflowService {
       outbox.push(
         ...(await this.notifications.create(tx, [{ role: UserRole.PATIENT, id: c.patientId }], {
           type: NotificationType.CONSULTATION_AUTO_CLOSED,
+          dedupeKey: `consultation-auto-closed:${c.id}`,
           title: 'Consultation closed',
           body: `Consultation ${c.publicId} was closed because the requested test results were not received within ${this.resultsWindowDays} days.`,
           data: { consultationId: c.id, publicId: c.publicId },
         })),
         ...(await this.notifications.create(tx, [{ role: UserRole.DOCTOR, id: c.doctorId }], {
           type: NotificationType.CONSULTATION_AUTO_CLOSED,
+          dedupeKey: `consultation-auto-closed:${c.id}`,
           title: 'Consultation auto-closed',
           body: `Consultation ${c.publicId} closed automatically: no test results within ${this.resultsWindowDays} days.`,
           data: { consultationId: c.id, publicId: c.publicId },

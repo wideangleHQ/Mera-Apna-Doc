@@ -7,7 +7,7 @@ import type { RequestContext } from '../auth/auth.types';
 import { doctorDisplayName } from '../doctors/doctor.presenter';
 import { DoctorFilesService } from '../doctors/doctor-files.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { CURRENTLY_UNAVAILABLE, isAcceptingNewConsultations } from '../referrals/doctor-availability';
+import { AvailabilityFacts, CURRENTLY_UNAVAILABLE, isAcceptingNewConsultations } from '../referrals/doctor-availability';
 import { InvitationsService } from '../referrals/invitations.service';
 import { ReferralsService } from '../referrals/referrals.service';
 
@@ -66,7 +66,7 @@ export class PatientConsultationsService {
       });
     }
     return this.prisma.$transaction(async (tx) => {
-      let doctor: Pick<Doctor, 'id' | 'deletedAt' | 'serviceStatus'>;
+      let doctor: Pick<Doctor, 'id'> & AvailabilityFacts;
       let referralId: string;
       if (input.invitationCode) {
         const inv = await this.invitations.resolve(input.invitationCode, tx);
@@ -172,7 +172,7 @@ export class PatientConsultationsService {
     tx: Prisma.TransactionClient,
     patientId: string,
     args: {
-      doctor: Pick<Doctor, 'id' | 'deletedAt' | 'serviceStatus'>;
+      doctor: Pick<Doctor, 'id'> & AvailabilityFacts;
       familyMemberId: string | null;
       referralId: string | null;
       consultAgainOfId: string | null;

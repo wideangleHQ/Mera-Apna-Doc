@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
+import { requestContextMiddleware } from './common/request-context';
 import type { Env } from './config/env';
 
 export const API_PREFIX = 'api/v1';
@@ -21,8 +22,10 @@ export function configureApp(app: INestApplication): void {
   const config = app.get(ConfigService<Env, true>);
 
   (app as NestExpressApplication).set('trust proxy', 1); // correct client IPs behind one load balancer
+  // Correlation id + async request scope first, so every later log line and audit entry can carry it.
+  app.use(requestContextMiddleware({ logRequests: config.get('REQUEST_LOGGING', { infer: true }) }));
   app.use(helmet());
-  app.enableCors({ origin: config.get('CORS_ORIGINS', { infer: true }), credentials: true });
+  app.enableCors({ origin: config.get('CORS_ORIGINS', { infer: true }), credentials: true, exposedHeaders: ['X-Request-Id', 'Content-Disposition'] });
   app.setGlobalPrefix(API_PREFIX);
   app.useGlobalPipes(
     new ValidationPipe({

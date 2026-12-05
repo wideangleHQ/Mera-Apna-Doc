@@ -53,3 +53,54 @@ export const STATUS_MESSAGES: Record<PaymentStatus, string> = {
     'We are confirming your payment with the bank. This can take a few minutes — please do not pay again.',
   EXPIRED: 'This payment attempt has expired. Start a new payment to continue.',
 };
+
+/** What a source of truth says about one payment attempt (patient consultation payment or doctor billing payment). */
+export type Evidence =
+  | { kind: 'gateway'; payment: GatewayPayment }
+  | { kind: 'uncertain'; note: string } // e.g. gateway unreachable after a valid checkout signature
+  | { kind: 'expired'; note: string }; // abandoned before any gateway payment existed
+
+export interface SettlementDecision {
+  to: PaymentStatus | null;
+  review?: string;
+  note?: string;
+}
+
+/**
+ * Map evidence to a target status, validating it against what we expect for this attempt. Shared by consultation
+ * and doctor-billing settlement so both apply exactly the same order / amount / currency checks.
+ */
+export function decideSettlement(
+  expected: { status: PaymentStatus; gatewayOrderId: string | null; amountPaise: number; currency: string },
+  evidence: Evidence,
+): SettlementDecision {
+  if (evidence.kind === 'uncertain') return { to: 'UNDER_VERIFICATION', note: evidence.note };
+  if (evidence.kind === 'expired') return { to: 'EXPIRED', note: evidence.note };
+
+  const gp = evidence.payment;
+  // Evidence for another order is never applied to this attempt.
+  if (!expected.gatewayOrderId || gp.orderId !== expected.gatewayOrderId) {
+    return { to: 'UNDER_VERIFICATION', review: 'ORDER_MISMATCH', note: `gateway order ${gp.orderId ?? 'none'}` };
+  }
+  // Money that does not match what we charged must never activate anything.
+  if (gp.amountPaise !== expected.amountPaise || gp.currency !== expected.currency) {
+    return {
+      to: 'UNDER_VERIFICATION',
+      review: 'AMOUNT_MISMATCH',
+      note: `gateway ${gp.amountPaise} ${gp.currency} vs expected ${expected.amountPaise} ${expected.currency}`,
+    };
+  }
+  switch (gp.status) {
+    case 'CAPTURED':
+      return { to: 'CAPTURED' };
+    case 'AUTHORIZED':
+      return { to: 'AUTHORIZED' };
+    case 'FAILED':
+      return { to: 'FAILED' };
+    case 'REFUNDED':
+      // Refunds are not issued by this system; one appearing at the gateway needs a human.
+      return expected.status === 'CAPTURED' ? { to: null } : { to: 'UNDER_VERIFICATION', review: 'REFUNDED_AT_GATEWAY' };
+    default:
+      return { to: null }; // created / unknown: nothing decisive yet
+  }
+}

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
 import { PAYMENT_GATEWAY, PaymentGateway } from './gateway/payment-gateway';
 import { RazorpayGateway } from './gateway/razorpay.gateway';
+import { PaymentOrderRouter } from './payment-order-router';
 import { PaymentReconciliationService } from './payment-reconciliation.service';
 import { PaymentSettlementService } from './payment-settlement.service';
 import { PaymentWebhookService } from './payment-webhook.service';
@@ -33,11 +34,14 @@ import { PaymentsService } from './payments.service';
         });
       },
     },
+    PaymentOrderRouter,
     PaymentSettlementService,
     PaymentReconciliationService,
     PaymentWebhookService,
     PaymentsService,
   ],
-  exports: [PaymentReconciliationService],
+  // The gateway client and order router are shared with doctor subscription billing (Phase 10): one Razorpay
+  // integration, one webhook.
+  exports: [PaymentReconciliationService, PaymentWebhookService, PAYMENT_GATEWAY, PaymentOrderRouter],
 })
 export class PaymentsModule {}

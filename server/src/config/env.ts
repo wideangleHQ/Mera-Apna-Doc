@@ -99,6 +99,108 @@ export const envSchema = z.object({
   // An unpaid checkout order is reused for this long (double clicks, reloads); after that a fresh order is created.
   PAYMENT_ORDER_REUSE_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
 
+  // --- Notifications, email & audit (Phase 11) ---
+  // Email transport. Per DL-13 email carries only the monthly ZIP; no operational notification uses it.
+  //   none (default) — nothing is sent; queued emails are recorded as SKIPPED.
+  //   log            — development only: logs recipient (masked) + subject instead of sending.
+  // A real provider (SMTP / API) is pending the client's choice of email service (24_integrations.md).
+  EMAIL_PROVIDER: z.enum(['none', 'log']).default('none'),
+  EMAIL_FROM: z.email().optional().or(z.literal('').transform(() => undefined)),
+  EMAIL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+  // One structured access-log line per request (request id, method, path, status, duration — no bodies or PII).
+  REQUEST_LOGGING: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+
+  // --- Background jobs (Phase 12) — PostgreSQL-backed queue, safe across any number of instances ---
+  // Worker: claims and runs due jobs. Scheduler: enqueues one job per recurring slot. Either can be switched off per
+  // instance (e.g. API instances with JOBS_WORKER_ENABLED=false and a separate `npm run start:worker` process).
+  JOBS_WORKER_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  JOBS_SCHEDULER_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  // Jobs run at the same time by one worker process.
+  JOB_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(2),
+  // How often an idle worker looks for due jobs.
+  JOB_POLL_INTERVAL_MS: z.coerce.number().int().min(250).max(300_000).default(5_000),
+  // Retry backoff: base × 2^(attempt−1), capped, with jitter. Attempts per job unless the job type sets its own.
+  JOB_RETRY_BASE_SECONDS: z.coerce.number().int().min(1).max(3_600).default(30),
+  JOB_RETRY_MAX_SECONDS: z.coerce.number().int().min(1).max(86_400).default(3_600),
+  JOB_DEFAULT_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(5),
+  // Seconds a worker waits for running jobs on shutdown before leaving them to lock-expiry recovery.
+  JOB_SHUTDOWN_GRACE_SECONDS: z.coerce.number().int().min(0).max(600).default(25),
+  // Timezone for calendar schedules (the monthly report trigger). SRS leaves it unspecified; IST assumed.
+  JOBS_TIMEZONE: z
+    .string()
+    .default('Asia/Kolkata')
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'JOBS_TIMEZONE must be an IANA timezone, e.g. Asia/Kolkata'),
+  // Recurring job types to switch off on this deployment, comma-separated (e.g. "subscription.reminders").
+  JOBS_DISABLED: z
+    .string()
+    .trim()
+    .regex(/^([a-z][a-z0-9.-]+)(,[a-z][a-z0-9.-]+)*$/, 'JOBS_DISABLED must be comma-separated job types')
+    .optional()
+    .or(z.literal('').transform(() => undefined))
+    .transform((v) => (v ? v.split(',') : [])),
+  // Monthly report trigger (JOB-04 boundary; generation is Phase 14). RET-07: the 2nd of the month; time unspecified.
+  // Off until Phase 14 provides the generator.
+  MONTHLY_REPORT_TRIGGER_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  MONTHLY_REPORT_DAY: z.coerce.number().int().min(1).max(28).default(2),
+  MONTHLY_REPORT_HOUR: z.coerce.number().int().min(0).max(23).default(2),
+  // Phase 14 limits per doctor archive (the archive is built in memory: the storage interface takes whole objects).
+  MONTHLY_REPORT_MAX_BYTES: z.coerce.number().int().min(1_048_576).max(1_073_741_824).default(209_715_200),
+  MONTHLY_REPORT_MAX_DOCUMENTS: z.coerce.number().int().min(10).max(60_000).default(5_000),
+  // Days to keep COMPLETED / CANCELLED job rows. Unset = keep forever (pending OI-04 retention decision).
+  JOB_HISTORY_RETENTION_DAYS: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().min(7).max(3650).optional()),
+
+  // --- Data retention (Phase 13) — client decisions of 2026-12-05 ---
+  // Day boundary for every "N days" window (access and deletion): a window of N days after an event ends at the END
+  // of the Nth calendar day after the event's date, in this timezone (client decision: calendar days).
+  DAY_BOUNDARY_TIMEZONE: z
+    .string()
+    .default('Asia/Kolkata')
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'DAY_BOUNDARY_TIMEZONE must be an IANA timezone, e.g. Asia/Kolkata'),
+  // RET-03: patient-uploaded consultation media is deleted N calendar days after the (latest) closure.
+  // Activation approved by the client on 2026-12-05. false = nothing is deleted under RET-03.
+  RETENTION_MEDIA_DELETION_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  RETENTION_MEDIA_DELETE_AFTER_DAYS: z.coerce.number().int().min(1).max(3650).default(7),
+  // RET-04: doctor-generated documents are deleted when the patient's window (PATIENT_GENERATED_DOCUMENT_ACCESS_DAYS
+  // after generation) has ended — and never before the doctor's window after closure. Client decision 2026-12-05.
+  RETENTION_DOCTOR_DOCUMENT_DELETION_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  // RET-11: audit log entries older than this are removed (except those under a legal hold). Never below 365 days:
+  // DPDP Rules 2025 r.8(3) — logs kept at least one year. Default 3 years (limitation period for most claims).
+  AUDIT_LOG_RETENTION_DAYS: z.coerce.number().int().min(365).max(36500).default(1095),
+  // Files evaluated per scan run (the scan repeats hourly).
+  RETENTION_SCAN_BATCH: z.coerce.number().int().min(1).max(5000).default(500),
+
+  // --- Doctor subscription & billing (Phase 10) ---
+  // One-time onboarding fee in paise (BR-12): ₹2,000 = 200000. Plan prices live in the subscription_plans table.
+  ONBOARDING_FEE_PAISE: z.coerce.number().int().min(100).max(100_000_000).default(200_000),
+  // Onboarding fee due date = trial end + this many days (approved: 30, i.e. about day 60 from registration).
+  // Applies to doctors registering after a change; existing due dates are stored and never moved.
+  ONBOARDING_FEE_DUE_DAYS_AFTER_TRIAL: z.coerce.number().int().min(0).max(365).default(30),
+  // Grace period after a missed deadline before the hard pause (BR-14, SUB-05: 1 day).
+  SUBSCRIPTION_BUFFER_HOURS: z.coerce.number().int().min(0).max(24 * 30).default(24),
+  // Reminder lead times in days before a due date, e.g. "7,1". PENDING CLIENT DECISION (cadence not specified,
+  // JOB-06 / OI-08): unset = no reminders are sent.
+  SUBSCRIPTION_REMINDER_DAYS_BEFORE: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,3})(,\d{1,3})*$/, 'SUBSCRIPTION_REMINDER_DAYS_BEFORE must be comma-separated whole days, e.g. 7,1')
+    .optional()
+    .or(z.literal('').transform(() => undefined))
+    .transform((v) => (v ? [...new Set(v.split(',').map(Number))].filter((d) => d > 0).sort((a, b) => b - a) : [])),
+
   // --- Consultation lifecycle (Phase 7) ---
   // Patient documents (supporting files + test results). PENDING CLIENT DECISION (OI-13): unset = uploads disabled.
   PATIENT_DOCUMENT_ALLOWED_TYPES: optionalTypeList,
@@ -112,15 +214,15 @@ export const envSchema = z.object({
   TEST_RESULTS_WINDOW_DAYS: z.coerce.number().int().min(1).max(60).default(7),
   // How long a closed consultation stays on the doctor's dashboard and its files stay viewable to the doctor.
   DOCTOR_CLOSED_VISIBILITY_DAYS: z.coerce.number().int().min(1).max(90).default(7),
-  // In-process auto-close sweep. Disable on all but one instance if you run several.
+  // BR-19 auto-close is a recurring background job (Phase 12). false = the job is not scheduled.
   AUTO_CLOSE_JOB_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   AUTO_CLOSE_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
 
   // --- Patient document library (Phase 8) ---
   // Library uploads use PATIENT_DOCUMENT_ALLOWED_TYPES / _MAX_BYTES. Cap on active library documents per account.
   PATIENT_LIBRARY_MAX_DOCUMENTS: z.coerce.number().int().min(1).max(10_000).default(500),
-  // Days after closure a patient can still open doctor-generated documents (prescriptions, Phase 9). Starting point
-  // agreed earlier (90); confirm against the final SRS.
+  // RET-04/RET-05: a patient can open a doctor-generated document (prescription PDF) for this many calendar days
+  // after it was generated (latest issued version). Client decision 2026-12-05: the window starts at generation.
   PATIENT_GENERATED_DOCUMENT_ACCESS_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
 
   // --- Prescriptions (Phase 9) — safety defaults, PENDING CLIENT CONFIRMATION ---
@@ -165,6 +267,14 @@ function crossFieldIssues(env: Env): string[] {
       issues.push(`${prefix}_ALLOWED_TYPES: only image types are allowed`);
     }
   }
+  if (env.NODE_ENV === 'production' && env.EMAIL_PROVIDER === 'log') {
+    issues.push('EMAIL_PROVIDER: "log" is a development transport and is not allowed in production');
+  }
+  if (env.RETENTION_MEDIA_DELETE_AFTER_DAYS < env.DOCTOR_CLOSED_VISIBILITY_DAYS) {
+    issues.push('RETENTION_MEDIA_DELETE_AFTER_DAYS must be ≥ DOCTOR_CLOSED_VISIBILITY_DAYS (a doctor must never be shown a deleted file)');
+  }
+  if (env.JOB_RETRY_MAX_SECONDS < env.JOB_RETRY_BASE_SECONDS) issues.push('JOB_RETRY_MAX_SECONDS must be ≥ JOB_RETRY_BASE_SECONDS');
+  if (env.EMAIL_PROVIDER !== 'none' && !env.EMAIL_FROM) issues.push('EMAIL_FROM: required when EMAIL_PROVIDER is set');
   if (env.NODE_ENV === 'production' && env.CONTENT_CHECK_PROVIDER === 'none') {
     issues.push('CONTENT_CHECK_PROVIDER: "none" is not allowed in production — patient uploads must be content-checked (UPL-02)');
   }

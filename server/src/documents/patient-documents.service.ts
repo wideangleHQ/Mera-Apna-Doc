@@ -242,10 +242,18 @@ export class PatientDocumentsService {
     });
     if (!doc) throw documentNotFound();
     const context = doc.source === DocumentSource.DOCTOR_GENERATED ? 'DOCTOR_GENERATED' : 'PATIENT_LIBRARY';
-    const decision = evaluateDocumentAccess(context, 'PATIENT', doc.consultation, {
-      doctorAfterClosureDays: 0, // not used for the patient
-      patientGeneratedAfterClosureDays: this.generatedAccessDays,
-    });
+    // Doctor-generated: window from generation = the newest version's creation (RET-05 decision).
+    const generated = context === 'DOCTOR_GENERATED'
+      ? await this.prisma.patientDocumentVersion.findFirst({ where: { documentId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
+      : null;
+    const decision = evaluateDocumentAccess(
+      context,
+      'PATIENT',
+      doc.consultation,
+      { doctorAfterClosureDays: 0, patientGeneratedDays: this.generatedAccessDays, timeZone: this.config.get('DAY_BOUNDARY_TIMEZONE', { infer: true }) },
+      new Date(),
+      generated?.createdAt ?? null,
+    );
     if (!decision.allowed) {
       throw new ConflictException({ code: 'DOCUMENT_ACCESS_EXPIRED', message: 'This document is no longer available.' });
     }

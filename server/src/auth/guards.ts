@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Unauthor
 import { Reflector } from '@nestjs/core';
 import type { UserRole } from '@prisma/client';
 import type { Request } from 'express';
+import { AuditAction, AuditService } from '../audit/audit.service';
 import type { AuthUser } from './auth.types';
 import { IS_PUBLIC_KEY, ROLES_KEY } from './decorators';
 import { TokenService } from './token.service';
@@ -41,10 +42,13 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-/** Global guard: enforces @Roles(...) where present. */
+/** Global guard: enforces @Roles(...) where present. Refusals are audited (outcome DENIED) — signs of probing. */
 @Injectable()
 export class RolesGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly audit: AuditService,
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
     const roles = this.reflector.getAllAndOverride<UserRole[] | undefined>(ROLES_KEY, [
@@ -52,8 +56,20 @@ export class RolesGuard implements CanActivate {
       context.getClass(),
     ]);
     if (!roles || roles.length === 0) return true;
-    const user = context.switchToHttp().getRequest<Request & { user?: AuthUser }>().user;
-    if (!user || !roles.includes(user.role)) throw new ForbiddenException('You do not have access to this resource');
+    const req = context.switchToHttp().getRequest<Request & { user?: AuthUser }>();
+    const user = req.user;
+    if (!user || !roles.includes(user.role)) {
+      // Fire-and-forget: the refusal itself must not wait on, or fail because of, the audit write.
+      void this.audit.recordSafely({
+        action: AuditAction.ACCESS_DENIED,
+        actorRole: user?.role ?? null,
+        actorId: user?.id ?? null,
+        targetType: 'Route',
+        targetId: `${req.method} ${(req.route as { path?: string } | undefined)?.path ?? req.path}`.slice(0, 128),
+        metadata: { requiredRoles: roles },
+      });
+      throw new ForbiddenException('You do not have access to this resource');
+    }
     return true;
   }
 }

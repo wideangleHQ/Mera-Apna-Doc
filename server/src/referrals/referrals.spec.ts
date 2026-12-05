@@ -47,7 +47,15 @@ describe('doctor availability for new consultations', () => {
     [DoctorServiceStatus.HARD_PAUSED, null, false],
     [DoctorServiceStatus.ACTIVE, new Date(), false], // deleted
   ])('%s, deleted=%p → %p', (serviceStatus, deletedAt, expected) => {
-    expect(isAcceptingNewConsultations({ serviceStatus, deletedAt })).toBe(expected);
+    // Subscription facts in good standing (trial running), so only the stored status / deletion decide.
+    const now = Date.now();
+    const facts = {
+      trialEndsAt: new Date(now + 10 * 86_400_000),
+      onboardingDueAt: new Date(now + 40 * 86_400_000),
+      onboardingPaidAt: null,
+      planPaidThrough: null,
+    };
+    expect(isAcceptingNewConsultations({ serviceStatus, deletedAt, ...facts })).toBe(expected);
   });
 });
 
