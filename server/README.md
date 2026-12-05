@@ -22,6 +22,8 @@ SRS in the `wideangleHQ/Mera-Apna-Doc` docs repo.
 | 12 | Background jobs: queue, retries, schedules, worker | ✅ |
 | 13 | Data retention & deletion, legal holds, audit retention | ✅ |
 | 14 | Monthly per-doctor ZIP, payment ledger, delivery tracking | ✅ (trigger off until the time/timezone is approved) |
+| 15 | Verification: API contract & RBAC sweep, security suite, performance baseline, integration guide, CI | ✅ see `docs/PHASE_15_REPORT.md` |
+| 16 | Deployment readiness: liveness/readiness, draining shutdown, JSON logs, Dockerfile (API/worker/migrate), stack compose, deployment & DR runbook | ✅ repo ready — **go-live blocked** on provider decisions, see `docs/DEPLOYMENT.md` |
 
 All paths below are under `/api/v1`.
 
@@ -714,6 +716,14 @@ email resets the password and re-activates the account. Every active `OWNER` rec
 
 Interactive docs: **http://localhost:3000/api/docs** · OpenAPI JSON: `/api/docs/openapi.json` (share this with the frontend).
 
+## Deploying
+
+See **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**: readiness audit, production blockers, environments, reference
+architecture, secrets, release / migration / rollback procedure, smoke test, backups & DR, monitoring and runbooks.
+Images: `docker build -t meraapnadoc-backend server/` (API; `node dist/worker.js` for the worker) and
+`docker build --target migrate server/` (runs `prisma migrate deploy`). Health: `/api/v1/health/live`,
+`/api/v1/health/ready`.
+
 ## Run locally
 
 ```powershell
@@ -735,7 +745,31 @@ npm test            # unit tests
 npm run test:e2e    # end-to-end against meraapnadoc_test (db:dev must be running)
 ```
 
+- `test/api-contract.e2e-spec.ts` discovers **every** route from Nest metadata and proves: 401 (standard body) without /
+  with a garbage / forged token, 403 for every wrong role, the public surface equals the reviewed snapshot
+  (`test/__snapshots__`), every protected route declares `@Roles` (or is on the reviewed own-data allowlist), and the
+  OpenAPI document covers every route and leaks no secrets. A new controller is covered automatically.
+- `test/security.e2e-spec.ts` runs with rate limiting **on**: login / register / passcode throttles, webhook not
+  throttled, logout revokes immediately, forged and `alg: none` tokens, headers, CORS, mass assignment, injection-shaped
+  input, 413 / malformed bodies, page-size bounds, notification isolation, no hashes or storage keys in responses.
+- **CI:** `.github/workflows/backend-ci.yml` — install, Prisma validate/generate, TypeScript, migrations on an empty
+  Postgres 17, drift check, unit, e2e (`--ci`), build, `npm audit` (production deps, critical gate). Every step must pass.
+
+### Performance baseline
+`scripts/load-baseline.mjs` (no extra dependencies). Start the built API against the **test** database with rate
+limiting off, then run it with `LOAD_DATABASE_URL` pointing at that test database (it refuses any database whose name
+does not contain `test`, and never reads `DATABASE_URL`):
+```powershell
+$env:LOAD_DATABASE_URL = 'postgresql://mad:mad_dev_password@localhost:5433/meraapnadoc_test?schema=public'
+node scripts/load-baseline.mjs
+```
+Results from Phase 15 are in `docs/PHASE_15_REPORT.md`. Sizing note: each Argon2id hash uses 64 MiB; Node's thread pool
+runs at most 4 at once, so plan ≥ 512 MB per API instance; one instance handles ≈ 17 logins/s at the default cost.
+
 ## Frontend contract (for the frontend teammate)
+
+**Full guide (Phase 15): [`docs/API_INTEGRATION_GUIDE.md`](docs/API_INTEGRATION_GUIDE.md)** — auth, workflows, payments, errors,
+pagination, files, every endpoint with its roles, and real recorded responses. The notes below are the short version.
 
 - **Errors** always look like:
   `{ statusCode, error, message, details?, path, timestamp }`.

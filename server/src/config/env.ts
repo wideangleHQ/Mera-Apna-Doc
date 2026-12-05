@@ -109,6 +109,11 @@ export const envSchema = z.object({
   EMAIL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
   // One structured access-log line per request (request id, method, path, status, duration — no bodies or PII).
   REQUEST_LOGGING: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  // Phase 16 operations. LOG_FORMAT=json for production log shipping; LOG_LEVEL minimum level (read in app-logger.ts).
+  LOG_FORMAT: z.enum(['text', 'json']).default('text'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'log', 'debug', 'verbose']).default('log'),
+  // Seconds to keep serving (readiness = 503) after SIGTERM so the load balancer stops routing first. 0 = immediate.
+  SHUTDOWN_DRAIN_SECONDS: z.coerce.number().int().min(0).max(120).default(0),
 
   // --- Background jobs (Phase 12) — PostgreSQL-backed queue, safe across any number of instances ---
   // Worker: claims and runs due jobs. Scheduler: enqueues one job per recurring slot. Either can be switched off per
@@ -266,6 +271,12 @@ function crossFieldIssues(env: Env): string[] {
     if (prefix !== 'PATIENT_DOCUMENT' && types?.some((t) => !isImageType(t))) {
       issues.push(`${prefix}_ALLOWED_TYPES: only image types are allowed`);
     }
+  }
+  // Phase 15 hardening: production must keep rate limiting on and allow only exact https origins.
+  if (env.NODE_ENV === 'production') {
+    if (!env.RATE_LIMIT_ENABLED) issues.push('RATE_LIMIT_ENABLED: must be true in production (login and passcode brute-force protection)');
+    const bad = env.CORS_ORIGINS.filter((o) => !/^https:\/\/[^/*\s]+$/.test(o));
+    if (bad.length) issues.push(`CORS_ORIGINS: production allows only exact https origins (got ${bad.join(', ')})`);
   }
   if (env.NODE_ENV === 'production' && env.EMAIL_PROVIDER === 'log') {
     issues.push('EMAIL_PROVIDER: "log" is a development transport and is not allowed in production');

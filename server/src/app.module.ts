@@ -12,6 +12,7 @@ import { Env, validateEnv } from './config/env';
 import { DoctorFilesModule } from './doctors/doctor-files.module';
 import { FileStorageModule } from './file-storage/file-storage.module';
 import { HealthController } from './health/health.controller';
+import { LifecycleService } from './health/lifecycle.service';
 import { NmcModule } from './nmc/nmc.module';
 import { PatientsModule } from './patients/patients.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -66,6 +67,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
     { provide: APP_GUARD, useExisting: JwtAuthGuard },
     { provide: APP_GUARD, useExisting: RolesGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    LifecycleService,
   ],
 })
 export class AppModule {}

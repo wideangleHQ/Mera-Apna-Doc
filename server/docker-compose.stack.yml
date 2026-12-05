@@ -1,0 +1,73 @@
+# Full stack rehearsal (staging-like, on one machine): Postgres + migrations + API + worker, all from the production
+# image. NOT for production (production uses a managed database and object storage — see docs/DEPLOYMENT.md).
+#
+#   docker compose -f docker-compose.stack.yml --env-file .env.stack up --build
+#
+# .env.stack (never commit it) must provide at least: JWT_ACCESS_SECRET, FIELD_ENCRYPTION_KEY, PATIENT_APP_URL,
+# CORS_ORIGINS, and Razorpay TEST keys if you want payments. NODE_ENV stays "staging" here because the only storage
+# provider available today is "local", which production refuses.
+name: meraapnadoc-stack
+
+x-app: &app
+  build: { context: ., target: runtime }
+  image: meraapnadoc-backend:local
+  env_file: [.env.stack]
+  environment: &app-env
+    NODE_ENV: staging
+    DATABASE_URL: postgresql://mad:${STACK_DB_PASSWORD:-stack_only_password}@db:5432/meraapnadoc?schema=public
+    STORAGE_PROVIDER: local
+    STORAGE_LOCAL_DIR: /app/storage
+    LOG_FORMAT: json
+    SHUTDOWN_DRAIN_SECONDS: '5'
+  volumes: [files:/app/storage]
+  depends_on:
+    db: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: mad
+      POSTGRES_PASSWORD: ${STACK_DB_PASSWORD:-stack_only_password}
+      POSTGRES_DB: meraapnadoc
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mad -d meraapnadoc']
+      interval: 5s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: migrate }
+    environment:
+      DATABASE_URL: postgresql://mad:${STACK_DB_PASSWORD:-stack_only_password}@db:5432/meraapnadoc?schema=public
+    depends_on:
+      db: { condition: service_healthy }
+    restart: 'no'
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      JOBS_WORKER_ENABLED: 'false'
+      JOBS_SCHEDULER_ENABLED: 'true'
+    ports: ['3000:3000']
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/v1/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    <<: *app
+    command: ['node', 'dist/worker.js']
+    environment:
+      <<: *app-env
+      JOBS_WORKER_ENABLED: 'true'
+      JOBS_SCHEDULER_ENABLED: 'false'
+
+volumes:
+  pgdata:
+  files:

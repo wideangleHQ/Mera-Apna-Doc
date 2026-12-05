@@ -22,7 +22,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let details: unknown;
     let code: string | undefined;
 
-    if (exception instanceof HttpException) {
+    const parserStatus = bodyParserStatus(exception) ?? (isWrappedJsonSyntaxError(exception) ? HttpStatus.BAD_REQUEST : null);
+    if (parserStatus) {
+      // express body-parser failures (raw or wrapped by Nest): too large → 413, unreadable/malformed → 400.
+      // Never echo the parser's own message (it quotes the request body and parser internals).
+      status = parserStatus;
+      code = status === HttpStatus.PAYLOAD_TOO_LARGE ? 'BODY_TOO_LARGE' : 'MALFORMED_BODY';
+      message = status === HttpStatus.PAYLOAD_TOO_LARGE ? 'The request body is too large.' : 'The request body could not be read.';
+    } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const body = exception.getResponse();
       if (typeof body === 'string') {
@@ -62,6 +69,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
     });
   }
+}
+
+/** The HTTP status of a body-parser failure (entity.too.large, entity.parse.failed, …), or null. Never 5xx. */
+function bodyParserStatus(err: unknown): number | null {
+  const e = err as { type?: unknown; status?: unknown; expose?: unknown } | null;
+  if (!e || typeof e.type !== 'string' || !e.type.startsWith('entity.') && e.type !== 'charset.unsupported' && e.type !== 'encoding.unsupported') return null;
+  return typeof e.status === 'number' && e.status >= 400 && e.status < 500 ? e.status : HttpStatus.BAD_REQUEST;
+}
+
+/**
+ * Nest's RoutesResolver.mapExternalException turns the JSON parser's SyntaxError into a plain BadRequestException that
+ * carries the parser's message (which quotes the body). Recognise exactly that origin so we can answer generically.
+ */
+function isWrappedJsonSyntaxError(err: unknown): boolean {
+  return err instanceof HttpException && err.getStatus() === HttpStatus.BAD_REQUEST && /mapExternalException/.test(String(err.stack));
 }
 
 /** Connection-level database failures (not query bugs): unreachable, timed out, pool exhausted. */

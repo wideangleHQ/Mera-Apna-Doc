@@ -1,0 +1,19 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`API contract & access control (e2e) public surface is exactly the reviewed list 1`] = `
+[
+  "GET /api/v1/health",
+  "GET /api/v1/health/live",
+  "GET /api/v1/health/ready",
+  "GET /api/v1/invitations/:code",
+  "GET /api/v1/invitations/:code/doctor-photo",
+  "GET /api/v1/referrals/:code",
+  "GET /api/v1/referrals/:code/doctor-photo",
+  "POST /api/v1/auth/doctor/login",
+  "POST /api/v1/auth/doctor/register",
+  "POST /api/v1/auth/patient/login",
+  "POST /api/v1/auth/refresh",
+  "POST /api/v1/auth/staff/login",
+  "POST /api/v1/payments/webhooks/razorpay",
+]
+`;

@@ -7,3 +7,6 @@ coverage/
 .test-db/
 *.log
 storage/
+.env.*
+!.env.example
+*.local.md
