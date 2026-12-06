@@ -6,6 +6,12 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "3077", "--bind", "127.0.0.1", "-d", "docs/book"],
       "port": 3077
+    },
+    {
+      "name": "client",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "client", "run", "dev", "--", "-p", "3100"],
+      "port": 3100
     }
   ]
 }
