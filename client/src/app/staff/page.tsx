@@ -35,14 +35,14 @@ function Review({ doctor }: { doctor: Doctor }) {
       ]} />
       <div className="mt-3 space-y-3">
         <Textarea label="Rejection reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)}
-          hint="Required to reject. Rejection deletes the doctor's account." />
+          hint="Required to reject: at least 10 characters, shown to the doctor. Rejection deletes the doctor's account." />
         <Pending id="OI-05">How the reason reaches the doctor after the account is deleted is not decided.</Pending>
         {action.error && <Alert tone="error" title={action.error} />}
         <div className="flex flex-wrap gap-2">
           <Button pending={action.pending} onClick={() => action.run(() => api.recordNmcResult(doctor.id, "VERIFIED"))}>
             Mark verified
           </Button>
-          <Button variant="danger" disabled={action.pending || !reason.trim()}
+          <Button variant="danger" disabled={action.pending || reason.trim().length < 10}
             onClick={() => action.run(() => api.recordNmcResult(doctor.id, "REJECTED", reason.trim()))}>
             Reject and delete account
           </Button>

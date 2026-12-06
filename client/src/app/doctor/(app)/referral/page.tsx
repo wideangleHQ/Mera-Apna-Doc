@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Invitations } from "@/components/invitations";
 import { QueryView } from "@/components/interactive";
 import { Alert, Button, Card, PageHeader, Pending, buttonClass } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -29,6 +30,7 @@ function Share({ doctor }: { doctor: Doctor }) {
       {!acceptsNewConsultations(doctor.service) && (
         <div className="@4xl:col-span-2"><Alert tone="warning" title="Patients currently see “Currently Unavailable” when they open this link." /></div>
       )}
+      <Invitations />
       <Card title="Your link">
         <p className="rounded-xl bg-surface-2 p-3 font-mono text-sm break-all">{link}</p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -46,6 +48,13 @@ function Share({ doctor }: { doctor: Doctor }) {
         <p role="status" className="mt-2 text-sm text-muted">{copied}</p>
         <p className="mt-2 text-sm"><span className="text-muted">Message:</span> {message}</p>
         <div className="mt-2"><Pending id="OI-16">The final WhatsApp message wording has not been supplied.</Pending></div>
+        {api.createInvitation && (
+          <div className="mt-2">
+            <Alert title="Patients sign in with a personal invitation">
+              This link shows your profile. To consult you, a patient needs the personal link you create under Invite a patient.
+            </Alert>
+          </div>
+        )}
       </Card>
       <Card title="Invitation languages">
         <fieldset disabled={action.pending}>

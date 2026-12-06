@@ -5,7 +5,8 @@ import { useState } from "react";
 import { StartConsultation, StatusBadge, Steps, TestList, Versions } from "@/components/consultation";
 import { FilePicker } from "@/components/file-picker";
 import { QueryView } from "@/components/interactive";
-import { Alert, BackLink, Button, Card, Details, Input, LinkButton, PageHeader, Pending, Select, Textarea } from "@/components/ui";
+import { CaseFiles } from "@/components/case-files";
+import { Alert, BackLink, Button, Card, Details, LinkButton, PageHeader, Pending, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAction, useDraft, useQuery, useUnsavedWarning } from "@/lib/hooks";
 import { LANGUAGES, date, isClosed } from "@/lib/rules";
@@ -51,9 +52,11 @@ function Detail({ c, language }: { c: ConsultationView; language: string }) {
           <Details className="grid-cols-1" items={[
             ["Problem", c.problem],
             ["Symptoms", c.symptoms],
-            ["Files", closed ? "Uploaded files are no longer available after a consultation closes."
-              : c.files.length ? c.files.map((f) => f.name).join(", ") : "None"],
           ]} />
+          <div className="mt-3">
+            {closed ? <p className="text-sm text-muted">Uploaded files are no longer available after a consultation closes.</p>
+              : <CaseFiles c={c} as="patient" />}
+          </div>
         </Card>
       )}
       {c.status === "ACTIVE" && c.submittedAt && c.versions.length === 0 && (
@@ -71,51 +74,24 @@ function Detail({ c, language }: { c: ConsultationView; language: string }) {
 
 function Submission({ id }: { id: string }) {
   const action = useAction();
-  const adding = useAction();
-  const family = useQuery("family", api.listFamily);
-  const [draft, set, clear] = useDraft(`case-${id}`, { person: "", problem: "", symptoms: "" });
+  const [draft, set, clear] = useDraft(`case-${id}`, { problem: "", symptoms: "" });
   const [files, setFiles] = useState<FileMeta[]>([]);
-  const [member, setMember] = useState({ name: "", details: "" });
   const [tried, setTried] = useState(false);
   useUnsavedWarning(files.length > 0 || !!draft.problem || !!draft.symptoms);
-  const isNew = draft.person === "new";
 
   return (
     <Card title="Tell your doctor">
       <form noValidate className="space-y-4" onSubmit={async (e) => {
         e.preventDefault();
         setTried(true);
-        if (isNew || !draft.problem.trim() || !draft.symptoms.trim()) return;
+        if (!draft.problem.trim() || !draft.symptoms.trim()) return;
         const ok = await action.run(() => api.submitCase(id, {
-          familyMemberId: draft.person || undefined,
           problem: draft.problem.trim(),
           symptoms: draft.symptoms.trim(),
           files,
         }));
         if (ok) clear();
       }}>
-        <Select label="Who is this consultation for?" value={draft.person} onChange={(e) => set({ person: e.target.value })}
-          error={tried && isNew ? "Add the family member first, or choose someone else." : undefined}>
-          <option value="">Myself</option>
-          {family.data?.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-          <option value="new">Add a family member…</option>
-        </Select>
-        {isNew && (
-          <div className="space-y-3 rounded-xl bg-surface-2 p-3">
-            <Input label="Family member's name" value={member.name} onChange={(e) => setMember({ ...member, name: e.target.value })} />
-            <Input label="Basic details" hint="For example relationship and age." value={member.details}
-              onChange={(e) => setMember({ ...member, details: e.target.value })} />
-            {adding.error && <Alert tone="error" title={adding.error} />}
-            <Button variant="secondary" pending={adding.pending} disabled={!member.name.trim()}
-              onClick={() => adding.run(async () => {
-                const added = await api.addFamilyMember(member.name.trim(), member.details.trim());
-                set({ person: added.id });
-                setMember({ name: "", details: "" });
-              })}>
-              Add and select
-            </Button>
-          </div>
-        )}
         <Textarea label="Problem" rows={3} value={draft.problem} onChange={(e) => set({ problem: e.target.value })}
           error={tried && !draft.problem.trim() ? "Describe the problem." : undefined} />
         <Textarea label="Symptoms" value={draft.symptoms} onChange={(e) => set({ symptoms: e.target.value })}
@@ -179,16 +155,17 @@ function Prescription({ c, language }: { c: ConsultationView; language: string }
     <Card title="Prescription" actions={
       <div className="flex flex-wrap gap-2">
         {/* A4 prescriptions have their own print button. */}
-        {!c.versions.at(-1)?.snapshot && (
+        {!c.versions.at(-1)?.snapshot && !api.openPrescriptionPdf && (
           <Button variant="secondary" onClick={() => window.print()}>Download / print</Button>
         )}
         <Button variant="secondary" onClick={share}>Share</Button>
       </div>
     }>
       <p role="status" className="text-sm text-muted">{status}</p>
-      <Versions versions={c.versions} printable />
+      <Versions versions={c.versions} printable
+        onPdf={api.openPrescriptionPdf && ((v) => api.openPrescriptionPdf!(c.id, v, "patient"))} />
       <div className="mt-3 space-y-2">
-        {language !== "en" && !c.versions.at(-1)?.snapshot && (
+        {language !== "en" && !c.versions.at(-1)?.snapshot && !api.openPrescriptionPdf && (
           <Pending id="OI-11">
             The {LANGUAGES[language]} copy is not available yet; how it is produced is not decided.
           </Pending>

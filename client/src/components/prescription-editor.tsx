@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, usingBackend } from "@/lib/api";
 import { useAction, useDraft, useQuery, useUnsavedWarning } from "@/lib/hooks";
 import { buildSnapshot, emptyRx } from "@/lib/rx/format";
 import { MEDICINE_MASTER, byCategory } from "@/lib/rx/masters";
@@ -104,11 +104,26 @@ function Editor({ c, doctor, templates }: { c: ConsultationView; doctor: Doctor;
     : [];
   const empty = !rx.medicines.length && !form.prescription.trim();
   const invalid = rx.medicines.some(problem);
+  // Backend rule (PRESCRIPTION_REQUIRES_NMC_VERIFIED / _SIGNATURE): issuing needs both. Drafts are always allowed.
+  const blockers = usingBackend ? [
+    doctor.nmc !== "VERIFIED" && "your NMC registration is verified",
+    !doctor.signatureName && "you upload your signature in Account",
+  ].filter(Boolean) as string[] : [];
 
   return (
     <Card title={last ? "Revise prescription" : "Prescription"}>
       <div className="@container space-y-4">
         <p className="text-sm text-muted">Write in English. The patient receives English and their saved language.</p>
+        {usingBackend && (
+          <p className="text-sm text-muted">
+            The server creates the PDF the patient receives, with your registered details. The letterhead below is used for the preview.
+          </p>
+        )}
+        {blockers.length > 0 && (
+          <Alert tone="warning" title="You can save drafts, but not send yet">
+            Prescriptions can be sent once {blockers.join(" and ")}.
+          </Alert>
+        )}
         {templates.length === 0 ? (
           <Alert tone="warning" title="You have not saved a letterhead yet.">
             <LinkButton variant="ghost" href="/doctor/account/prescription">Set up your letterhead</LinkButton>
@@ -213,7 +228,7 @@ function Editor({ c, doctor, templates }: { c: ConsultationView; doctor: Doctor;
         {tried && invalid && <Alert tone="error" title="Complete the highlighted medicines before sending." />}
         {status && <Alert tone="success" title={status} />}
         <div className="flex flex-wrap gap-2">
-          <Button pending={action.pending} disabled={empty} onClick={() => {
+          <Button pending={action.pending} disabled={empty || blockers.length > 0} onClick={() => {
             setTried(true);
             if (!invalid) persist(() => api.sendPrescription(c.id, content), "Prescription sent to the patient.");
           }}>

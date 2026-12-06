@@ -149,7 +149,7 @@ export const mockApi: Api = {
       db.doctors.push({
         id, mobile, name: name.slice(4), department: input.department, email: input.email,
         registrationNumber: input.registrationNumber, registrationAuthority: input.registrationAuthority,
-        photoName: input.photoName, signatureName: input.signatureName, nmc: "PENDING", service: "TRIAL",
+        photoName: input.photo?.name, signatureName: input.signature?.name, nmc: "PENDING", service: "TRIAL",
         trialEndsAt: new Date(Date.now() + TRIAL_DAYS * DAY).toISOString(), onboardingPaid: false,
         hasBank: !!input.bank, code: uid().toUpperCase(), languages: ["en"],
       });
@@ -283,9 +283,10 @@ export const mockApi: Api = {
   setPatientName: (name) =>
     mutate((db) => void (patientMe(db).name = name.trim() || fail("Enter your name."))),
   listFamily: () => query((db) => db.family.filter((f) => f.patientId === patientMe(db).id)),
-  addFamilyMember: (name, details) =>
+  addFamilyMember: (input) =>
     mutate((db) => {
-      const member = { id: uid(), patientId: patientMe(db).id, name, details };
+      if (!input.name.trim()) fail("Enter the family member's name.");
+      const member = { ...input, name: input.name.trim(), id: uid(), patientId: patientMe(db).id };
       db.family.push(member);
       return member;
     }),
@@ -296,18 +297,19 @@ export const mockApi: Api = {
       return db.consultations.filter((c) => c.patientId === id).map((c) => view(db, c));
     }),
 
-  startConsultation: (code) =>
+  startConsultation: (code, familyMemberId) =>
     mutate((db) => {
       const d = byCode(db, code);
       const patient = patientMe(db);
       if (!acceptsNewConsultations(d.service)) fail("Currently Unavailable");
       const unpaid = db.consultations.find(
-        (c) => c.doctorId === d.id && c.patientId === patient.id && c.status === "NOT_ACTIVATED",
+        (c) => c.doctorId === d.id && c.patientId === patient.id && c.status === "NOT_ACTIVATED" &&
+          c.familyMemberId === familyMemberId,
       );
       if (unpaid) return unpaid.id;
       const id = uid();
       db.consultations.unshift({
-        id, doctorId: d.id, patientId: patient.id, status: "NOT_ACTIVATED", createdAt: now(),
+        id, doctorId: d.id, patientId: patient.id, familyMemberId, status: "NOT_ACTIVATED", createdAt: now(),
         files: [], tests: [], versions: [],
       });
       return id;
@@ -333,7 +335,7 @@ export const mockApi: Api = {
       const c = own(db, id, "patient");
       if (c.status !== "ACTIVE" || c.submittedAt) fail("This consultation cannot accept a submission now.");
       Object.assign(c, {
-        familyMemberId: input.familyMemberId, problem: input.problem, symptoms: input.symptoms,
+        problem: input.problem, symptoms: input.symptoms,
         submittedAt: now(), files: toFiles(input.files),
       });
     }),

@@ -52,7 +52,7 @@ export function seed(): MockDb {
       id: "tpl-demo", isDefault: true, name: "Demo clinic", qualifications: "Demo qualification", clinicName: "Demo Clinic",
       address: "Demo address", footerText: "Demonstration data only",
     }],
-    family: [{ id: "f1", patientId: "p1", name: "Meena Kumar", details: "Mother, 62" }],
+    family: [{ id: "f1", patientId: "p1", name: "Meena Kumar", relationship: "PARENT", dateOfBirth: "1964-03-02", gender: "FEMALE" }],
     consultations: [
       {
         ...base, id: "c1", publicId: "MAD-7K2QD", status: "ACTIVE", createdAt: at(-1), submittedAt: at(-1),

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { QueryView } from "@/components/interactive";
 import { Alert, Badge, Button, Card, Metric, PageHeader, Pending } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, usingBackend } from "@/lib/api";
 import { useAction, useQuery } from "@/lib/hooks";
 import { DAY, ONBOARDING_FEE, PLANS, TRIAL_DAYS, acceptsNewConsultations, date, rupees } from "@/lib/rules";
 import type { Doctor, PlanId, ServiceStatus } from "@/lib/types";
@@ -32,8 +32,8 @@ function Billing({ doctor }: { doctor: Doctor }) {
     setPaid("");
     if (await action.run(() => api.payDoctorDue(item))) setPaid(done);
   };
-  // Due 30 days after the free trial ends (BR-12).
-  const onboardingDue = new Date(Date.parse(doctor.trialEndsAt) + TRIAL_DAYS * DAY).toISOString();
+  // Due 30 days after the free trial ends (BR-12); the backend supplies the date.
+  const onboardingDue = doctor.onboardingDueAt ?? new Date(Date.parse(doctor.trialEndsAt) + TRIAL_DAYS * DAY).toISOString();
 
   return (
     <>
@@ -85,7 +85,9 @@ function Billing({ doctor }: { doctor: Doctor }) {
         <p className="mt-3 text-sm text-muted">A missed renewal gives a 1-day buffer, then new consultations pause.</p>
         <div className="mt-3 space-y-2">
           <Pending id="OI-01">When a recurring plan starts is not decided.</Pending>
-          <Pending id="OI-07">The payment gateway for doctor fees is not decided, so payments here are simulated.</Pending>
+          {usingBackend
+            ? <p className="text-sm text-muted">Payments open in Razorpay&apos;s secure window and count once Razorpay confirms them.</p>
+            : <Pending id="OI-07">The payment gateway for doctor fees is not decided, so payments here are simulated.</Pending>}
         </div>
       </Card>
     </>

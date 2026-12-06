@@ -67,7 +67,12 @@ export default function Dashboard() {
               <Link className="font-semibold text-accent underline" href="/doctor/subscription">Pay dues</Link>
             </Alert>
           )}
-          {!doctor.hasBank && (
+          {api.uploadDoctorFile && !doctor.signatureName && (
+            <Alert tone="warning" title="Upload your signature">
+              <Link className="font-semibold text-accent underline" href="/doctor/account">Add it in Account</Link>. You need it to send prescriptions.
+            </Alert>
+          )}
+          {!doctor.hasBank && api.saveBankDetails && (
             <Alert title="Add your bank details">
               <Link className="font-semibold text-accent underline" href="/doctor/account">Add them in Account</Link>. This is a reminder only.
             </Alert>

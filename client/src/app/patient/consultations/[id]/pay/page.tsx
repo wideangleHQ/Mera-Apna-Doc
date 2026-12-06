@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { Steps } from "@/components/consultation";
 import { QueryView } from "@/components/interactive";
 import { Alert, Button, Card, LinkButton, PageHeader, Pending } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, usingBackend } from "@/lib/api";
 import { useAction, useQuery } from "@/lib/hooks";
 import { CONSULTATION_FEE, PAYMENT_LABEL, rupees } from "@/lib/rules";
 import type { ConsultationView } from "@/lib/types";
@@ -79,7 +79,9 @@ function Payment({ c }: { c: ConsultationView }) {
           </Button>
         )}
         <p className="text-sm text-muted">
-          Payment is handled by Razorpay. This preview does not open it and takes no money.
+          {usingBackend
+            ? "Payment opens in Razorpay's secure window. Your consultation activates once the payment is confirmed."
+            : "Payment is handled by Razorpay. This preview does not open it and takes no money."}
         </p>
       </div>
     </Card>

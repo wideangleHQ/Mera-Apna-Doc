@@ -1,5 +1,7 @@
 // Confirmed business rules, in one place. Pure functions only.
-import type { Consultation, ConsultationStatus, FileMeta, PaymentState, PlanId, ServiceStatus } from "./types";
+import type {
+  Consultation, ConsultationStatus, FileMeta, Gender, PaymentState, PlanId, Relationship, ServiceStatus,
+} from "./types";
 
 export const CONSULTATION_FEE = 101; // BR-04
 export const ONBOARDING_FEE = 2000; // BR-12
@@ -57,11 +59,31 @@ export const testWindowExpired = (c: Pick<Consultation, "status" | "tests">, now
 };
 
 /** UPL-01/04: judged per file. The approved format list is pending (OI-13); images and PDF are a placeholder. */
+/** Matches the backend upload policy: JPG, PNG, WebP or PDF, up to 10 MB (PATIENT_DOCUMENT_MAX_BYTES). */
+export const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+export const UPLOAD_ACCEPT = UPLOAD_TYPES.join(",");
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 export function rejectReason(file: FileMeta): string | null {
   if (file.type.startsWith("video/")) return "Video upload is not allowed.";
-  if (!file.type.startsWith("image/") && file.type !== "application/pdf") return "Only images and PDF documents are accepted.";
+  if (!UPLOAD_TYPES.includes(file.type)) return "Only JPG, PNG or WebP images and PDF documents are accepted.";
+  if (file.size > MAX_UPLOAD_BYTES) return "The file is larger than 10 MB.";
+  if (file.size === 0) return "The file is empty.";
   return null;
 }
+
+/** Doctor photo and signature: images only (backend DOCTOR_PHOTO / DOCTOR_SIGNATURE policy). */
+export const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
+
+/** Backend password rule: 8–128 characters with at least one letter and one number. */
+export const passwordProblem = (pw: string) =>
+  /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/.test(pw) ? null : "Use 8–128 characters with at least one letter and one number.";
+
+export const RELATIONSHIP_LABEL: Record<Relationship, string> = {
+  SPOUSE: "Spouse", CHILD: "Child", PARENT: "Parent", SIBLING: "Sibling",
+  GRANDPARENT: "Grandparent", GRANDCHILD: "Grandchild", OTHER: "Other",
+};
+export const GENDER_LABEL: Record<Gender, string> = { FEMALE: "Female", MALE: "Male", OTHER: "Other" };
 
 export const normaliseMobile = (v: string) => v.replace(/[\s-]/g, "").replace(/^(\+91|0)(?=\d{10}$)/, "");
 export const isMobile = (v: string) => /^[6-9]\d{9}$/.test(normaliseMobile(v));

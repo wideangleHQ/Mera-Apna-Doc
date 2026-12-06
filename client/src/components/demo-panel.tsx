@@ -2,6 +2,7 @@
 
 // Remove this component from the root layout when the real backend is connected.
 import { useState } from "react";
+import { usingBackend } from "@/lib/api";
 import { demo } from "@/lib/api/mock";
 import { useIsClient } from "@/lib/hooks";
 import { PAYMENT_LABEL } from "@/lib/rules";
@@ -13,7 +14,7 @@ export function DemoPanel() {
   const [open, setOpen] = useState(false);
   const [, setTick] = useState(0);
   const refresh = () => setTick((t) => t + 1);
-  if (!isClient) return null;
+  if (!isClient || usingBackend) return null;
   const state = open ? demo.get() : undefined;
 
   return (

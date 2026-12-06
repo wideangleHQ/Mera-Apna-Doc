@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { QueryView } from "@/components/interactive";
-import { Alert, Button, Card, Input, PageHeader, Pending } from "@/components/ui";
+import { Alert, Button, Card, Input, PageHeader, Pending, Select } from "@/components/ui";
 import { useState } from "react";
 import { ThemeToggle } from "@/components/theme";
 import { api } from "@/lib/api";
 import { useAction, useQuery } from "@/lib/hooks";
 import { findLanguage } from "@/lib/rx/format";
+import { LANGUAGE_MASTER } from "@/lib/rx/masters";
 
 export default function Settings() {
   const router = useRouter();
@@ -22,13 +23,17 @@ export default function Settings() {
             <div className="space-y-3">
               <p className="text-sm"><span className="text-muted">Mobile number:</span> {patient.mobile}</p>
               <NameForm key={patient.name} saved={patient.name ?? ""} />
-              <p className="text-sm">
-                <span className="text-muted">Your language:</span>{" "}
-                <span lang={patient.language}>{findLanguage(patient.language).nativeLanguageName}</span>
-              </p>
-              <p className="text-xs text-muted">
-                Your prescriptions use this language. It was chosen when your profile was created and cannot be changed.
-              </p>
+              {api.setPatientLanguage ? <LanguageForm key={patient.language} saved={patient.language} /> : (
+                <>
+                  <p className="text-sm">
+                    <span className="text-muted">Your language:</span>{" "}
+                    <span lang={patient.language}>{findLanguage(patient.language).nativeLanguageName}</span>
+                  </p>
+                  <p className="text-xs text-muted">
+                    Your prescriptions use this language. It was chosen when your profile was created and cannot be changed.
+                  </p>
+                </>
+              )}
               <Pending id="OI-11, OI-16">App screens are shown in English until translations are approved.</Pending>
             </div>
           </Card>
@@ -42,6 +47,24 @@ export default function Settings() {
         Sign out
       </Button>
     </>
+  );
+}
+
+function LanguageForm({ saved }: { saved: string }) {
+  const action = useAction();
+  const [language, setLanguage] = useState(saved);
+  return (
+    <form className="space-y-2" onSubmit={(e) => {
+      e.preventDefault();
+      action.run(() => api.setPatientLanguage!(language));
+    }}>
+      <Select label="Your language" value={language} onChange={(e) => setLanguage(e.target.value)}
+        hint="New prescriptions are also given in this language. Prescriptions already sent do not change.">
+        {LANGUAGE_MASTER.map((l) => <option key={l.languageCode} value={l.languageCode}>{l.nativeLanguageName}</option>)}
+      </Select>
+      {action.error && <Alert tone="error" title={action.error} />}
+      <Button type="submit" variant="secondary" pending={action.pending} disabled={language === saved}>Save language</Button>
+    </form>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { api } from "@/lib/api";
-import { rejectReason } from "@/lib/rules";
+import { UPLOAD_ACCEPT, rejectReason } from "@/lib/rules";
 import type { FileMeta } from "@/lib/types";
 import { Modal } from "./interactive";
 import { Alert, Button, Pending } from "./ui";
@@ -19,8 +19,8 @@ export function FilePicker({ files, onChange }: { files: FileMeta[]; onChange: (
     setRejected([]);
     const accepted: FileMeta[] = [];
     const held: FileMeta[] = [];
-    for (const { name, size, type } of list) {
-      const file = { name, size, type };
+    for (const file of list) {
+      const { name } = file;
       const reason = rejectReason(file);
       if (reason) {
         setRejected((r) => [...r, `${name}: ${reason}`]);
@@ -47,7 +47,7 @@ export function FilePicker({ files, onChange }: { files: FileMeta[]; onChange: (
   return (
     <div className="space-y-2">
       <label htmlFor={id} className="block text-sm font-medium">Reports and images</label>
-      <input id={id} type="file" multiple accept="image/*,application/pdf" disabled={checking || flagged.length > 0}
+      <input id={id} type="file" multiple accept={UPLOAD_ACCEPT} disabled={checking || flagged.length > 0}
         className="block w-full min-w-0 text-sm file:mr-3 file:min-h-11 file:rounded-xl file:border file:border-line-strong file:bg-surface file:px-4 file:font-semibold file:text-ink"
         onChange={(e) => {
           void add(Array.from(e.target.files ?? []));
@@ -69,7 +69,8 @@ export function FilePicker({ files, onChange }: { files: FileMeta[]; onChange: (
           ))}
         </ul>
       )}
-      <Pending id="OI-13">Allowed formats and size limits are not final. Images and PDF are accepted for now; video is not allowed.</Pending>
+      <p className="text-sm text-muted">JPG, PNG or WebP images and PDF documents, up to 10 MB each. Video is not allowed.</p>
+      <Pending id="OI-13">Allowed formats and size limits are not final.</Pending>
       <Modal open={flagged.length > 0} title="Is this file medically relevant?" onClose={() => flagged.length && answer(false)}>
         <p><strong>{flagged[0]?.name}</strong> was flagged by the automated check. Add it only if it is a medical image your doctor needs to see.</p>
         <div className="flex flex-wrap gap-2">

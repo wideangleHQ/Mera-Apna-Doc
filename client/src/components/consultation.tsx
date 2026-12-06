@@ -18,7 +18,12 @@ export const StatusBadge = ({ status }: { status: ConsultationStatus }) => (
   </Badge>
 );
 
-export function Versions({ versions, printable }: { versions: PrescriptionVersion[]; printable?: boolean }) {
+export function Versions({ versions, printable, onPdf }: {
+  versions: PrescriptionVersion[]; printable?: boolean;
+  /** Backend: open the server-generated PDF of a version (the authoritative copy). */
+  onPdf?: (version: number) => Promise<void>;
+}) {
+  const pdf = useAction();
   return (
     <ol className="space-y-3">
       {[...versions].reverse().map((v, i) => (
@@ -47,8 +52,14 @@ export function Versions({ versions, printable }: { versions: PrescriptionVersio
             )}
           </dl>
           {v.snapshot && <IssuedDocument snapshot={v.snapshot} initiallyOpen={!!printable && i === 0} />}
+          {onPdf && (
+            <Button variant="secondary" className="mt-3" pending={pdf.pending} onClick={() => pdf.run(() => onPdf(v.version))}>
+              Open PDF
+            </Button>
+          )}
         </li>
       ))}
+      {pdf.error && <li><Alert tone="error" title={pdf.error} /></li>}
     </ol>
   );
 }
@@ -74,6 +85,7 @@ export function TestList({ tests }: { tests: TestRequest[] }) {
             <p className="whitespace-pre-wrap">{t.tests}</p>
             <p className="mt-1 text-muted tabular-nums">
               Requested {date(t.requestedAt)} · {t.resultsAt ? `Results received ${date(t.resultsAt)}` : `Upload by ${date(t.dueAt)}`}
+              {t.status === "REVIEWED" && " · Reviewed by the doctor"}
             </p>
           </li>
         ))}

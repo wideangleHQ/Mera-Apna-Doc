@@ -35,6 +35,8 @@ export interface Doctor {
   signatureName?: string;
   code: string;
   languages: string[];
+  /** From the backend; the mock derives it from the trial end. */
+  onboardingDueAt?: string;
 }
 
 /** All a patient may see of a doctor (PRO-04, PRO-05). */
@@ -43,6 +45,10 @@ export interface DoctorCard {
   code: string;
   accepting: boolean;
   languages: string[];
+  /** Backend: true for a personal invitation link (/i/…), which signs the patient in; false for the general referral link. */
+  viaInvitation?: boolean;
+  /** Backend invitations: the first name the doctor entered for the patient. */
+  patientFirstName?: string;
 }
 
 export interface Patient {
@@ -53,11 +59,23 @@ export interface Patient {
   language: string;
 }
 
+export type Relationship = "SPOUSE" | "CHILD" | "PARENT" | "SIBLING" | "GRANDPARENT" | "GRANDCHILD" | "OTHER";
+export type Gender = "FEMALE" | "MALE" | "OTHER";
+
 export interface FamilyMember {
   id: string;
   patientId: string;
   name: string;
-  details: string;
+  relationship: Relationship;
+  dateOfBirth?: string;
+  gender?: Gender;
+}
+
+export interface NewFamilyMember {
+  name: string;
+  relationship: Relationship;
+  dateOfBirth?: string;
+  gender?: Gender;
 }
 
 export interface FileMeta {
@@ -70,10 +88,16 @@ export interface CaseFile extends FileMeta {
   id: string;
   testId?: string;
   uploadedAt: string;
+  /** Flagged by the automated check and not yet confirmed by the patient; hidden from the doctor (UPL-03). */
+  needsConfirmation?: boolean;
 }
+
+export type TestRequestStatus = "REQUESTED" | "RESULTS_SUBMITTED" | "REVIEWED";
 
 export interface TestRequest {
   id: string;
+  /** Mock: derived from resultsAt. */
+  status?: TestRequestStatus;
   tests: string;
   requestedAt: string;
   dueAt: string;

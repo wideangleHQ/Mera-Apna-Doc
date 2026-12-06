@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { CaseFiles } from "@/components/case-files";
 import { StatusBadge, TestList, Versions } from "@/components/consultation";
 import { QueryView } from "@/components/interactive";
 import { PrescriptionEditor } from "@/components/prescription-editor";
@@ -9,7 +10,7 @@ import { Alert, BackLink, Button, Card, Details, PageHeader, Pending, Textarea }
 import { api } from "@/lib/api";
 import { useAction, useDraft, useQuery } from "@/lib/hooks";
 import { date, isClosed } from "@/lib/rules";
-import type { ConsultationView } from "@/lib/types";
+import type { ConsultationView, TestRequest } from "@/lib/types";
 
 export default function DoctorConsultation() {
   const { id } = useParams<{ id: string }>();
@@ -40,14 +41,19 @@ function Workspace({ c }: { c: ConsultationView }) {
           <Details className="grid-cols-1" items={[
             ["Problem", c.problem],
             ["Symptoms", c.symptoms],
-            ["Files", c.files.length ? c.files.map((f) => `${f.name}${f.testId ? " (test result)" : ""}`).join("\n") : "None"],
           ]} />
         ) : <p className="text-sm text-muted">The patient has not sent details yet.</p>}
-        {c.files.length > 0 && <p className="mt-3 text-sm text-muted">File preview needs the backend; only names are shown.</p>}
+        <h3 className="mt-4 mb-2 text-sm font-semibold">Files</h3>
+        <CaseFiles c={c} as="doctor" />
       </Card>
 
       {c.tests.length > 0 && <TestList tests={c.tests} />}
-      {c.versions.length > 0 && <Card title="Sent prescriptions"><Versions versions={c.versions} /></Card>}
+      {open && api.reviewTestResults && <TestActions id={c.id} tests={c.tests} />}
+      {c.versions.length > 0 && (
+        <Card title="Sent prescriptions">
+          <Versions versions={c.versions} onPdf={api.openPrescriptionPdf && ((v) => api.openPrescriptionPdf!(c.id, v, "doctor"))} />
+        </Card>
+      )}
       </div>
       {open && (
         <div className="min-w-0 space-y-5">
@@ -77,7 +83,7 @@ function RequestTests({ id }: { id: string }) {
         }
       }}>
         <Textarea label="Tests needed" rows={3} value={draft.tests} onChange={(e) => set({ tests: e.target.value })}
-          hint="The patient has 7 days to upload results, or the consultation closes automatically." />
+          hint="One test per line. The patient has 7 days to upload results, or the consultation closes automatically." />
         <Pending id="OI-06">When the 7 days start, and whether a further request restarts them, is not decided.</Pending>
         {action.error && <Alert tone="error" title={action.error} />}
         {sent && <Alert tone="success" title="Test request sent. The patient has been notified." />}
@@ -85,6 +91,46 @@ function RequestTests({ id }: { id: string }) {
           Send test request
         </Button>
       </form>
+    </Card>
+  );
+}
+
+/** Backend: mark submitted results as reviewed, or cancel a request the patient has not answered. */
+function TestActions({ id, tests }: { id: string; tests: TestRequest[] }) {
+  const action = useAction();
+  const [reason, setReason] = useState("");
+  const submitted = tests.filter((t) => t.status === "RESULTS_SUBMITTED");
+  const waiting = tests.filter((t) => t.status === "REQUESTED");
+  if (!submitted.length && !waiting.length) return null;
+  return (
+    <Card title="Test results">
+      <ul className="space-y-3">
+        {submitted.map((t) => (
+          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="min-w-0 whitespace-pre-wrap">{t.tests}</span>
+            <Button variant="secondary" disabled={action.pending} onClick={() => action.run(() => api.reviewTestResults!(id, t.id))}>
+              Mark reviewed
+            </Button>
+          </li>
+        ))}
+        {waiting.map((t) => (
+          <li key={t.id} className="space-y-2 text-sm">
+            <p className="whitespace-pre-wrap">{t.tests} <span className="text-muted">· waiting for the patient</span></p>
+            {api.cancelTestRequest && (
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-0 grow">
+                  <Textarea label="Reason for cancelling" optional rows={1} value={reason} onChange={(e) => setReason(e.target.value)} />
+                </div>
+                <Button variant="secondary" disabled={action.pending}
+                  onClick={async () => { if (await action.run(() => api.cancelTestRequest!(id, t.id, reason))) setReason(""); }}>
+                  Cancel request
+                </Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {action.error && <div className="mt-3"><Alert tone="error" title={action.error} /></div>}
     </Card>
   );
 }
