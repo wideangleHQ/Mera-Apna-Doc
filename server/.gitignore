@@ -7,3 +7,11 @@ coverage/
 .test-db/
 *.log
 storage/
+.env.*
+!.env.example
+*.pem
+*.key
+# AWS private keys
+keys/
+*.pem
+*.ppk
