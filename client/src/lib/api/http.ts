@@ -414,6 +414,18 @@ async function signIn(role: Role, path: string, body: unknown, pick: (r: never) 
   changed();
 }
 
+// Several screens load the doctor at once; without this each would see "no link" and create one,
+// and the backend allows more than one link per doctor. Share one request and re-check before creating.
+let creatingReferral: Promise<ApiReferral> | undefined;
+
+function ensureReferral(): Promise<ApiReferral> {
+  creatingReferral ??= (async () => {
+    const existing = await get<ApiReferral | undefined>("doctor", "/doctors/me/referral", true);
+    return existing ?? call<ApiReferral>("/doctors/me/referral", { role: "doctor", method: "POST", body: { languages: [] } });
+  })().finally(() => { creatingReferral = undefined; });
+  return creatingReferral;
+}
+
 export const httpApi: Api = {
   async getSession() {
     return { doctorId: loadAuth("doctor")?.userId, patientId: loadAuth("patient")?.userId };
@@ -452,7 +464,7 @@ export const httpApi: Api = {
       get<ApiReferral | undefined>("doctor", "/doctors/me/referral", true),
     ]);
     // The screens expect every doctor to have a link; create it the first time (POST only when none exists).
-    const ref = ref0 ?? (await call<ApiReferral>("/doctors/me/referral", { role: "doctor", method: "POST", body: { languages: [] } }));
+    const ref = ref0 ?? (await ensureReferral());
     const planCode = sub.plan.currentPeriod?.planCode;
     return {
       id: d.id, name: d.name, department: d.department, mobile: local10(d.mobile), email: d.email,
