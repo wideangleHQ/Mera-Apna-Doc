@@ -1,0 +1,204 @@
+@import "tailwindcss";
+
+/* Theme tokens from client/design.md. Components use only these names, never raw colours.
+   Where a brand colour fails contrast as text, a darker or lighter pairing is used (design.md 3.3). */
+:root {
+  color-scheme: light;
+  --teal: #33a8b0;
+  --teal-hover: #2c959c;
+  --on-teal: #06272a; /* white on teal is only 2.8:1 */
+  --accent: #1b6a71; /* teal as readable text */
+  --focus: #26868d;
+  --burgundy: #6c2539;
+  --canvas: #f7f9fa;
+  --surface: #ffffff;
+  --surface-2: #f1f5f6;
+  --elevated: #ffffff;
+  --ink: #263238;
+  --ink-2: #59676c;
+  --muted: #647177; /* design.md #748187 is 4.0:1 on white */
+  --line: #e2e9eb;
+  --line-strong: #c9d5d8;
+  --success: #1d6b42;
+  --warning: #875100;
+  --error: #a4262c;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --teal: #43b8c0;
+  --teal-hover: #5cc6cd;
+  --on-teal: #06272a;
+  --accent: #66cbd2;
+  --focus: #43b8c0;
+  --burgundy: #b66a80;
+  --canvas: #111719;
+  --surface: #192124;
+  --surface-2: #202a2e;
+  --elevated: #222d31;
+  --ink: #f1f5f6;
+  --ink-2: #b3c0c4;
+  --muted: #92a1a6;
+  --line: #344247;
+  --line-strong: #526168;
+  --success: #77c99d;
+  --warning: #e3ae60;
+  --error: #f29398;
+}
+
+@theme inline {
+  --color-teal: var(--teal);
+  --color-teal-hover: var(--teal-hover);
+  --color-on-teal: var(--on-teal);
+  --color-accent: var(--accent);
+  --color-burgundy: var(--burgundy);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-elevated: var(--elevated);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --font-sans: var(--font-manrope), system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  overflow-wrap: break-word;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button:not(:disabled),
+summary,
+select,
+input[type="checkbox"] {
+  cursor: pointer;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--teal);
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+}
+
+dialog {
+  background: var(--elevated);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(8 14 16 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --canvas: #fff;
+    --surface: #fff;
+    --ink: #000;
+    --muted: #444;
+    --line: #bbb;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .printable,
+  .printable * {
+    visibility: visible;
+  }
+  .printable {
+    position: absolute;
+    inset: 0;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* The logo keeps its own colours; give it a light tile on dark surfaces. */
+[data-theme="dark"] .dark-tile {
+  background: #fff;
+}
+
+/* Prescription sheets are paper: they stay light in both themes. */
+.rx-sheet {
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #14181a;
+  color-scheme: light;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.rx-sheet:lang(or) {
+  line-height: 1.7;
+}
+
+@page rx {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  /* `.rx-print` marks the one prescription being printed. */
+  body:has(.rx-print) *:not(:has(.rx-print), .rx-print, .rx-print *) {
+    display: none !important;
+  }
+  body:has(.rx-print) *:has(.rx-print),
+  .rx-print,
+  .rx-print .rx-frame {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    zoom: 1 !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+  .rx-print,
+  .rx-print * {
+    visibility: visible !important;
+  }
+  .rx-sheet {
+    page: rx;
+    break-after: page;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
