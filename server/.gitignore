@@ -10,3 +10,11 @@ storage/
 .env.*
 !.env.example
 *.local.md
+# AWS private keys
+keys/
+*.key
+*.ppk
+*.pem
+# Public AWS RDS CA certificates (not secrets; DATABASE_URL's sslcert points at the root one)
+!global-bundle.pem
+!rds-ap-south-1-root.pem

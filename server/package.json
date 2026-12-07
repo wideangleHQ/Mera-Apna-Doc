@@ -10,6 +10,7 @@
     "start:worker:dev": "nest start --watch --entryFile worker",
     "start:dev": "nest start --watch",
     "db:dev": "node scripts/dev-db.mjs",
+    "db:check": "ts-node --transpile-only scripts/db-check.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
