@@ -146,6 +146,10 @@ From S1 §13.5:
 | `TC-NFR-07` | Each sensitive action writes an audit entry |
 | `TC-NFR-13` | Staging and production separated; DCE deployable on its own |
 
+## Onboarding-before-payment checks (12 Dec 2026)
+
+Server end-to-end tests on a throwaway PostgreSQL database: payments 29/29 (includes the full flow: checkout refused before consent, unpaid data hidden from the doctor, one verified payment activates and notifies), consultations 22/22, documents 27/27, prescriptions 19/19, patients 36/37; server unit tests 252/252. The one patients failure and the subscriptions suite stop in test setup on the single-admin database rule, so the subscriptions checkout cases are **not verified**. Client: type check, lint, 10 unit tests and production build pass; the browser walk-through (invite → sign-in → details → upload → consent → review → failed payment → retry → success) used the **demo data adapter**, not the live server or Razorpay.
+
 ## Release gating
 
 - **Core release gates:** all `Ready` tests outside `DCE`.

@@ -422,6 +422,13 @@ model Consultation {
   problem          String?
   symptoms         String?
   submittedAt      DateTime?          @map("submitted_at")
+  // Who is being consulted, as given before payment (a snapshot), and the terms accepted then.
+  patientFirstName String?            @map("patient_first_name")
+  patientLastName  String?            @map("patient_last_name")
+  patientAge       Int?               @map("patient_age")
+  patientGender    Gender?            @map("patient_gender")
+  termsVersion     String?            @map("terms_version")
+  termsAcceptedAt  DateTime?          @map("terms_accepted_at")
   // Closure record (BR-20). The closure TYPE is the final status (CLOSED_DOCTOR / CLOSED_NO_ACTION / CLOSED_AUTO).
   closureReason    String?            @map("closure_reason")
   closedById       String?            @map("closed_by_id") @db.Uuid

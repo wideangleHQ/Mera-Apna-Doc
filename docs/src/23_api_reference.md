@@ -36,11 +36,14 @@ HTTP methods, routes, request/response bodies and error codes are **not specifie
 
 | OP | Operation | Caller | Inputs | Effects | Notifies | Entities | Reqs |
 |---|---|---|---|---|---|---|---|
-| `OP-06` | Generate referral link | Doctor (own) | — | Link with embedded doctor code; prewritten English message | — | `DOCTOR` | `REF-01`, `REF-06` (no screen for extra languages) |
+| `OP-06` | Invite a patient; list; revoke | Doctor (own) | `POST/GET /doctors/me/invitations`, `DELETE /doctors/me/invitations/:id`: patient name, mobile | Personal link `/i/<code>#passcode=…`; prewritten English message | — | `INVITATION` | `REF-01` |
 | `OP-07` | Resolve doctor code | Public | Code from link | Returns doctor display data (name, image only) | — | `DOCTOR` | `REF-02`, `PRO-05` |
 | `OP-08` | Identify patient by mobile | Public → patient | Mobile number, auth factor (pending) | Create or open profile | — | `PATIENT` | `REF-03`, `REF-07`, `PRO-01` |
 | `OP-09` | Check doctor availability | Patient | Doctor | Accepting yes/no | — | `SUBSCRIPTION` | `REF-05`, `SUB-06` |
-| `OP-10` | Start consultation | Patient (own) | Doctor, person (self / family member) | `NOT_ACTIVATED` consultation; refused if doctor not accepting | — | `CONSULTATION` | `REF-04`, `CON-01`, `PRO-02`, `PRO-06` |
+| `OP-10` | Start consultation | Patient (own) | Invitation or referral code, person (self / family member) | `NOT_ACTIVATED` consultation; refused if doctor not accepting | — | `CONSULTATION` | `REF-04`, `CON-01`, `PRO-02`, `PRO-06` |
+| `OP-10a` | Read / save onboarding | Patient (own) | `GET /patients/me/consultations/:id/onboarding`; `PUT …/onboarding/details` (first name, last name, age, gender); `PUT …/onboarding/consent` (language, `acceptTerms`, `termsVersion`) | Unpaid only; errors `CONSULTATION_ALREADY_PAID`, `ONBOARDING_INCOMPLETE`, `TERMS_CHANGED`, `LANGUAGE_LOCKED` | — | `CONSULTATION`, `PATIENT`, `AUDIT_LOG` | `PRO-01`, `LANG-01` |
+| `OP-10b` | Submission and documents before payment | Patient (own) | `PUT …/:id/submission`, `POST …/:id/documents` | Allowed while unpaid; duplicate file returns the existing document | — | `DOCUMENT` | `CON-02` |
+| `OP-10c` | Remove an unpaid upload | Patient (own) | `DELETE …/:id/documents/:docId` | Unpaid only (`DOCUMENT_LOCKED` otherwise); file purged | — | `DOCUMENT`, `AUDIT_LOG` | — |
 
 ## Patient payment
 

@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-21d62404.js";
+            window.path_to_searchindex_js = "searchindex-c0d434df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -214,9 +214,9 @@
 </pre>
 
 <ol>
-<li>Doctor creates the referral invitation in English plus extra languages the doctor selects (<code>REF-06</code>).</li>
-<li>Patient opens the invitation/app.</li>
-<li>Patient selects a preferred language (<code>LANG-01</code>).</li>
+<li>Doctor creates the invitation; the message is in English (<code>REF-06</code> extra languages have no screen).</li>
+<li>Patient opens the link and fills in the details.</li>
+<li>Patient chooses a preferred language in the consent step, before the first payment (<code>LANG-01</code>). The doctor’s language never sets it. After the first paid consultation it is locked, and the server refuses a change (<code>LANGUAGE_LOCKED</code>). Prescriptions already issued keep their snapshot.</li>
 <li>Patient screens appear in that language.</li>
 <li>Patient submits problem and symptoms.</li>
 <li>Doctor reviews in English.</li>

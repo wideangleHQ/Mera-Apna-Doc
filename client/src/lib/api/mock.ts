@@ -113,6 +113,30 @@ function openForDoctor(db: MockDb, id: string) {
   return c;
 }
 
+const DEMO_TERMS = {
+  version: "demo-draft",
+  paragraphs: [
+    "This is a draft of the terms of use and will be replaced before launch.",
+    "You confirm that the details and documents you provide are true.",
+    "An online consultation does not replace emergency care.",
+  ],
+};
+
+const languageLocked = (db: MockDb, patientId: string) =>
+  db.consultations.some((c) => c.patientId === patientId && c.status !== "NOT_ACTIVATED");
+
+function invitation(db: MockDb, code: string) {
+  return db.invitations?.find((i) => i.id === code.toUpperCase() && i.status === "ACTIVE") ??
+    fail("This invitation link is not valid. Ask your doctor to send a new one.");
+}
+
+/** The patient's own unpaid consultation. */
+function pending(db: MockDb, id: string): Consultation {
+  const c = own(db, id, "patient");
+  if (c.status !== "NOT_ACTIVATED") fail("This consultation is already paid.");
+  return c;
+}
+
 function settle(db: MockDb, c: Consultation, outcome: MockDb["demo"]["payment"]) {
   c.payment = outcome;
   if (outcome === "SUCCESSFUL" && c.status === "NOT_ACTIVATED") {
@@ -345,20 +369,99 @@ export const mockApi: Api = {
 
   resolveReferral: (code) =>
     query((db) => {
-      const d = byCode(db, code);
-      return { name: doctorName(d.name), code: d.code, accepting: acceptsNewConsultations(d.service), languages: d.languages };
+      const inv = db.invitations?.find((i) => i.id === code.toUpperCase());
+      const d = inv ? doctorById(db, invitation(db, code).doctorId) : byCode(db, code);
+      return {
+        name: doctorName(d.name), code: inv ? inv.id : d.code, accepting: acceptsNewConsultations(d.service),
+        languages: d.languages, viaInvitation: !!inv, patientFirstName: inv?.patientName.split(" ")[0],
+      };
     }),
 
-  enterAsPatient: (code, mobile, name, language) =>
+  enterAsPatient: (code, mobile) =>
     mutate((db) => {
-      byCode(db, code);
+      const inv = invitation(db, code);
       const number = normaliseMobile(mobile);
+      if (number !== inv.mobile) fail("This invitation was sent to a different mobile number.");
       let patient = db.patients.find((p) => p.mobile === number);
-      // When the profile is persisted is pending (HOI-03); REF-03 says on mobile entry.
-      // The language is fixed when the profile is created. The backend must enforce this too.
-      if (!patient) db.patients.push((patient = { id: uid(), mobile: number, language }));
-      patient.name ||= name.trim(); // a saved name is changed only from Settings
+      if (!patient) db.patients.push((patient = { id: uid(), mobile: number, language: "en" }));
+      patient.name ||= inv.patientName;
       db.session.patientId = patient.id;
+    }),
+
+  listInvitations: () => query((db) => (db.invitations ?? []).filter((i) => i.doctorId === me(db).id)),
+  createInvitation: (patientName, mobile) =>
+    mutate((db) => {
+      const d = me(db);
+      const number = normaliseMobile(mobile);
+      const code = uid().toUpperCase();
+      db.invitations = (db.invitations ?? []).map((i) =>
+        i.doctorId === d.id && i.mobile === number ? { ...i, status: "REVOKED" as const } : i);
+      const link = `${window.location.origin}/i/${code}#passcode=DEMO`;
+      const shareText = `Hello ${patientName.trim()}, ${doctorName(d.name)} has invited you to consult on MeraApnaDoc: ${link}`;
+      const made = {
+        id: code, doctorId: d.id, patientName: patientName.trim(), mobile: number, link, shareText,
+        whatsappShareUrl: `https://wa.me/91${number}?text=${encodeURIComponent(shareText)}`,
+        status: "ACTIVE" as const, firstUsedAt: null, createdAt: now(),
+      };
+      db.invitations.unshift(made);
+      return made;
+    }),
+  revokeInvitation: (id) =>
+    mutate((db) => {
+      const inv = db.invitations?.find((i) => i.id === id && i.doctorId === me(db).id) ?? fail("Invitation not found.");
+      inv.status = "REVOKED";
+    }),
+
+  getOnboarding: (id) =>
+    query((db) => {
+      const c = own(db, id, "patient");
+      const patient = patientMe(db);
+      const member = db.family.find((f) => f.id === c.familyMemberId);
+      const last = c.intake?.firstName ? c.intake
+        : db.consultations.find((x) => x.patientId === patient.id && x.familyMemberId === c.familyMemberId && x.intake?.firstName)?.intake;
+      const [first = "", ...rest] = (member?.name ?? patient.name ?? "").split(" ");
+      return {
+        status: c.status, doctorName: doctorName(doctorById(db, c.doctorId).name), mobile: patient.mobile,
+        forFamilyMember: member && { name: member.name, relationship: member.relationship },
+        firstName: last?.firstName ?? first, lastName: last?.lastName ?? rest.join(" "),
+        age: last?.age ?? null, gender: last?.gender ?? member?.gender ?? null, detailsSaved: !!c.intake?.firstName,
+        problem: c.problem ?? "", symptoms: c.symptoms ?? "", documents: c.files, language: patient.language,
+        languageLocked: languageLocked(db, patient.id), terms: DEMO_TERMS,
+        termsAccepted: c.intake?.termsVersion === DEMO_TERMS.version,
+      };
+    }),
+  saveDetails: (id, details) =>
+    mutate((db) => {
+      const c = pending(db, id);
+      if (!details.firstName.trim() || !details.lastName.trim()) fail("Enter the first and last name.");
+      c.intake = { ...c.intake, ...details };
+      const name = `${details.firstName} ${details.lastName}`;
+      const member = db.family.find((f) => f.id === c.familyMemberId);
+      if (member) member.name = name;
+      else patientMe(db).name = name;
+    }),
+  saveMedical: (id, input) =>
+    mutate((db) => void Object.assign(pending(db, id), { ...input, submittedAt: now() })),
+  addCaseFile: (id, file) =>
+    mutate((db) => {
+      const c = pending(db, id);
+      if (c.files.some((f) => f.name === file.name && f.size === file.size)) return;
+      const meta = { name: file.name, size: file.size, type: file.type };
+      c.files.push(...toFiles([meta]));
+    }),
+  removeCaseFile: (id, fileId) =>
+    mutate((db) => {
+      const c = pending(db, id);
+      c.files = c.files.filter((f) => f.id !== fileId);
+    }),
+  acceptTerms: (id, { language, termsVersion }) =>
+    mutate((db) => {
+      const c = pending(db, id);
+      const patient = patientMe(db);
+      if (!c.intake?.firstName || !c.submittedAt) fail("Complete your details and medical information first.");
+      if (language !== patient.language && languageLocked(db, patient.id)) fail("Your language cannot be changed.");
+      patient.language = language;
+      c.intake = { ...c.intake, termsVersion };
     }),
 
   getPatient: () => query(patientMe),
@@ -381,7 +484,8 @@ export const mockApi: Api = {
 
   startConsultation: (code, familyMemberId) =>
     mutate((db) => {
-      const d = byCode(db, code);
+      const inv = db.invitations?.find((i) => i.id === code.toUpperCase());
+      const d = inv ? doctorById(db, inv.doctorId) : byCode(db, code);
       const patient = patientMe(db);
       if (!acceptsNewConsultations(d.service)) fail("Currently Unavailable");
       const unpaid = db.consultations.find(
@@ -402,6 +506,7 @@ export const mockApi: Api = {
       const c = own(db, id, "patient");
       if (c.status !== "NOT_ACTIVATED" || c.payment === "UNDER_VERIFICATION" || c.payment === "INITIATED")
         fail("A payment for this consultation is already being processed.");
+      if (!c.intake?.termsVersion) fail("Complete your details and accept the terms before paying.");
       settle(db, c, db.demo.payment);
     }),
 

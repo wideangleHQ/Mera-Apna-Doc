@@ -51,6 +51,8 @@ describe('Patient documents (e2e)', () => {
     const login = await http().post(`${api}/auth/patient/login`).send({ invitationCode: inv.code, passcode: inv.passcode, mobile }).expect(200);
     const token = login.body.tokens.accessToken as string;
     const c = await http().post(`${api}/patients/me/consultations`).set(auth(token)).send({ invitationCode: inv.code }).expect(201);
+    // Payment comes after onboarding; these tests start from a completed one.
+    await prisma.consultation.update({ where: { id: c.body.id }, data: { termsAcceptedAt: new Date() } });
     if (opts.paid !== false) await pay(token, c.body.id);
     return { ...d, token, patientId: login.body.patient.id as string, consultationId: c.body.id as string, invitationCode: inv.code as string };
   };

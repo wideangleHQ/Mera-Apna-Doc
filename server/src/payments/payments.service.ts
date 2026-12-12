@@ -108,6 +108,10 @@ export class PaymentsService {
       if (consultation.status !== ConsultationStatus.NOT_ACTIVATED) {
         throw new ConflictException({ code: 'CONSULTATION_ALREADY_PAID', message: 'This consultation is already paid.' });
       }
+      // Payment is the last step: details, medical information and terms come first.
+      if (!consultation.termsAcceptedAt) {
+        throw new ConflictException({ code: 'ONBOARDING_INCOMPLETE', message: 'Complete your details and accept the terms before paying.' });
+      }
       // Do not take money for a doctor who cannot receive new consultations (BR-15).
       if (!isAcceptingNewConsultations(consultation.doctor)) {
         throw new ConflictException({ code: 'DOCTOR_UNAVAILABLE', message: CURRENTLY_UNAVAILABLE });

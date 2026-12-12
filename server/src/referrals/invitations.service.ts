@@ -177,7 +177,8 @@ export class InvitationsService {
 
   private toDoctorView(inv: PatientInvitation, doctor: Doctor): DoctorInvitationView {
     const passcode = derivePasscode(inv.patientName, inv.patientMobile);
-    const link = `${this.appUrl}/i/${inv.code}?passcode=${encodeURIComponent(passcode)}`;
+    // In the fragment, so the passcode never reaches server logs.
+    const link = `${this.appUrl}/i/${inv.code}#passcode=${encodeURIComponent(passcode)}`;
     const shareText =
       `Hello ${inv.patientName.trim().split(/\s+/)[0]}, ${doctorDisplayName(doctor.name)} has invited you to an online ` +
       `consultation on MeraApnaDoc. Open this link and enter your mobile number: ${link}`;

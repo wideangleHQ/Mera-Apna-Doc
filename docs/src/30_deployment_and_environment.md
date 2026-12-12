@@ -48,6 +48,12 @@ S1 §2.1 records a conditional hosting preference that depends on the client's e
 
 **Technical recommendation — requires review/approval.** Commercial values change more often than code; keeping them in configuration with an audit trail avoids redeploys.
 
+## Onboarding deployment steps
+
+1. Apply migration `20261219090000_patient_onboarding` (`npx prisma migrate deploy`; adds nullable columns only).
+2. Restart the API, then deploy the web app (the two must change together).
+3. Set `PATIENT_DOCUMENT_ALLOWED_TYPES` and `PATIENT_DOCUMENT_MAX_BYTES` (uploads) and the three `RAZORPAY_*` values (payments).
+
 ## Building the documentation
 
 This handbook is an mdBook project.

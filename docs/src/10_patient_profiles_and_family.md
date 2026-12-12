@@ -14,7 +14,7 @@ Patient · Family member (data subject only) · Doctor (seen by name/photo).
 
 ## Preconditions
 
-The patient has entered at least once through a referral link (`BR-01`).
+The patient has signed in at least once through a personal link from a doctor (`BR-01`).
 
 ## Main workflow
 
@@ -30,6 +30,8 @@ The patient has entered at least once through a referral link (`BR-01`).
    - open a prescription to view, download or share it (`CON-10`).
 4. To consult again — for self or a family member — the patient uses the doctor's referral link / "Consult Again" and pays ₹101 for a **new** consultation (`PRO-06`).
 5. If the doctor is in buffer/hard pause, "Currently Unavailable" is shown.
+
+Each consultation for a family member goes through the same [details, consent and payment steps](09_patient_referral_and_registration.md). The age and gender typed for that consultation are what the doctor sees and what the prescription prints, for self and family alike.
 
 ## Alternate workflows
 

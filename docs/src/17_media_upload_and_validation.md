@@ -14,7 +14,7 @@ Patient · Content-check service (provider pending) · Upload validation compone
 
 ## Preconditions
 
-An active consultation (submission) or one awaiting results.
+An unpaid consultation being filled in, an active consultation, or one awaiting results.
 
 ## Main workflow — per file
 

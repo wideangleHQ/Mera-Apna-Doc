@@ -203,7 +203,7 @@ describe('Referrals & patients (e2e)', () => {
         status: 'ACTIVE',
         firstUsedAt: null,
       });
-      expect(res.body.link).toBe(`http://localhost:5173/i/${res.body.code}?passcode=RAV${mobile.slice(-4)}`);
+      expect(res.body.link).toBe(`http://localhost:5173/i/${res.body.code}#passcode=RAV${mobile.slice(-4)}`);
       expect(res.body.whatsappShareUrl).toBe(`https://wa.me/91${mobile}?text=${encodeURIComponent(res.body.shareText)}`);
       expect(res.body.shareText).toContain('Hello Ravi, Dr. Kavya Rao has invited you');
 

@@ -70,6 +70,8 @@ All `[C]` items in the [SRS](srs/00_srs_introduction.md) — 110 requirements. K
 
 **All 136 requirements.** No source code exists. Every requirement is *Implementation not verified* in the [Traceability Matrix](34_requirements_traceability_table.md).
 
+**Onboarding (12 Dec 2026):** terms text is a placeholder; unpaid consultations and their uploads are never deleted (retention period needed); medical history and current medication have no fields; no OTP on patient sign-in; the new-consultation notification is in-app only.
+
 ## Documentation gaps
 
 | Gap | Detail |

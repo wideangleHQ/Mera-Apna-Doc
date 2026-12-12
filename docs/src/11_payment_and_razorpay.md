@@ -8,13 +8,17 @@
 
 Collect the consultation fee and turn a payment into exactly one active consultation — never zero when paid, never two, never one when unpaid.
 
+**Order of steps.** Payment is the **last** step: details, medical information, uploads, language and terms come first ([entry](09_patient_referral_and_registration.md)). The server refuses checkout (`ONBOARDING_INCOMPLETE`) until the terms are accepted.
+
+**Implemented.** Order and amount are created on the server; the checkout signature and the payment status are checked with Razorpay; webhooks are signature-checked; repeated or simultaneous confirmations activate once. A failed or cancelled payment leaves the unpaid consultation and its files untouched, so retry uploads nothing again. The webhook and verification code did not change with the new step order.
+
 ## Actors
 
 Patient · Razorpay · Backend verifier (look-over) · Doctor (notified) · Platform owner (settlement).
 
 ## Preconditions
 
-- A `NOT_ACTIVATED` consultation exists for this patient and doctor.
+- A `NOT_ACTIVATED` consultation exists for this patient and doctor, with the terms accepted.
 - The doctor was accepting new consultations at the start (`REF-05`).
 
 ## Payment state machine

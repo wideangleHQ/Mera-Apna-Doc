@@ -7,10 +7,11 @@ import { PatientAuthService } from './patient-auth.service';
 import { PatientConsultationsService } from './patient-consultations.service';
 import { PatientAuthController, PatientsController } from './patients.controller';
 import { PatientsService } from './patients.service';
+import { PatientOnboardingController, PatientOnboardingService } from './patient-onboarding';
 
 @Module({
   imports: [AuthModule, ReferralsModule, DoctorFilesModule, ConsultationsModule],
-  controllers: [PatientAuthController, PatientsController],
-  providers: [PatientAuthService, PatientsService, PatientConsultationsService],
+  controllers: [PatientAuthController, PatientsController, PatientOnboardingController],
+  providers: [PatientAuthService, PatientsService, PatientConsultationsService, PatientOnboardingService],
 })
 export class PatientsModule {}

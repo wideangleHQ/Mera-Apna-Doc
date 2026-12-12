@@ -492,8 +492,8 @@ export class PrescriptionsService {
         qualifications: doctor.qualifications, clinicName: doctor.clinicName, clinicAddress: doctor.clinicAddress, clinicPhone: doctor.clinicPhone, email: doctor.email,
       },
       patient: fm
-        ? { id: patientRef(c.patientId), name: fm.name, age: ageFrom(fm.dateOfBirth, now), gender: fm.gender, relationship: fm.relationship }
-        : { id: patientRef(c.patientId), name: full.patient.name ?? 'Patient', age: null, gender: null, relationship: null },
+        ? { id: patientRef(c.patientId), name: fm.name, age: full.patientAge ?? ageFrom(fm.dateOfBirth, now), gender: full.patientGender ?? fm.gender, relationship: fm.relationship }
+        : { id: patientRef(c.patientId), name: full.patient.name ?? 'Patient', age: full.patientAge, gender: full.patientGender, relationship: null },
       consultationPublicId: full.publicId ?? full.id,
       consultationDate: c.createdAt.toISOString(),
       letterhead: printed(doctor.letterhead),

@@ -116,6 +116,8 @@ S1 says the unique ID is generated on verified success (`PAY-03`), but the payme
 
 </div>
 
+**Onboarding columns** (migration `20261219090000_patient_onboarding`, all nullable): `patient_first_name`, `patient_last_name`, `patient_age`, `patient_gender`, `terms_version`, `terms_accepted_at`. They hold what the patient entered for this consultation. Consultations created earlier have none. No new table or status: the unpaid `NOT_ACTIVATED` consultation is the pending record. The language lock needs no column: a patient with any consultation past `NOT_ACTIVATED` is locked.
+
 ### SUBMISSION_AND_FILES
 
 | Field | Type | Required | Description |

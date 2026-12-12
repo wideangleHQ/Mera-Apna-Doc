@@ -4,7 +4,7 @@
 import { toDataUrl } from "../rules";
 import type { Letterhead } from "../rx/types";
 import type {
-  Audience, CatalogTest, DoctorFileKind, SortOrder, ProfileUpdate, SubscriptionHistory, ConsultationView, HistoryPage, HistoryQuery, PatientHit, TestOrder, Doctor, DoctorCard, FamilyMember, FileMeta, NewFamilyMember, Notice, Patient, PlanId,
+  Audience, CatalogTest, DoctorFileKind, SortOrder, ProfileUpdate, SubscriptionHistory, ConsultationView, HistoryPage, HistoryQuery, PatientHit, TestOrder, Doctor, DoctorCard, FamilyMember, FileMeta, NewFamilyMember, Invitation, Onboarding, PatientDetails, Notice, Patient, PlanId,
   PrescriptionContent, Session,
 } from "../types";
 import { httpApi } from "./http";
@@ -76,13 +76,22 @@ export interface Api {
   closeConsultation(consultationId: string, type: "END" | "NO_ACTION"): Promise<void>;
 
   resolveReferral(code: string): Promise<DoctorCard>;
-  enterAsPatient(code: string, mobile: string, name: string, language: string): Promise<void>;
+  /** `code` is a personal invitation; only the invited mobile number can use it. */
+  enterAsPatient(code: string, mobile: string): Promise<void>;
+  listInvitations(): Promise<Invitation[]>;
+  createInvitation(patientName: string, mobile: string): Promise<Invitation>;
+  revokeInvitation(id: string): Promise<void>;
+  getOnboarding(consultationId: string): Promise<Onboarding>;
+  saveDetails(consultationId: string, details: PatientDetails): Promise<void>;
+  saveMedical(consultationId: string, input: { problem: string; symptoms: string }): Promise<void>;
+  addCaseFile(consultationId: string, file: File): Promise<void>;
+  removeCaseFile(consultationId: string, fileId: string): Promise<void>;
+  /** Fixes the language (until then it can change) and records the accepted terms. Payment needs this. */
+  acceptTerms(consultationId: string, input: { language: string; termsVersion: string }): Promise<void>;
   getPatient(): Promise<Patient>;
   setPatientName(name: string): Promise<void>;
   listFamily(): Promise<FamilyMember[]>;
   addFamilyMember(input: NewFamilyMember): Promise<FamilyMember>;
-  /** Optional: the mock keeps the language fixed once chosen. */
-  setPatientLanguage?(code: string): Promise<void>;
   listPatientConsultations(): Promise<ConsultationView[]>;
   /**
    * Returns the consultation id. Reuses an unpaid one for the same doctor and person (BR-10).

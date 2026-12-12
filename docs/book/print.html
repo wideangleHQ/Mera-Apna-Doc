@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-21d62404.js";
+            window.path_to_searchindex_js = "searchindex-c0d434df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -1695,7 +1695,7 @@
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="authentication-and-security"><a class="header" href="#authentication-and-security">Authentication and Security</a></h1>
 <blockquote>
-<p><strong>Summary.</strong> Doctors log in with mobile number and password. Patient authentication after opening a referral link is <strong>undecided</strong>. Most security controls in S1 are recommendations rather than confirmed requirements. No control can be verified because no code exists.</p>
+<p><strong>Summary.</strong> Doctors log in with mobile number and password. Patients sign in with a personal invitation link plus the invited mobile number (<a href="#patient-referral-and-entry">entry</a>); there is no OTP, and whether more is needed is <strong>undecided</strong>. Most security controls in S1 are recommendations rather than confirmed requirements. No control can be verified because no code exists.</p>
 </blockquote>
 <h2 id="status-overview"><a class="header" href="#status-overview">Status overview</a></h2>
 <div class="table-wrapper">
@@ -2195,7 +2195,7 @@
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="patient-referral-and-entry"><a class="header" href="#patient-referral-and-entry">Patient Referral and Entry</a></h1>
 <blockquote>
-<p><strong>Summary.</strong> Patients can only arrive through a doctor’s referral link. The link carries the doctor code, which is prefilled and locked. The patient enters a mobile number (creating or opening their profile) and starts a consultation <strong>directly</strong> — no doctor approval, no consent screen. If the doctor is in buffer or hard pause, the patient sees “Currently Unavailable”.</p>
+<p><strong>Summary.</strong> A patient arrives only through a personal link their doctor creates for their name and mobile number. The patient types that mobile number, completes personal details, medical information, uploads, language and terms, reviews everything and <strong>pays ₹101 last</strong>. Only a payment verified by the server activates the consultation and makes it visible to the doctor. There is no doctor approval.</p>
 </blockquote>
 <p><strong>Requirements:</strong> <code>REF-01</code>–<code>REF-07</code>, <code>BR-01</code>, <code>BR-02</code>, <code>BR-03</code>, <code>BR-15</code> · <strong>Sources:</strong> S1 §4.3 (pp. 6–7), S2 F02 (p. 3) · <strong>Implementation not verified.</strong></p>
 <div class="callout conflict">
@@ -2203,78 +2203,98 @@
 </div>
 
 <h2 id="module-purpose-2"><a class="header" href="#module-purpose-2">Module purpose</a></h2>
-<p>Make the doctor the only gateway into the platform, while letting an invited patient reach payment with as few steps as possible.</p>
+<p>Make the doctor the only gateway into the platform, and collect everything the doctor needs before the patient pays.</p>
 <h2 id="actors-3"><a class="header" href="#actors-3">Actors</a></h2>
-<p>Doctor · Patient · WhatsApp (outside the system) · Subscription &amp; availability component.</p>
+<p>Doctor · Patient · WhatsApp (outside the system) · Razorpay · Subscription &amp; availability component.</p>
 <h2 id="preconditions-2"><a class="header" href="#preconditions-2">Preconditions</a></h2>
 <ul>
 <li>Doctor account exists (verified or not — <code>REG-05</code>).</li>
-<li>Doctor has generated a referral link.</li>
+<li>The doctor has created a personal invitation for the patient (name and mobile number).</li>
 </ul>
 <h2 id="main-workflow-2"><a class="header" href="#main-workflow-2">Main workflow</a></h2>
 <pre class="mermaid">flowchart TD
-  A(["Doctor generates referral link&lt;br/&gt;with embedded doctor code (REF-01)"]) --&gt; B["Doctor shares link, usually by prewritten WhatsApp message&lt;br/&gt;English + doctor-selected languages (REF-06)"]
-  B --&gt; C["Patient opens link"]
-  C --&gt; D["Doctor code autofilled and locked (REF-02)"]
-  D --&gt; E["Patient enters mobile number (REF-03)"]
-  E --&gt; AU["Patient authentication&lt;br/&gt;method pending (REF-07 · OI-10)"]
-  AU --&gt; F["Profile created or opened"]
-  F --&gt; H["Start new consultation (REF-04)&lt;br/&gt;no approval list · no consent step"]
-  H --&gt; I{"Doctor accepting new consultations?&lt;br/&gt;not in buffer / hard pause"}
-  I -- No --&gt; J["Pop-up: Currently Unavailable&lt;br/&gt;consultation not started (REF-05)"]
-  I -- Yes --&gt; K["Payment screen: ₹101 via Razorpay"]
-  K --&gt; P[["Patient payment flow"]]
-  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
-  class AU pending
+  A(["Doctor invites patient: name + mobile"]) --&gt; B["Patient opens personal link&lt;br/&gt;passcode filled in, hidden"]
+  B --&gt; C["Patient enters the invited mobile number"]
+  C --&gt; H{"Doctor accepting new consultations?"}
+  H -- No --&gt; J["Currently Unavailable (REF-05)"]
+  H -- Yes --&gt; D["Unpaid consultation (NOT_ACTIVATED)"]
+  D --&gt; E["Personal details"] --&gt; F["Medical information + uploads"] --&gt; G["Language + terms"] --&gt; R["Review"]
+  R --&gt; P["Pay ₹101"]
+  P --&gt; V{"Verified by server?"}
+  V -- No --&gt; P
+  V -- Yes --&gt; K(["ACTIVE: consultation ID, doctor notified"])
 </pre>
 
-<ol>
-<li>Doctor generates a referral link containing the doctor code (<code>REF-01</code>).</li>
-<li>Doctor shares it from <strong>Referral link</strong> (<code>/doctor/referral</code>), which offers only the link, <strong>Copy link</strong> and <strong>Share on WhatsApp</strong> with a prewritten English message (<code>REF-01</code>).</li>
-<li>Patient opens the link.</li>
-<li>The doctor code is autofilled from the link and <strong>cannot be edited</strong> (<code>REF-02</code>).</li>
-<li>Patient enters their mobile number (<code>REF-03</code>).</li>
-<li><em>(Pending)</em> Patient authenticates — method undecided (<code>REF-07</code>, <code>OI-10</code>).</li>
-<li>The mobile number creates a new profile or opens the existing one (<code>REF-03</code>).</li>
-<li>Patient starts a new consultation (<code>REF-04</code>).</li>
-<li>The platform checks whether the doctor is accepting new consultations.</li>
-<li><strong>Not accepting</strong> (buffer or hard pause): pop-up “Currently Unavailable”; nothing is started (<code>REF-05</code>).</li>
-<li><strong>Accepting:</strong> a consultation record is created in <code>NOT_ACTIVATED</code> state and the patient proceeds to the ₹101 <a href="#patient-payment-and-razorpay">payment</a>.</li>
-</ol>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Step</th><th>What happens</th><th>Saved on the server</th></tr>
+</thead>
+<tbody>
+<tr><td>Invitation</td><td>Doctor opens <strong>Referral link</strong>, enters the patient’s name and mobile, and shares the link (copy or WhatsApp). A new invitation to the same number replaces the old one; a link can be revoked.</td><td>Invitation</td></tr>
+<tr><td>1 · Verification</td><td>The link is <code>/i/&lt;code&gt;#passcode=…</code>. The passcode is read from the link and shown only as a mask; the patient types only the invited mobile number.</td><td>Patient profile, session</td></tr>
+<tr><td>Person</td><td>Patient chooses “Myself” or a family member.</td><td>Consultation in <code>NOT_ACTIVATED</code> (no public ID)</td></tr>
+<tr><td>2 · Personal details</td><td>First name, last name, age (0–120), gender; mobile shown read-only.</td><td>On the consultation; the name also updates the patient or family-member record</td></tr>
+<tr><td>3 · Medical information</td><td>Reason for consultation, symptoms, optional previous prescriptions and reports (view, replace, remove).</td><td>Submission and private documents</td></tr>
+<tr><td>4 · Language and consent</td><td>Language (locked after the first payment) and acceptance of the terms.</td><td>Language; terms version and time</td></tr>
+<tr><td>5 · Review</td><td>All of the above with <strong>Edit</strong> links, and the fee ₹101.</td><td>—</td></tr>
+<tr><td>6 · Payment</td><td>Razorpay checkout, verified by the server (<a href="#patient-payment-and-razorpay">payment</a>).</td><td>Payment</td></tr>
+<tr><td>7 · Success</td><td>Consultation ID shown; moves to the consultation after 12 seconds.</td><td>Consultation <code>ACTIVE</code>, doctor notified</td></tr>
+</tbody>
+</table>
+</div>
+<p>A patient who leaves part-way returns to the same unpaid consultation from their list (“Complete details and pay”); what was saved is prefilled.</p>
 <h3 id="sequence-1"><a class="header" href="#sequence-1">Sequence</a></h3>
 <pre class="mermaid">sequenceDiagram
   autonumber
   actor D as Doctor
-  participant WA as WhatsApp (manual)
   actor P as Patient
-  participant UI as Patient interface
-  participant BE as MeraApnaDoc backend
-  D-&gt;&gt;BE: Generate referral link (REF-01)
-  BE--&gt;&gt;D: Link with embedded doctor code
-  D-&gt;&gt;WA: Share with prewritten message, English + selected languages
-  WA--&gt;&gt;P: Link
-  P-&gt;&gt;UI: Open link
-  UI-&gt;&gt;BE: Resolve doctor code
-  BE--&gt;&gt;UI: Doctor code, locked (REF-02)
-  P-&gt;&gt;UI: Enter mobile number (REF-03)
-  Note over UI,BE: Authentication step pending (REF-07 / OI-10)
-  UI-&gt;&gt;BE: Create or open patient profile
-  P-&gt;&gt;UI: Start new consultation (REF-04)
-  UI-&gt;&gt;BE: Check doctor availability
-  alt Doctor in buffer or hard pause
-    BE--&gt;&gt;UI: Not accepting
-    UI--&gt;&gt;P: Currently Unavailable (REF-05)
-  else Accepting
-    BE-&gt;&gt;BE: Consultation record, NOT_ACTIVATED
-    BE--&gt;&gt;UI: Proceed to ₹101 payment
+  participant UI as Web app
+  participant BE as Backend
+  participant R as Razorpay
+  D-&gt;&gt;BE: Invite patient (name, mobile)
+  BE--&gt;&gt;D: Personal link
+  D-&gt;&gt;P: Share link
+  P-&gt;&gt;UI: Open link, enter mobile
+  UI-&gt;&gt;BE: Sign in (code, passcode, mobile)
+  UI-&gt;&gt;BE: Start consultation (NOT_ACTIVATED)
+  UI-&gt;&gt;BE: Save details, submission, documents
+  UI-&gt;&gt;BE: Language + terms acceptance
+  P-&gt;&gt;UI: Review, pay ₹101
+  UI-&gt;&gt;BE: Create order (refused without accepted terms)
+  UI-&gt;&gt;R: Checkout
+  UI-&gt;&gt;BE: Verify result
+  BE-&gt;&gt;R: Confirm payment
+  alt Captured, amount matches
+    BE-&gt;&gt;BE: ACTIVE, consultation ID, ledger
+    BE--&gt;&gt;D: Notification
+  else Failed or unclear
+    BE--&gt;&gt;UI: Retry or "Under verification"
   end
 </pre>
 
-<p><strong>Implementation status (12 Dec 2026).</strong> The “invite a patient by name and mobile number” form and the invitation-language selector were removed from the doctor app. <code>REF-06</code> (extra invitation languages) therefore has no screen; the server still stores the setting. A patient’s own language choice and its lock are unchanged.</p>
-<div class="warning">
-<p><strong>Open blocker.</strong> The server currently signs a patient in only through a personal invitation (code and passcode). A general referral link cannot complete sign-in against it, so with the invitation form removed there is no way to onboard a new patient on the live backend until referral-link sign-in is built. How the patient proves ownership of the mobile number is still undecided (<code>REF-07</code>, <code>OI-10</code>).</p>
+<h3 id="patient-fields"><a class="header" href="#patient-fields">Patient fields</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Rule</th></tr>
+</thead>
+<tbody>
+<tr><td>First name, last name</td><td>Required, up to 50 characters each</td></tr>
+<tr><td>Age</td><td>Required, whole number 0–120 (stored as entered for this consultation)</td></tr>
+<tr><td>Gender</td><td>Required: Female, Male, Other, Prefer not to say</td></tr>
+<tr><td>Mobile number</td><td>From the invitation; read-only</td></tr>
+<tr><td>Reason for consultation, symptoms</td><td>Required</td></tr>
+<tr><td>Previous prescriptions, lab reports, X-rays</td><td>Optional; JPG, PNG, WebP or PDF, up to 10 MB each (<a href="#media-upload-and-validation">uploads</a>)</td></tr>
+<tr><td>Language, terms acceptance</td><td>Required</td></tr>
+</tbody>
+</table>
 </div>
-
+<p>Medical history and current medication are <strong>not</strong> collected: the data model has no fields for them.</p>
+<h3 id="terms"><a class="header" href="#terms">Terms</a></h3>
+<p>The terms text is a <strong>placeholder</strong> (version <code>draft-2026-12-12</code>) to be replaced by the client. The accepted version and time are stored on the consultation; payment is refused until they exist, and a changed version must be accepted again.</p>
+<h3 id="security-of-the-link"><a class="header" href="#security-of-the-link">Security of the link</a></h3>
+<p>The passcode is built from the patient’s name and mobile digits (client rule), so it is guessable by someone who knows both. Protection rests on holding the link <strong>and</strong> typing the invited number; there is no OTP (<code>OI-10</code>). Sign-in attempts are rate-limited. The passcode sits in the URL fragment, which browsers do not send to web servers.</p>
 <h2 id="alternate-workflows-2"><a class="header" href="#alternate-workflows-2">Alternate workflows</a></h2>
 <div class="table-wrapper">
 <table>
@@ -2282,51 +2302,28 @@
 <tr><th>Case</th><th>Behaviour</th><th>Source</th></tr>
 </thead>
 <tbody>
-<tr><td>Returning patient</td><td>Mobile number opens existing profile</td><td><code>REF-03</code></td></tr>
-<tr><td>Patient starting for a family member</td><td>Same link; person selected in the consultation (<code>CON-01</code>)</td><td><code>PRO-02</code></td></tr>
-<tr><td>Patient already has a consultation with this doctor</td><td>A new one is a new paid consultation</td><td><code>PRO-06</code></td></tr>
-<tr><td>Patient uses another doctor’s link</td><td>Separate consultation with that doctor</td><td><code>PRO-03</code></td></tr>
+<tr><td>Returning patient</td><td>Same mobile number opens the existing profile</td><td><code>REF-03</code></td></tr>
+<tr><td>Consultation for a family member</td><td>Person chosen before the details; a separate consultation and payment</td><td><code>PRO-02</code></td></tr>
+<tr><td>Another consultation with the same doctor</td><td>A new paid consultation</td><td><code>PRO-06</code></td></tr>
+<tr><td>General link <code>/r/&lt;code&gt;</code></td><td>Does not sign anyone in; a signed-in patient can start a consultation from it</td><td>—</td></tr>
 </tbody>
 </table>
 </div>
 <h2 id="business-rules-3"><a class="header" href="#business-rules-3">Business rules</a></h2>
-<ul>
-<li><code>BR-01</code> no self-registration · <code>BR-02</code> no approval list · <code>BR-03</code> no consent step · <code>BR-15</code> “Currently Unavailable” during buffer/hard pause.</li>
-<li>The doctor code must be taken from the link <strong>and validated on the server</strong>; a locked field in the browser is not a security control. <strong>Technical recommendation — requires review/approval.</strong></li>
-</ul>
-<h2 id="inputs-2"><a class="header" href="#inputs-2">Inputs</a></h2>
-<p>Referral link (doctor code), patient mobile number, selected language (<code>LANG-01</code>), authentication factor (pending).</p>
-<h2 id="outputs-2"><a class="header" href="#outputs-2">Outputs</a></h2>
-<p>Patient profile (mobile number, preferred language, created date — S1 §7); a <code>NOT_ACTIVATED</code> consultation linked to doctor and patient; or a “Currently Unavailable” response.</p>
-<h2 id="notifications-2"><a class="header" href="#notifications-2">Notifications</a></h2>
-<p>None specified at this stage. The doctor is notified only after verified payment (<code>NOT-03</code>).</p>
-<h2 id="error-handling-2"><a class="header" href="#error-handling-2">Error handling</a></h2>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Error</th><th>Handling</th><th>Status</th></tr>
-</thead>
-<tbody>
-<tr><td>Invalid / unknown doctor code in link</td><td>Not specified — <code>EC-01</code></td><td>Not specified</td></tr>
-<tr><td>Link for a deleted doctor</td><td>Not specified — <code>EC-02</code></td><td>Not specified</td></tr>
-<tr><td>Malformed mobile number</td><td>Not specified (format rules absent)</td><td>Not specified</td></tr>
-<tr><td>Doctor not accepting</td><td>“Currently Unavailable”</td><td><code>[C]</code></td></tr>
-</tbody>
-</table>
-</div>
+<p><code>BR-01</code> no self-registration · <code>BR-02</code> no approval list · <code>BR-15</code> “Currently Unavailable” during buffer/hard pause. <code>BR-03</code> (no consent step) is <strong>changed</strong>: terms acceptance is now required (<code>DL-36</code>).</p>
 <h2 id="data-entities-2"><a class="header" href="#data-entities-2">Data entities</a></h2>
-<p><code>PATIENT</code>, <code>CONSULTATION</code> (status <code>NOT_ACTIVATED</code>), <code>DOCTOR</code> (doctor code — field name not specified in S1 §7; the code itself is in <code>REF-01</code>).</p>
+<p><code>INVITATION</code>, <code>PATIENT</code>, <code>FAMILY_MEMBER</code>, <code>CONSULTATION</code> (holds details and consent before payment), <code>DOCUMENT</code>.</p>
 <h2 id="api-interactions-2"><a class="header" href="#api-interactions-2">API interactions</a></h2>
-<p><code>OP-06</code> Generate referral link · <code>OP-07</code> Resolve doctor code · <code>OP-08</code> Identify patient by mobile · <code>OP-09</code> Availability check · <code>OP-10</code> Start consultation.</p>
+<p>See <a href="#api-reference">API Reference</a> <code>OP-06</code>–<code>OP-10c</code>.</p>
 <h2 id="permissions-2"><a class="header" href="#permissions-2">Permissions</a></h2>
-<p>Any person holding a link can reach the mobile-number step. What protects an existing profile from someone else typing that number is the pending authentication method.</p>
+<p>A patient reads and changes only their own consultations; details can be changed only while unpaid. Doctors cannot see an unpaid consultation or its documents.</p>
 <h2 id="open-questions-3"><a class="header" href="#open-questions-3">Open questions</a></h2>
 <div class="callout pending">
 <ul>
-<li><strong><code>OI-10</code></strong> — patient authentication; passkey rule not adopted; OTP/link expiry/binding recommended (<code>NFR-05</code>).</li>
-<li><strong><code>HOI-03</code> / <code>CF-08</code></strong> — Is the profile persisted on mobile-number entry (S1 <code>REF-03</code>) or only after verified payment (brief S3; S1 <code>PAY-03</code> “create/link”)?</li>
+<li><strong><code>OI-10</code></strong> — patient authentication; no OTP is used.</li>
+<li>Final terms and conditions text.</li>
+<li>How long unpaid consultations and their uploads are kept. Nothing deletes them today.</li>
 <li><strong><code>OI-16</code></strong> — WhatsApp message wording.</li>
-<li>Does a referral link expire? Not specified.</li>
 </ul>
 </div>
 
@@ -2343,7 +2340,7 @@
 <h2 id="actors-4"><a class="header" href="#actors-4">Actors</a></h2>
 <p>Patient · Family member (data subject only) · Doctor (seen by name/photo).</p>
 <h2 id="preconditions-3"><a class="header" href="#preconditions-3">Preconditions</a></h2>
-<p>The patient has entered at least once through a referral link (<code>BR-01</code>).</p>
+<p>The patient has signed in at least once through a personal link from a doctor (<code>BR-01</code>).</p>
 <h2 id="main-workflow-3"><a class="header" href="#main-workflow-3">Main workflow</a></h2>
 <pre class="mermaid">flowchart TD
   A(["Patient opens platform"]) --&gt; B["Log in with mobile number&lt;br/&gt;method pending (REF-07)"]
@@ -2379,6 +2376,7 @@
 <li>To consult again — for self or a family member — the patient uses the doctor’s referral link / “Consult Again” and pays ₹101 for a <strong>new</strong> consultation (<code>PRO-06</code>).</li>
 <li>If the doctor is in buffer/hard pause, “Currently Unavailable” is shown.</li>
 </ol>
+<p>Each consultation for a family member goes through the same <a href="#patient-referral-and-entry">details, consent and payment steps</a>. The age and gender typed for that consultation are what the doctor sees and what the prescription prints, for self and family alike.</p>
 <h2 id="alternate-workflows-3"><a class="header" href="#alternate-workflows-3">Alternate workflows</a></h2>
 <div class="table-wrapper">
 <table>
@@ -2400,13 +2398,13 @@
 <li>History fields: doctor’s name, doctor’s profile image, consultation ID, status (<code>PRO-04</code>).</li>
 <li>Full doctor profile never visible to patients (<code>PRO-05</code>).</li>
 </ul>
-<h2 id="inputs-3"><a class="header" href="#inputs-3">Inputs</a></h2>
+<h2 id="inputs-2"><a class="header" href="#inputs-2">Inputs</a></h2>
 <p>Family member: name, basic details (S1 §7 — “basic details” not further specified).</p>
-<h2 id="outputs-3"><a class="header" href="#outputs-3">Outputs</a></h2>
+<h2 id="outputs-2"><a class="header" href="#outputs-2">Outputs</a></h2>
 <p>Family-member records; history list; prescription PDFs.</p>
-<h2 id="notifications-3"><a class="header" href="#notifications-3">Notifications</a></h2>
+<h2 id="notifications-2"><a class="header" href="#notifications-2">Notifications</a></h2>
 <p>None specific to this module.</p>
-<h2 id="error-handling-3"><a class="header" href="#error-handling-3">Error handling</a></h2>
+<h2 id="error-handling-2"><a class="header" href="#error-handling-2">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -2442,11 +2440,13 @@
 <p><strong>Requirements:</strong> <code>PAY-01</code>–<code>PAY-09</code>, <code>BR-04</code>, <code>BR-06</code>–<code>BR-10</code>, <code>OPS-02</code>, <code>NFR-04</code>, <code>NFR-10</code> · <strong>Sources:</strong> S1 §4.4 (pp. 6–7), S1 §8.1 (p. 14), S2 F02 (p. 3) · <strong>Implementation not verified.</strong></p>
 <h2 id="module-purpose-4"><a class="header" href="#module-purpose-4">Module purpose</a></h2>
 <p>Collect the consultation fee and turn a payment into exactly one active consultation — never zero when paid, never two, never one when unpaid.</p>
+<p><strong>Order of steps.</strong> Payment is the <strong>last</strong> step: details, medical information, uploads, language and terms come first (<a href="#patient-referral-and-entry">entry</a>). The server refuses checkout (<code>ONBOARDING_INCOMPLETE</code>) until the terms are accepted.</p>
+<p><strong>Implemented.</strong> Order and amount are created on the server; the checkout signature and the payment status are checked with Razorpay; webhooks are signature-checked; repeated or simultaneous confirmations activate once. A failed or cancelled payment leaves the unpaid consultation and its files untouched, so retry uploads nothing again. The webhook and verification code did not change with the new step order.</p>
 <h2 id="actors-5"><a class="header" href="#actors-5">Actors</a></h2>
 <p>Patient · Razorpay · Backend verifier (look-over) · Doctor (notified) · Platform owner (settlement).</p>
 <h2 id="preconditions-4"><a class="header" href="#preconditions-4">Preconditions</a></h2>
 <ul>
-<li>A <code>NOT_ACTIVATED</code> consultation exists for this patient and doctor.</li>
+<li>A <code>NOT_ACTIVATED</code> consultation exists for this patient and doctor, with the terms accepted.</li>
 <li>The doctor was accepting new consultations at the start (<code>REF-05</code>).</li>
 </ul>
 <h2 id="payment-state-machine"><a class="header" href="#payment-state-machine">Payment state machine</a></h2>
@@ -2593,11 +2593,11 @@
 
 <h2 id="business-rules-5"><a class="header" href="#business-rules-5">Business rules</a></h2>
 <p><code>BR-04</code> ₹101 to platform owner via Razorpay · <code>BR-06</code> verified success only · <code>BR-07</code> three states shown distinctly · <code>BR-08</code> look-over follows gateway status · <code>BR-09</code> clarification + safe retry · <code>BR-10</code> no duplicates.</p>
-<h2 id="inputs-4"><a class="header" href="#inputs-4">Inputs</a></h2>
+<h2 id="inputs-3"><a class="header" href="#inputs-3">Inputs</a></h2>
 <p>Consultation reference; amount ₹101; gateway callback and status responses.</p>
-<h2 id="outputs-4"><a class="header" href="#outputs-4">Outputs</a></h2>
+<h2 id="outputs-3"><a class="header" href="#outputs-3">Outputs</a></h2>
 <p>Payment record (consultation/subscription ID, amount, gateway reference, gateway status code, state, timestamps — S1 §7); activated consultation; ledger entry; notifications.</p>
-<h2 id="notifications-4"><a class="header" href="#notifications-4">Notifications</a></h2>
+<h2 id="notifications-3"><a class="header" href="#notifications-3">Notifications</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -2610,7 +2610,7 @@
 </tbody>
 </table>
 </div>
-<h2 id="error-handling-4"><a class="header" href="#error-handling-4">Error handling</a></h2>
+<h2 id="error-handling-3"><a class="header" href="#error-handling-3">Error handling</a></h2>
 <p>See <a href="#error-handling-and-edge-cases">Edge Cases</a> <code>EC-05</code>–<code>EC-12</code>.</p>
 <h2 id="data-entities-4"><a class="header" href="#data-entities-4">Data entities</a></h2>
 <p><code>PAYMENT</code>, <code>CONSULTATION</code>, <code>LEDGER_ENTRY</code>, <code>NOTIFICATION</code>, <code>AUDIT_LOG</code> (payments are sensitive actions, <code>NFR-07</code>).</p>
@@ -2638,7 +2638,7 @@
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="consultation-lifecycle"><a class="header" href="#consultation-lifecycle">Consultation Lifecycle</a></h1>
 <blockquote>
-<p><strong>Summary.</strong> A consultation is created when a patient starts one from a referral link, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses “No action needed – Close consult”, or (only if the optional timeout is switched on) it auto-closes after a test request with no upload. By default a consultation waiting for test results stays open until the patient uploads them. A paid consultation can never be rejected or cancelled. There is no closure confirmation.</p>
+<p><strong>Summary.</strong> A consultation is created unpaid when the patient starts one, collects the details and documents, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses “No action needed – Close consult”, or (only if the optional timeout is switched on) it auto-closes after a test request with no upload. By default a consultation waiting for test results stays open until the patient uploads them. A paid consultation can never be rejected or cancelled. There is no closure confirmation.</p>
 </blockquote>
 <p><strong>Requirements:</strong> <code>CON-01</code>–<code>CON-13</code>, <code>BR-02</code>, <code>BR-19</code>, <code>BR-20</code> · <strong>Sources:</strong> S1 §4.5 (pp. 8–9), S1 §8.2 (p. 15), S2 F03 (pp. 4–5) · <strong>Implementation not verified.</strong></p>
 <div class="callout conflict">
@@ -2655,7 +2655,7 @@
 <h2 id="actors-6"><a class="header" href="#actors-6">Actors</a></h2>
 <p>Patient · Doctor · Scheduler (auto-close) · Notification service · Document generation.</p>
 <h2 id="preconditions-5"><a class="header" href="#preconditions-5">Preconditions</a></h2>
-<p>Verified payment (<code>BR-06</code>). Whether person selection and submission happen before or after payment is <code>HOI-06</code> (S2 F03 shows them after activation).</p>
+<p>Verified payment (<code>BR-06</code>). Person selection and submission happen <strong>before</strong> payment (<code>DL-37</code>, resolves <code>HOI-06</code>).</p>
 <h2 id="state-machine"><a class="header" href="#state-machine">State machine</a></h2>
 <p>S1 §8.2 state names.</p>
 <pre class="mermaid">stateDiagram-v2
@@ -2678,7 +2678,7 @@
 <tr><th>State</th><th>Meaning</th><th>Who can act</th></tr>
 </thead>
 <tbody>
-<tr><td><code>NOT_ACTIVATED</code></td><td>Started, not yet paid/verified</td><td>Patient (pay)</td></tr>
+<tr><td><code>NOT_ACTIVATED</code></td><td>Started, not yet paid: the pending onboarding record; hidden from the doctor</td><td>Patient (details, submission, documents, consent, pay)</td></tr>
 <tr><td><code>ACTIVE</code></td><td>Paid; doctor reviewing or prescribing</td><td>Doctor, patient (submit)</td></tr>
 <tr><td><code>AWAITING_RESULTS</code></td><td>Tests requested; 7-day window running</td><td>Patient (upload), scheduler</td></tr>
 <tr><td><code>CLOSED_DOCTOR</code></td><td>Doctor ended it</td><td>—</td></tr>
@@ -2693,9 +2693,9 @@
 
 <h2 id="main-workflow-5"><a class="header" href="#main-workflow-5">Main workflow</a></h2>
 <pre class="mermaid">flowchart TD
-  A(["Consultation ACTIVE&lt;br/&gt;after verified payment"]) --&gt; B["Patient selects or adds family member (CON-01)"]
-  B --&gt; C["Patient submits problem, symptoms, supporting files (CON-02)&lt;br/&gt;each file passes upload validation"]
-  C --&gt; D["Doctor reviews submission (CON-04)"]
+  S["Patient selects self or family member (CON-01)"] --&gt; B["Details, problem, symptoms, files, consent (CON-02)"]
+  B --&gt; A(["Consultation ACTIVE&lt;br/&gt;after verified payment"])
+  A --&gt; D["Doctor reviews submission (CON-04)"]
   D --&gt; E{"Doctor decision"}
   E -- "Tests, with or without prescription" --&gt; T[["Test-request loop"]]
   E -- "Prescription only" --&gt; RX["Prepare prescription"]
@@ -2718,8 +2718,8 @@
 
 <ol>
 <li>Patient selects or adds the person the consultation is for (<code>CON-01</code>).</li>
-<li>Patient submits problem, symptoms and supporting files; each file passes <a href="#media-upload-and-validation">upload validation</a> (<code>CON-02</code>).</li>
-<li>The consultation appears on the doctor’s dashboard as active — no approval (<code>CON-03</code>).</li>
+<li>Patient submits details, problem, symptoms and supporting files and accepts the terms; each file passes <a href="#media-upload-and-validation">upload validation</a> (<code>CON-02</code>).</li>
+<li>After verified payment the consultation appears on the doctor’s dashboard as active — no approval (<code>CON-03</code>).</li>
 <li>Doctor reviews and chooses (<code>CON-04</code>):
 <ul>
 <li><strong>tests</strong> (with or without a prescription) → <a href="#test-requests-and-follow-ups">test-request loop</a>;</li>
@@ -2735,28 +2735,22 @@
 <h3 id="creation-and-activation-sequence"><a class="header" href="#creation-and-activation-sequence">Creation and activation sequence</a></h3>
 <pre class="mermaid">sequenceDiagram
   autonumber
-  participant PAY as Payment verification
-  participant BE as Consultation engine
-  participant L as Ledger
-  participant N as Notification service
-  actor D as Doctor
   actor P as Patient
-  participant U as Upload validation
-  PAY-&gt;&gt;BE: Payment SUCCESSFUL for consultation
+  participant BE as Consultation engine
+  participant PAY as Payment verification
+  participant L as Ledger
+  actor D as Doctor
+  P-&gt;&gt;BE: Start consultation (NOT_ACTIVATED, hidden from doctor)
+  P-&gt;&gt;BE: Details, submission, documents, terms
+  P-&gt;&gt;PAY: Pay ₹101
+  PAY-&gt;&gt;BE: Payment SUCCESSFUL
   BE-&gt;&gt;BE: Already active? Idempotent (BR-10)
   alt Already processed
-    BE--&gt;&gt;PAY: No-op, no duplicate consultation
+    BE--&gt;&gt;PAY: No-op
   else First verified success
     BE-&gt;&gt;BE: NOT_ACTIVATED to ACTIVE, unique consultation ID
-    BE-&gt;&gt;BE: Link mobile-number profile (PAY-03)
-    BE-&gt;&gt;L: Consultation ID and basic payment details (PAY-08)
-    BE-&gt;&gt;N: Consultation activated
-    N--&gt;&gt;D: In-software notification (NOT-03)
-    Note over D,BE: Appears directly as active, no approval list (CON-03)
-    P-&gt;&gt;BE: Select self or family member (CON-01)
-    P-&gt;&gt;BE: Submit problem and symptoms (CON-02)
-    P-&gt;&gt;U: Supporting files
-    U--&gt;&gt;BE: Accepted files only (UPL-04)
+    BE-&gt;&gt;L: Consultation ID and payment details (PAY-08)
+    BE--&gt;&gt;D: In-software notification (NOT-03)
   end
 </pre>
 
@@ -2794,13 +2788,13 @@
 <li><code>BR-20</code> — no closure confirmation; three closure paths.</li>
 <li>Each consultation has its own ID, record and status (S2 <code>BR-CON-003</code>).</li>
 </ul>
-<h2 id="inputs-5"><a class="header" href="#inputs-5">Inputs</a></h2>
+<h2 id="inputs-4"><a class="header" href="#inputs-4">Inputs</a></h2>
 <p>Person selection; problem; symptoms; files; doctor’s decisions, prescription, advice, follow-up.</p>
-<h2 id="outputs-5"><a class="header" href="#outputs-5">Outputs</a></h2>
+<h2 id="outputs-4"><a class="header" href="#outputs-4">Outputs</a></h2>
 <p>Consultation record (unique ID, doctor, patient, family member, status, closure reason, created/closed dates, 7-day window dates — S1 §7); prescriptions; test requests; notifications.</p>
-<h2 id="notifications-5"><a class="header" href="#notifications-5">Notifications</a></h2>
+<h2 id="notifications-4"><a class="header" href="#notifications-4">Notifications</a></h2>
 <p><code>NOT-03</code> activated → doctor · <code>NOT-05</code> test requested → patient · <code>NOT-06</code> prescription → patient · <code>NOT-07</code> auto-close → patient.</p>
-<h2 id="error-handling-5"><a class="header" href="#error-handling-5">Error handling</a></h2>
+<h2 id="error-handling-4"><a class="header" href="#error-handling-4">Error handling</a></h2>
 <p>See <a href="#error-handling-and-edge-cases">Edge Cases</a> <code>EC-16</code>, <code>EC-20</code>, <code>EC-32</code>, <code>EC-33</code>.</p>
 <h2 id="data-entities-5"><a class="header" href="#data-entities-5">Data entities</a></h2>
 <p><code>CONSULTATION</code>, <code>SUBMISSION_AND_FILES</code>, <code>TEST_REQUEST</code>, <code>PRESCRIPTION</code>, <code>NOTIFICATION</code>, <code>AUDIT_LOG</code>.</p>
@@ -2811,7 +2805,6 @@
 <h2 id="open-questions-6"><a class="header" href="#open-questions-6">Open questions</a></h2>
 <ul>
 <li><code>OI-06</code> / <code>CON-13</code> — 7-day window start and restart.</li>
-<li><code>HOI-06</code> — submission before or after payment.</li>
 <li>Can a doctor close while <code>AWAITING_RESULTS</code>? Not specified.</li>
 <li>Is the patient notified on doctor-initiated closure? Not specified.</li>
 <li>Is there a response-time expectation for doctors? Not specified.</li>
@@ -2892,10 +2885,10 @@
 </ul>
 <h2 id="inputs--outputs"><a class="header" href="#inputs--outputs">Inputs / outputs</a></h2>
 <p>Reads consultations, subscription state, notifications. Writes clinical actions via the <a href="#consultation-lifecycle">consultation engine</a>.</p>
-<h2 id="notifications-6"><a class="header" href="#notifications-6">Notifications</a></h2>
+<h2 id="notifications-5"><a class="header" href="#notifications-5">Notifications</a></h2>
 <p><code>NOT-03</code> new paid consultation · <code>NOT-08</code> reminders.</p>
 <p><strong>Pop-ups.</strong> Unread notifications (new paid consultation, payment events and other doctor notices) also appear as a small card, at most the two newest at a time, except on the Notifications page. Each has a close button reachable by keyboard. Closing hides that one card for the browser session; it does <strong>not</strong> mark the notification as read, and it stays in the Notifications list. Cards appear when the app loads or refreshes notifications; there is no live push.</p>
-<h2 id="error-handling-6"><a class="header" href="#error-handling-6">Error handling</a></h2>
+<h2 id="error-handling-5"><a class="header" href="#error-handling-5">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -3016,7 +3009,7 @@
 </div>
 <p>Patient ID is <code>PT-</code> plus the first eight characters of the patient’s internal identifier. Long prescriptions continue on further pages, each identifying doctor, patient and consultation.</p>
 <h3 id="snapshot-and-limits"><a class="header" href="#snapshot-and-limits">Snapshot and limits</a></h3>
-<p>The published letterhead is copied into the version’s header when it is issued, with the patient ID and consultation date. Issued versions and their PDFs never change. The server PDF is the authoritative copy: English, Latin characters only, signature text in Times Italic (the on-screen preview uses a device cursive font), footer text limited to two lines. Self-consultation age and sex are not collected, so they are omitted. Saves are audited without values; only the signed-in doctor can read or change their letterhead.</p>
+<p>The published letterhead is copied into the version’s header when it is issued, with the patient ID and consultation date. Issued versions and their PDFs never change. The server PDF is the authoritative copy: English, Latin characters only, signature text in Times Italic (the on-screen preview uses a device cursive font), footer text limited to two lines. Age and sex are those entered for the consultation before payment (self or family); consultations created before 12 Dec 2026 have none, so they are omitted. Saves are audited without values; only the signed-in doctor can read or change their letterhead.</p>
 <h2 id="alternate-workflows-6"><a class="header" href="#alternate-workflows-6">Alternate workflows</a></h2>
 <div class="table-wrapper">
 <table>
@@ -3036,13 +3029,13 @@
 <li>Patient receives both languages (<code>LANG-03</code>).</li>
 <li>Patient cannot edit (<code>CON-10</code>).</li>
 </ul>
-<h2 id="inputs-6"><a class="header" href="#inputs-6">Inputs</a></h2>
+<h2 id="inputs-5"><a class="header" href="#inputs-5">Inputs</a></h2>
 <p>English prescription text, advice, follow-up; doctor signature and name (assumed on the PDF — <strong>not specified</strong>).</p>
-<h2 id="outputs-6"><a class="header" href="#outputs-6">Outputs</a></h2>
+<h2 id="outputs-5"><a class="header" href="#outputs-5">Outputs</a></h2>
 <p><code>PRESCRIPTION</code> (English text, patient-language text, advice, follow-up, version history — S1 §7); PDF files.</p>
-<h2 id="notifications-7"><a class="header" href="#notifications-7">Notifications</a></h2>
+<h2 id="notifications-6"><a class="header" href="#notifications-6">Notifications</a></h2>
 <p><code>NOT-06</code> prescription available → patient.</p>
-<h2 id="error-handling-7"><a class="header" href="#error-handling-7">Error handling</a></h2>
+<h2 id="error-handling-6"><a class="header" href="#error-handling-6">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -3165,13 +3158,13 @@
 <li>Catalogue tests take the catalogue’s name on the server; a custom name is stored as typed and marked custom.</li>
 <li>Optional auto-close (<code>TEST_RESULTS_TIMEOUT_ENABLED</code>, off by default) is a closure: retention starts (see <a href="#document-retention-and-deletion">18</a>).</li>
 </ul>
-<h2 id="inputs-7"><a class="header" href="#inputs-7">Inputs</a></h2>
+<h2 id="inputs-6"><a class="header" href="#inputs-6">Inputs</a></h2>
 <p>Requested tests: a list of 1–20 items, each a catalogue test (<code>catalogItemId</code>) or a custom name (up to 200 characters, optional note), plus optional instructions (up to 1,000 characters); result files.</p>
-<h2 id="outputs-7"><a class="header" href="#outputs-7">Outputs</a></h2>
+<h2 id="outputs-6"><a class="header" href="#outputs-6">Outputs</a></h2>
 <p><code>TEST_REQUEST</code> (consultation ID, requested tests, requested date, due date, result files); state changes; notifications.</p>
-<h2 id="notifications-8"><a class="header" href="#notifications-8">Notifications</a></h2>
+<h2 id="notifications-7"><a class="header" href="#notifications-7">Notifications</a></h2>
 <p><code>NOT-05</code> test requested → patient (in-software) · <code>NOT-07</code> auto-close → patient (in-app).</p>
-<h2 id="error-handling-8"><a class="header" href="#error-handling-8">Error handling</a></h2>
+<h2 id="error-handling-7"><a class="header" href="#error-handling-7">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -3235,9 +3228,9 @@
 </pre>
 
 <ol>
-<li>Doctor creates the referral invitation in English plus extra languages the doctor selects (<code>REF-06</code>).</li>
-<li>Patient opens the invitation/app.</li>
-<li>Patient selects a preferred language (<code>LANG-01</code>).</li>
+<li>Doctor creates the invitation; the message is in English (<code>REF-06</code> extra languages have no screen).</li>
+<li>Patient opens the link and fills in the details.</li>
+<li>Patient chooses a preferred language in the consent step, before the first payment (<code>LANG-01</code>). The doctor’s language never sets it. After the first paid consultation it is locked, and the server refuses a change (<code>LANGUAGE_LOCKED</code>). Prescriptions already issued keep their snapshot.</li>
 <li>Patient screens appear in that language.</li>
 <li>Patient submits problem and symptoms.</li>
 <li>Doctor reviews in English.</li>
@@ -3265,9 +3258,9 @@
 <p><code>BR-25</code>: selected language shown on patient side only; doctors write English; patient gets both.</p>
 <h2 id="inputs--outputs-1"><a class="header" href="#inputs--outputs-1">Inputs / outputs</a></h2>
 <p>Input: language choice (stored as <code>PATIENT.preferred_language</code>). Output: localised patient UI; <code>PRESCRIPTION.patient_language_text</code>.</p>
-<h2 id="notifications-9"><a class="header" href="#notifications-9">Notifications</a></h2>
+<h2 id="notifications-8"><a class="header" href="#notifications-8">Notifications</a></h2>
 <p>None specific.</p>
-<h2 id="error-handling-9"><a class="header" href="#error-handling-9">Error handling</a></h2>
+<h2 id="error-handling-8"><a class="header" href="#error-handling-8">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -3308,7 +3301,7 @@
 <h2 id="actors-11"><a class="header" href="#actors-11">Actors</a></h2>
 <p>Patient · Content-check service (provider pending) · Upload validation component.</p>
 <h2 id="preconditions-10"><a class="header" href="#preconditions-10">Preconditions</a></h2>
-<p>An active consultation (submission) or one awaiting results.</p>
+<p>An unpaid consultation being filled in, an active consultation, or one awaiting results.</p>
 <h2 id="main-workflow--per-file"><a class="header" href="#main-workflow--per-file">Main workflow — per file</a></h2>
 <pre class="mermaid">flowchart TD
   A(["Patient uploads one or more files"]) --&gt; F["Validate each file independently (UPL-04)"]
@@ -3356,13 +3349,13 @@
 <li>Adult clinical images of private body parts can be legitimate and may be accepted on patient confirmation.</li>
 <li>No manual review in this path. (Contrast: payments <em>do</em> have manual look-over — S1 §15 item 14.)</li>
 </ul>
-<h2 id="inputs-8"><a class="header" href="#inputs-8">Inputs</a></h2>
+<h2 id="inputs-7"><a class="header" href="#inputs-7">Inputs</a></h2>
 <p>Files; patient’s relevance confirmation.</p>
-<h2 id="outputs-8"><a class="header" href="#outputs-8">Outputs</a></h2>
+<h2 id="outputs-7"><a class="header" href="#outputs-7">Outputs</a></h2>
 <p>Per-file result (file type, check result, upload date — S1 §7 <code>SUBMISSION_AND_FILES</code>); stored accepted files; rejected-file messages.</p>
-<h2 id="notifications-10"><a class="header" href="#notifications-10">Notifications</a></h2>
+<h2 id="notifications-9"><a class="header" href="#notifications-9">Notifications</a></h2>
 <p>None specified beyond in-flow messages.</p>
-<h2 id="error-handling-10"><a class="header" href="#error-handling-10">Error handling</a></h2>
+<h2 id="error-handling-9"><a class="header" href="#error-handling-9">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -3482,15 +3475,16 @@
 <li>Ledger entry remains (<code>RET-06</code>).</li>
 <li>The monthly ZIP on the 2nd of the following month includes the documents (<code>RET-08</code>).</li>
 </ol>
+<p><strong>Unpaid consultations.</strong> Documents removed or replaced by the patient before payment are marked for deletion and purged. Uploads of a consultation that is never paid are <strong>not</strong> deleted automatically; the retention period is not decided.</p>
 <h2 id="business-rules-12"><a class="header" href="#business-rules-12">Business rules</a></h2>
 <p><code>BR-21</code>, <code>BR-22</code>, <code>BR-23</code>. The 90-day rule covers <strong>only</strong> doctor-generated documents; it never re-opens patient media (S1 §4.10 “Scope precision”).</p>
-<h2 id="inputs-9"><a class="header" href="#inputs-9">Inputs</a></h2>
+<h2 id="inputs-8"><a class="header" href="#inputs-8">Inputs</a></h2>
 <p>Closure timestamp (<code>CONSULTATION.closed_date</code>); scheduler clock.</p>
-<h2 id="outputs-9"><a class="header" href="#outputs-9">Outputs</a></h2>
+<h2 id="outputs-8"><a class="header" href="#outputs-8">Outputs</a></h2>
 <p>Deleted media; access-control decisions; audit entries (deletion is a sensitive action, <code>NFR-07</code>).</p>
-<h2 id="notifications-11"><a class="header" href="#notifications-11">Notifications</a></h2>
+<h2 id="notifications-10"><a class="header" href="#notifications-10">Notifications</a></h2>
 <p>None specified (no warning before deletion).</p>
-<h2 id="error-handling-11"><a class="header" href="#error-handling-11">Error handling</a></h2>
+<h2 id="error-handling-10"><a class="header" href="#error-handling-10">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -3626,13 +3620,13 @@
 </div>
 <h2 id="business-rules-13"><a class="header" href="#business-rules-13">Business rules</a></h2>
 <p><code>BR-24</code>. One ZIP per doctor; closed consultations only; preceding month; 2nd of month; doctor + Deepak Sir; inactivity → nothing.</p>
-<h2 id="inputs-10"><a class="header" href="#inputs-10">Inputs</a></h2>
+<h2 id="inputs-9"><a class="header" href="#inputs-9">Inputs</a></h2>
 <p>Doctor list; activity data; closed consultations; documents; ledger.</p>
-<h2 id="outputs-10"><a class="header" href="#outputs-10">Outputs</a></h2>
+<h2 id="outputs-9"><a class="header" href="#outputs-9">Outputs</a></h2>
 <p>ZIP file per eligible doctor; <code>MONTHLY_PACKAGE</code> record (doctor ID, month, file reference, emailed time — S1 §7); two emails.</p>
-<h2 id="notifications-12"><a class="header" href="#notifications-12">Notifications</a></h2>
+<h2 id="notifications-11"><a class="header" href="#notifications-11">Notifications</a></h2>
 <p><code>NOT-09</code> — email to doctor and Deepak Sir. <strong>The only email in the system.</strong></p>
-<h2 id="error-handling-12"><a class="header" href="#error-handling-12">Error handling</a></h2>
+<h2 id="error-handling-11"><a class="header" href="#error-handling-11">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -3732,7 +3726,7 @@
 <p><strong>Technical recommendation — requires review/approval (<code>TR-09</code>).</strong> Browser notifications are lost if the user is offline or has denied permission. Persist every notification (<code>NOTIFICATION</code>: recipient, event, channel, sent/read time — S1 §7) and show an in-app list (<code>NOT-10</code> <code>[R]</code>). Without this, <code>NOT-03</code> (new paid consultation) can be missed by the doctor.</p>
 </div>
 
-<p><strong>Doctor pop-ups.</strong> The doctor app shows unread notifications as dismissible cards (see <a href="#notifications-6">Doctor Dashboard</a>). Dismissing a card is a display choice kept in the browser; delivery and read state are unaffected.</p>
+<p><strong>Doctor pop-ups.</strong> The doctor app shows unread notifications as dismissible cards (see <a href="#notifications-5">Doctor Dashboard</a>). Dismissing a card is a display choice kept in the browser; delivery and read state are unaffected.</p>
 <h2 id="data-entities-13"><a class="header" href="#data-entities-13">Data entities</a></h2>
 <p><code>NOTIFICATION</code> (recipient, event, channel, sent time, read time).</p>
 <h2 id="api-interactions-13"><a class="header" href="#api-interactions-13">API interactions</a></h2>
@@ -4148,6 +4142,7 @@
 <p>S1 says the unique ID is generated on verified success (<code>PAY-03</code>), but the payment entity references a consultation ID. A consultation record therefore exists before activation (<code>NOT_ACTIVATED</code>) and may need an internal identifier distinct from the patient-facing “unique consultation ID”. Design decision — <strong>technical recommendation — requires review/approval.</strong></p>
 </div>
 
+<p><strong>Onboarding columns</strong> (migration <code>20261219090000_patient_onboarding</code>, all nullable): <code>patient_first_name</code>, <code>patient_last_name</code>, <code>patient_age</code>, <code>patient_gender</code>, <code>terms_version</code>, <code>terms_accepted_at</code>. They hold what the patient entered for this consultation. Consultations created earlier have none. No new table or status: the unpaid <code>NOT_ACTIVATED</code> consultation is the pending record. The language lock needs no column: a patient with any consultation past <code>NOT_ACTIVATED</code> is locked.</p>
 <h3 id="submission_and_files"><a class="header" href="#submission_and_files">SUBMISSION_AND_FILES</a></h3>
 <div class="table-wrapper">
 <table>
@@ -4389,11 +4384,14 @@
 <tr><th>OP</th><th>Operation</th><th>Caller</th><th>Inputs</th><th>Effects</th><th>Notifies</th><th>Entities</th><th>Reqs</th></tr>
 </thead>
 <tbody>
-<tr><td><code>OP-06</code></td><td>Generate referral link</td><td>Doctor (own)</td><td>—</td><td>Link with embedded doctor code; prewritten English message</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-01</code>, <code>REF-06</code> (no screen for extra languages)</td></tr>
+<tr><td><code>OP-06</code></td><td>Invite a patient; list; revoke</td><td>Doctor (own)</td><td><code>POST/GET /doctors/me/invitations</code>, <code>DELETE /doctors/me/invitations/:id</code>: patient name, mobile</td><td>Personal link <code>/i/&lt;code&gt;#passcode=…</code>; prewritten English message</td><td>—</td><td><code>INVITATION</code></td><td><code>REF-01</code></td></tr>
 <tr><td><code>OP-07</code></td><td>Resolve doctor code</td><td>Public</td><td>Code from link</td><td>Returns doctor display data (name, image only)</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-02</code>, <code>PRO-05</code></td></tr>
 <tr><td><code>OP-08</code></td><td>Identify patient by mobile</td><td>Public → patient</td><td>Mobile number, auth factor (pending)</td><td>Create or open profile</td><td>—</td><td><code>PATIENT</code></td><td><code>REF-03</code>, <code>REF-07</code>, <code>PRO-01</code></td></tr>
 <tr><td><code>OP-09</code></td><td>Check doctor availability</td><td>Patient</td><td>Doctor</td><td>Accepting yes/no</td><td>—</td><td><code>SUBSCRIPTION</code></td><td><code>REF-05</code>, <code>SUB-06</code></td></tr>
-<tr><td><code>OP-10</code></td><td>Start consultation</td><td>Patient (own)</td><td>Doctor, person (self / family member)</td><td><code>NOT_ACTIVATED</code> consultation; refused if doctor not accepting</td><td>—</td><td><code>CONSULTATION</code></td><td><code>REF-04</code>, <code>CON-01</code>, <code>PRO-02</code>, <code>PRO-06</code></td></tr>
+<tr><td><code>OP-10</code></td><td>Start consultation</td><td>Patient (own)</td><td>Invitation or referral code, person (self / family member)</td><td><code>NOT_ACTIVATED</code> consultation; refused if doctor not accepting</td><td>—</td><td><code>CONSULTATION</code></td><td><code>REF-04</code>, <code>CON-01</code>, <code>PRO-02</code>, <code>PRO-06</code></td></tr>
+<tr><td><code>OP-10a</code></td><td>Read / save onboarding</td><td>Patient (own)</td><td><code>GET /patients/me/consultations/:id/onboarding</code>; <code>PUT …/onboarding/details</code> (first name, last name, age, gender); <code>PUT …/onboarding/consent</code> (language, <code>acceptTerms</code>, <code>termsVersion</code>)</td><td>Unpaid only; errors <code>CONSULTATION_ALREADY_PAID</code>, <code>ONBOARDING_INCOMPLETE</code>, <code>TERMS_CHANGED</code>, <code>LANGUAGE_LOCKED</code></td><td>—</td><td><code>CONSULTATION</code>, <code>PATIENT</code>, <code>AUDIT_LOG</code></td><td><code>PRO-01</code>, <code>LANG-01</code></td></tr>
+<tr><td><code>OP-10b</code></td><td>Submission and documents before payment</td><td>Patient (own)</td><td><code>PUT …/:id/submission</code>, <code>POST …/:id/documents</code></td><td>Allowed while unpaid; duplicate file returns the existing document</td><td>—</td><td><code>DOCUMENT</code></td><td><code>CON-02</code></td></tr>
+<tr><td><code>OP-10c</code></td><td>Remove an unpaid upload</td><td>Patient (own)</td><td><code>DELETE …/:id/documents/:docId</code></td><td>Unpaid only (<code>DOCUMENT_LOCKED</code> otherwise); file purged</td><td>—</td><td><code>DOCUMENT</code>, <code>AUDIT_LOG</code></td><td>—</td></tr>
 </tbody>
 </table>
 </div>
@@ -5183,6 +5181,8 @@
 </tbody>
 </table>
 </div>
+<h2 id="onboarding-before-payment-checks-12-dec-2026"><a class="header" href="#onboarding-before-payment-checks-12-dec-2026">Onboarding-before-payment checks (12 Dec 2026)</a></h2>
+<p>Server end-to-end tests on a throwaway PostgreSQL database: payments 29/29 (includes the full flow: checkout refused before consent, unpaid data hidden from the doctor, one verified payment activates and notifies), consultations 22/22, documents 27/27, prescriptions 19/19, patients 36/37; server unit tests 252/252. The one patients failure and the subscriptions suite stop in test setup on the single-admin database rule, so the subscriptions checkout cases are <strong>not verified</strong>. Client: type check, lint, 10 unit tests and production build pass; the browser walk-through (invite → sign-in → details → upload → consent → review → failed payment → retry → success) used the <strong>demo data adapter</strong>, not the live server or Razorpay.</p>
 <h2 id="release-gating"><a class="header" href="#release-gating">Release gating</a></h2>
 <ul>
 <li><strong>Core release gates:</strong> all <code>Ready</code> tests outside <code>DCE</code>.</li>
@@ -5272,6 +5272,12 @@
 </table>
 </div>
 <p><strong>Technical recommendation — requires review/approval.</strong> Commercial values change more often than code; keeping them in configuration with an audit trail avoids redeploys.</p>
+<h2 id="onboarding-deployment-steps"><a class="header" href="#onboarding-deployment-steps">Onboarding deployment steps</a></h2>
+<ol>
+<li>Apply migration <code>20261219090000_patient_onboarding</code> (<code>npx prisma migrate deploy</code>; adds nullable columns only).</li>
+<li>Restart the API, then deploy the web app (the two must change together).</li>
+<li>Set <code>PATIENT_DOCUMENT_ALLOWED_TYPES</code> and <code>PATIENT_DOCUMENT_MAX_BYTES</code> (uploads) and the three <code>RAZORPAY_*</code> values (payments).</li>
+</ol>
 <h2 id="building-the-documentation"><a class="header" href="#building-the-documentation">Building the documentation</a></h2>
 <p>This handbook is an mdBook project.</p>
 <div class="table-wrapper">
@@ -5432,6 +5438,7 @@
 </div>
 <h2 id="implementation-gaps"><a class="header" href="#implementation-gaps">Implementation gaps</a></h2>
 <p><strong>All 136 requirements.</strong> No source code exists. Every requirement is <em>Implementation not verified</em> in the <a href="#traceability-matrix">Traceability Matrix</a>.</p>
+<p><strong>Onboarding (12 Dec 2026):</strong> terms text is a placeholder; unpaid consultations and their uploads are never deleted (retention period needed); medical history and current medication have no fields; no OTP on patient sign-in; the new-consultation notification is in-app only.</p>
 <h2 id="documentation-gaps"><a class="header" href="#documentation-gaps">Documentation gaps</a></h2>
 <div class="table-wrapper">
 <table>
@@ -5694,6 +5701,19 @@
 </table>
 </div>
 <p>Unaffected and still open: <code>OI-05</code> (NMC rejection channel; <code>CF-06</code>), <code>OI-07</code> (onboarding-fee buffer), <code>HOI-03</code> (profile persistence point; <code>CF-08</code>).</p>
+<h2 id="project-owner-decisions-12-december-2026"><a class="header" href="#project-owner-decisions-12-december-2026">Project-owner decisions (12 December 2026)</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>ID</th><th>Decision</th><th>Supersedes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>DL-36</code></td><td>No doctor approval. Terms must be accepted before payment (placeholder text for now)</td><td><code>BR-03</code> for the patient</td></tr>
+<tr><td><code>DL-37</code></td><td>Details, medical information and uploads come before payment; payment is last</td><td><code>HOI-06</code></td></tr>
+<tr><td><code>DL-38</code></td><td>Entry by a personal invitation per patient; passcode filled from the link and hidden; patient types only the mobile number</td><td>General referral-link sign-in</td></tr>
+</tbody>
+</table>
+</div>
 <h2 id="temporary-assumptions"><a class="header" href="#temporary-assumptions">Temporary assumptions</a></h2>
 <div class="table-wrapper">
 <table>

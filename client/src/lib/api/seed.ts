@@ -1,7 +1,7 @@
 // Fictional demo data, dated relative to today so the time-based rules stay visible.
 import type { Letterhead } from "../rx/types";
 import { DAY } from "../rules";
-import type { Consultation, Doctor, FamilyMember, Notice, Patient, PaymentState, Session } from "../types";
+import type { Invitation, Consultation, Doctor, FamilyMember, Notice, Patient, PaymentState, Session } from "../types";
 
 export const DEMO = {
   doctorMobile: "9876543210",
@@ -11,6 +11,7 @@ export const DEMO = {
 };
 
 export interface MockDb {
+  invitations?: (Invitation & { doctorId: string })[];
   /** Absent in demo data saved before letterheads existed. */
   letterheads?: Record<string, { saved: Letterhead | null; published: Letterhead | null }>;
   session: Session;

@@ -5,7 +5,7 @@ import type { Letterhead } from "../rx/types";
 import { date, doctorName, normaliseMobile } from "../rules";
 import { emptyRx, findLanguage, label } from "../rx/format";
 import { INSTRUCTION_MASTER, MEDICINE_MASTER } from "../rx/masters";
-import type {
+import type { Invitation, Onboarding,
   Audience, CaseFile, ConsultationStatus, ConsultationView, Doctor, FamilyMember, HistoryItem, Notice, Patient, PatientHit,
   PaymentState, PendingCharge, PlanId, PrescriptionContent, PrescriptionVersion, ServiceStatus, SubscriptionCard, TestRequest,
 } from "../types";
@@ -636,27 +636,53 @@ export const httpApi: Api = {
     };
   },
 
-  // GAP: the backend signs patients in only with a personal invitation (doctor enters the patient's name and mobile,
-  // link /i/<code>?passcode=…). A general referral link (/r/<code>) cannot sign a patient in on the backend.
-  async enterAsPatient(code, mobile, name, language) {
-    if (codeKind.get(code) === "referral") {
-      throw new Error("Patients sign in with the personal link their doctor sends them. Ask your doctor for your invitation link.");
-    }
-    const fromLink = new URLSearchParams(window.location.search).get("passcode");
-    if (!fromLink && !name.trim()) throw new Error("Enter your name as your doctor wrote it.");
-    // Passcode rule from the backend: first 3 letters of the name the doctor entered + last 4 digits of the mobile.
-    const letters = name.normalize("NFKD").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 3);
-    const passcode = fromLink ?? `${letters}${normaliseMobile(mobile).slice(-4)}`;
+  async enterAsPatient(code, mobile) {
+    if (codeKind.get(code) === "referral") throw new Error("Open the personal link your doctor sent you.");
+    // The link carries the passcode in its fragment (older links: the query).
+    const passcode = new URLSearchParams(window.location.hash.slice(1)).get("passcode")
+      ?? new URLSearchParams(window.location.search).get("passcode");
+    if (!passcode) throw new Error("This link is incomplete. Open the whole link your doctor sent you.");
     const r = await call<{ patient: ApiPatient; tokens: Tokens }>("/auth/patient/login", {
       method: "POST", body: { invitationCode: code, passcode, mobile },
     });
     saveAuth("patient", { ...r.tokens, userId: r.patient.id });
-    // A new profile takes the language chosen here; an existing profile keeps its saved language.
-    const isNew = Date.now() - new Date(r.patient.createdAt).getTime() < 60_000;
-    if (isNew && language !== r.patient.preferredLanguage.code) {
-      await call("/patients/me", { role: "patient", method: "PATCH", body: { preferredLanguage: language } }).catch(() => undefined);
-    }
     changed();
+  },
+
+  listInvitations: () => get<Invitation[]>("doctor", "/doctors/me/invitations"),
+  createInvitation: (patientName, mobile) =>
+    send<Invitation>("doctor", "POST", "/doctors/me/invitations", { patientName: patientName.trim(), mobile }),
+  async revokeInvitation(id) {
+    await send("doctor", "DELETE", `/doctors/me/invitations/${id}`);
+  },
+
+  async getOnboarding(id) {
+    type Wire = Omit<Onboarding, "mobile" | "forFamilyMember" | "problem" | "symptoms" | "documents" | "termsAccepted"> & {
+      mobile: string; forFamilyMember: Onboarding["forFamilyMember"] | null; problem: string | null; symptoms: string | null;
+      documents: ApiDocument[]; termsAcceptedAt: string | null;
+    };
+    const o = await get<Wire>("patient", `/patients/me/consultations/${id}/onboarding`);
+    return {
+      ...o, mobile: local10(o.mobile), forFamilyMember: o.forFamilyMember ?? undefined, problem: o.problem ?? "",
+      symptoms: o.symptoms ?? "", documents: o.documents.map(toFile), termsAccepted: !!o.termsAcceptedAt,
+    };
+  },
+  async saveDetails(id, details) {
+    await send("patient", "PUT", `/patients/me/consultations/${id}/onboarding/details`, details);
+  },
+  async saveMedical(id, input) {
+    await send("patient", "PUT", `/patients/me/consultations/${id}/submission`, input);
+  },
+  async addCaseFile(id, file) {
+    await upload("patient", `/patients/me/consultations/${id}/documents`, file);
+    changed();
+  },
+  async removeCaseFile(id, fileId) {
+    await send("patient", "DELETE", `/patients/me/consultations/${id}/documents/${fileId}`);
+  },
+  async acceptTerms(id, { language, termsVersion }) {
+    await send("patient", "PUT", `/patients/me/consultations/${id}/onboarding/consent`,
+      { preferredLanguage: language, acceptTerms: true, termsVersion });
   },
 
   async getPatient() {
@@ -683,10 +709,6 @@ export const httpApi: Api = {
       dateOfBirth: input.dateOfBirth || null, gender: input.gender ?? null,
     });
     return toFamily(f, loadAuth("patient")?.userId ?? "");
-  },
-
-  async setPatientLanguage(code) {
-    await send("patient", "PATCH", "/patients/me", { preferredLanguage: code });
   },
 
   async listPatientConsultations() {
@@ -753,6 +775,7 @@ export const httpApi: Api = {
 
   async confirmFileRelevance(id, fileId) {
     await send("patient", "POST", `/patients/me/consultations/${id}/documents/${fileId}/confirm-relevance`);
+    changed();
   },
 
   openFile: (id, fileId, as) =>

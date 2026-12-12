@@ -3,6 +3,7 @@ import { FamilyRelationship, Gender, UserRole } from '@prisma/client';
 import { AuditAction, AuditService } from '../audit/audit.service';
 import type { RequestContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { isLanguageLocked } from './language-lock';
 import { FamilyMemberView, PatientProfileView, toFamilyMemberView, toPatientProfile } from './patient.presenter';
 
 /** Sanity cap so a profile cannot be filled with thousands of records. */
@@ -46,6 +47,12 @@ export class PatientsService {
     input: { name?: string | null; preferredLanguage?: string },
     ctx: RequestContext,
   ): Promise<PatientProfileView> {
+    if (input.preferredLanguage !== undefined) {
+      const current = await this.prisma.patient.findUniqueOrThrow({ where: { id: patientId }, select: { preferredLanguage: true } });
+      if (input.preferredLanguage !== current.preferredLanguage && (await isLanguageLocked(this.prisma, patientId))) {
+        throw new ConflictException({ code: 'LANGUAGE_LOCKED', message: 'Your language was chosen earlier and cannot be changed.' });
+      }
+    }
     const patient = await this.prisma.patient.update({
       where: { id: patientId },
       data: {

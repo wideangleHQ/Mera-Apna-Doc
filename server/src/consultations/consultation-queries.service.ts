@@ -80,8 +80,8 @@ export class ConsultationQueriesService {
       closure: closureView(c),
       prescription: { currentVersion: c.prescription?.currentVersion ?? 0 },
       actions: {
-        canEditSubmission: c.status === ConsultationStatus.ACTIVE && !doctorActed,
-        canUploadDocuments: inProgress,
+        canEditSubmission: (c.status === ConsultationStatus.ACTIVE && !doctorActed) || c.status === ConsultationStatus.NOT_ACTIVATED,
+        canUploadDocuments: inProgress || c.status === ConsultationStatus.NOT_ACTIVATED,
         canPay: c.status === ConsultationStatus.NOT_ACTIVATED,
         filesAvailable: !isClosed(c.status),
       },
@@ -261,6 +261,8 @@ export class ConsultationQueriesService {
 
 /** Who the consultation is for. The doctor sees name, relationship, gender and age — never contact details. */
 function personView(c: {
+  patientAge: number | null;
+  patientGender: string | null;
   patient: { name: string | null };
   familyMember: { name: string; relationship: string; gender: string | null; dateOfBirth: Date | null } | null;
 }) {
@@ -269,9 +271,9 @@ function personView(c: {
         type: 'FAMILY_MEMBER' as const,
         name: c.familyMember.name,
         relationship: c.familyMember.relationship,
-        gender: c.familyMember.gender,
-        age: ageFrom(c.familyMember.dateOfBirth),
+        gender: c.patientGender ?? c.familyMember.gender,
+        age: c.patientAge ?? ageFrom(c.familyMember.dateOfBirth),
         bookedBy: c.patient.name,
       }
-    : { type: 'SELF' as const, name: c.patient.name, relationship: null, gender: null, age: null, bookedBy: null };
+    : { type: 'SELF' as const, name: c.patient.name, relationship: null, gender: c.patientGender, age: c.patientAge, bookedBy: null };
 }

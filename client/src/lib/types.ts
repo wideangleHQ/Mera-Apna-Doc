@@ -133,6 +133,41 @@ export interface NewFamilyMember {
   gender?: Gender;
 }
 
+/** What a patient completes before paying; kept on the unpaid consultation. */
+export interface Onboarding {
+  status: ConsultationStatus;
+  doctorName: string;
+  mobile: string;
+  forFamilyMember?: { name: string; relationship: string };
+  firstName: string;
+  lastName: string;
+  age: number | null;
+  gender: DoctorGender | null;
+  detailsSaved: boolean;
+  problem: string;
+  symptoms: string;
+  documents: CaseFile[];
+  language: string;
+  languageLocked: boolean;
+  terms: { version: string; paragraphs: string[] };
+  termsAccepted: boolean;
+}
+
+export interface PatientDetails { firstName: string; lastName: string; age: number; gender: DoctorGender }
+
+/** A doctor's personal link for one patient. */
+export interface Invitation {
+  id: string;
+  patientName: string;
+  mobile: string;
+  link: string;
+  shareText: string;
+  whatsappShareUrl: string;
+  status: "ACTIVE" | "REVOKED";
+  firstUsedAt: string | null;
+  createdAt: string;
+}
+
 export interface FileMeta {
   name: string;
   size: number;
@@ -194,6 +229,8 @@ export interface Consultation {
   tests: TestRequest[];
   versions: PrescriptionVersion[];
   draft?: PrescriptionContent;
+  /** Demo adapter only: details and consent saved before payment. */
+  intake?: Partial<PatientDetails> & { termsVersion?: string };
 }
 
 export interface ConsultationView extends Consultation {

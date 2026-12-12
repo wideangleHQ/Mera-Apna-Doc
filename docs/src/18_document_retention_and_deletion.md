@@ -61,6 +61,8 @@ Descriptive states (not persisted enums — `DL-30`):
 6. Ledger entry remains (`RET-06`).
 7. The monthly ZIP on the 2nd of the following month includes the documents (`RET-08`).
 
+**Unpaid consultations.** Documents removed or replaced by the patient before payment are marked for deletion and purged. Uploads of a consultation that is never paid are **not** deleted automatically; the retention period is not decided.
+
 ## Business rules
 
 `BR-21`, `BR-22`, `BR-23`. The 90-day rule covers **only** doctor-generated documents; it never re-opens patient media (S1 §4.10 "Scope precision").

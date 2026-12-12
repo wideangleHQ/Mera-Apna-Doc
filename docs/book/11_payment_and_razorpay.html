@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-21d62404.js";
+            window.path_to_searchindex_js = "searchindex-c0d434df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -182,11 +182,13 @@
 <p><strong>Requirements:</strong> <code>PAY-01</code>–<code>PAY-09</code>, <code>BR-04</code>, <code>BR-06</code>–<code>BR-10</code>, <code>OPS-02</code>, <code>NFR-04</code>, <code>NFR-10</code> · <strong>Sources:</strong> S1 §4.4 (pp. 6–7), S1 §8.1 (p. 14), S2 F02 (p. 3) · <strong>Implementation not verified.</strong></p>
 <h2 id="module-purpose"><a class="header" href="#module-purpose">Module purpose</a></h2>
 <p>Collect the consultation fee and turn a payment into exactly one active consultation — never zero when paid, never two, never one when unpaid.</p>
+<p><strong>Order of steps.</strong> Payment is the <strong>last</strong> step: details, medical information, uploads, language and terms come first (<a href="09_patient_referral_and_registration.html">entry</a>). The server refuses checkout (<code>ONBOARDING_INCOMPLETE</code>) until the terms are accepted.</p>
+<p><strong>Implemented.</strong> Order and amount are created on the server; the checkout signature and the payment status are checked with Razorpay; webhooks are signature-checked; repeated or simultaneous confirmations activate once. A failed or cancelled payment leaves the unpaid consultation and its files untouched, so retry uploads nothing again. The webhook and verification code did not change with the new step order.</p>
 <h2 id="actors"><a class="header" href="#actors">Actors</a></h2>
 <p>Patient · Razorpay · Backend verifier (look-over) · Doctor (notified) · Platform owner (settlement).</p>
 <h2 id="preconditions"><a class="header" href="#preconditions">Preconditions</a></h2>
 <ul>
-<li>A <code>NOT_ACTIVATED</code> consultation exists for this patient and doctor.</li>
+<li>A <code>NOT_ACTIVATED</code> consultation exists for this patient and doctor, with the terms accepted.</li>
 <li>The doctor was accepting new consultations at the start (<code>REF-05</code>).</li>
 </ul>
 <h2 id="payment-state-machine"><a class="header" href="#payment-state-machine">Payment state machine</a></h2>

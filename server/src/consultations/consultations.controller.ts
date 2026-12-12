@@ -1,4 +1,4 @@
-import {
+import { Delete,
   Body,
   Controller,
   Get,
@@ -107,6 +107,19 @@ export class PatientConsultationLifecycleController {
     @Res({ passthrough: true }) res: Response,
   ) {
     return toFileResponse(await this.workflow.openDocumentForPatient(u.id, id, docId, ctx), res);
+  }
+
+  @Delete('documents/:docId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a file before payment' })
+  @ApiConflictResponse({ type: ErrorResponse, description: 'DOCUMENT_LOCKED (already paid)' })
+  remove(
+    @CurrentUser() u: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('docId', ParseUUIDPipe) docId: string,
+    @ReqContext() ctx: RequestContext,
+  ) {
+    return this.workflow.removePendingDocument(u.id, id, docId, ctx);
   }
 
   @Post('documents/:docId/confirm-relevance')

@@ -1,7 +1,7 @@
 flowchart TD
-  A(["Consultation ACTIVE<br/>after verified payment"]) --> B["Patient selects or adds family member (CON-01)"]
-  B --> C["Patient submits problem, symptoms, supporting files (CON-02)<br/>each file passes upload validation"]
-  C --> D["Doctor reviews submission (CON-04)"]
+  S["Patient selects self or family member (CON-01)"] --> B["Details, problem, symptoms, files, consent (CON-02)"]
+  B --> A(["Consultation ACTIVE<br/>after verified payment"])
+  A --> D["Doctor reviews submission (CON-04)"]
   D --> E{"Doctor decision"}
   E -- "Tests, with or without prescription" --> T[["Test-request loop"]]
   E -- "Prescription only" --> RX["Prepare prescription"]

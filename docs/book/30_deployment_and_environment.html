@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-21d62404.js";
+            window.path_to_searchindex_js = "searchindex-c0d434df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -257,6 +257,12 @@
 </table>
 </div>
 <p><strong>Technical recommendation — requires review/approval.</strong> Commercial values change more often than code; keeping them in configuration with an audit trail avoids redeploys.</p>
+<h2 id="onboarding-deployment-steps"><a class="header" href="#onboarding-deployment-steps">Onboarding deployment steps</a></h2>
+<ol>
+<li>Apply migration <code>20261219090000_patient_onboarding</code> (<code>npx prisma migrate deploy</code>; adds nullable columns only).</li>
+<li>Restart the API, then deploy the web app (the two must change together).</li>
+<li>Set <code>PATIENT_DOCUMENT_ALLOWED_TYPES</code> and <code>PATIENT_DOCUMENT_MAX_BYTES</code> (uploads) and the three <code>RAZORPAY_*</code> values (payments).</li>
+</ol>
 <h2 id="building-the-documentation"><a class="header" href="#building-the-documentation">Building the documentation</a></h2>
 <p>This handbook is an mdBook project.</p>
 <div class="table-wrapper">

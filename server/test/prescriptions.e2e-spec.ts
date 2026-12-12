@@ -85,6 +85,8 @@ describe('Prescriptions (e2e)', () => {
     const token = login.body.tokens.accessToken as string;
     await http().patch(`${api}/patients/me`).set(auth(token)).send({ name: 'Ravi Kumar', ...(opts.language ? { preferredLanguage: opts.language } : {}) }).expect(200);
     const c = await http().post(`${api}/patients/me/consultations`).set(auth(token)).send({ invitationCode: inv.code }).expect(201);
+    // Payment comes after onboarding; these tests start from a completed one.
+    await prisma.consultation.update({ where: { id: c.body.id }, data: { termsAcceptedAt: new Date() } });
     const co = (await http().post(`${api}/payments/consultations/${c.body.id}/checkout`).set(auth(token)).expect(201)).body;
     const pid = rzp.pay(co.orderId, 'captured');
     await http().post(`${api}/payments/${co.paymentReference}/verify`).set(auth(token))

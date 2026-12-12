@@ -6,6 +6,7 @@ import { configureApp } from '../src/app.setup';
 import { PasswordService } from '../src/auth/password.service';
 import { PAYMENT_GATEWAY } from '../src/payments/gateway/payment-gateway';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { makePdf } from './fixtures/pdf';
 import { SimulatedRazorpay, rid, sign } from './fixtures/simulated-razorpay';
 
 const api = '/api/v1';
@@ -37,6 +38,8 @@ describe('Payments (e2e)', () => {
     const login = await http().post(`${api}/auth/patient/login`).send({ invitationCode: inv.code, passcode: inv.passcode, mobile }).expect(200);
     const token = login.body.tokens.accessToken;
     const c = await http().post(`${api}/patients/me/consultations`).set(auth(token)).send({ invitationCode: inv.code }).expect(201);
+    // Payment comes after onboarding; these tests start from a completed one.
+    await prisma.consultation.update({ where: { id: c.body.id }, data: { termsAcceptedAt: new Date() } });
     return { token, doctorToken: doctorToken as string, patientId: login.body.patient.id as string, consultationId: c.body.id as string, doctorId: doc.body.doctor.id as string, invitationCode: inv.code as string };
   };
   const checkout = (token: string, consultationId: string) =>
@@ -424,6 +427,74 @@ describe('Payments (e2e)', () => {
       await expect(prisma.$executeRaw`DELETE FROM payment_events WHERE payment_id = ${entry.paymentId}::uuid`).rejects.toThrow(/append-only/);
       await expect(prisma.$executeRaw`UPDATE payments SET amount_paise = 0 WHERE id = ${entry.paymentId}::uuid`).rejects.toThrow(/payments_amount_positive/);
       expect((await prisma.ledgerEntry.findUniqueOrThrow({ where: { id: entry.id } })).amountPaise).toBe(10100);
+    });
+  });
+
+  describe('onboarding comes before payment', () => {
+    /** setup() marks onboarding done for the other tests; undo that to walk it for real. */
+    const fresh = async () => {
+      const s = await setup();
+      await prisma.consultation.update({ where: { id: s.consultationId }, data: { termsAcceptedAt: null } });
+      const base = `${api}/patients/me/consultations/${s.consultationId}`;
+      return { ...s, base, onboarding: `${base}/onboarding` };
+    };
+    const details = { firstName: 'Ravi', lastName: 'Kumar', age: 34, gender: 'MALE' };
+
+    it('refuses payment until details, medical information and terms are complete, and shows the doctor nothing', async () => {
+      const s = await fresh();
+      expect((await checkout(s.token, s.consultationId).expect(409)).body.code).toBe('ONBOARDING_INCOMPLETE');
+
+      const view = (await http().get(s.onboarding).set(auth(s.token)).expect(200)).body;
+      expect(view).toMatchObject({ status: 'NOT_ACTIVATED', detailsSaved: false, documents: [], languageLocked: false, termsAcceptedAt: null });
+      const consent = { preferredLanguage: 'hi', acceptTerms: true, termsVersion: view.terms.version };
+      expect((await http().put(`${s.onboarding}/consent`).set(auth(s.token)).send(consent).expect(400)).body.code).toBe('ONBOARDING_INCOMPLETE');
+
+      for (const bad of [{ ...details, lastName: '  ' }, { ...details, age: 150 }, { ...details, gender: 'X' }, { ...details, mobile: '9999999999' }]) {
+        await http().put(`${s.onboarding}/details`).set(auth(s.token)).send(bad).expect(400);
+      }
+      await http().put(`${s.onboarding}/details`).set(auth(s.token)).send(details).expect(200);
+      await http().put(`${s.base}/submission`).set(auth(s.token)).send({ problem: 'Knee pain', symptoms: 'Swelling' }).expect(200);
+
+      const attach = () => http().post(`${s.base}/documents`).set(auth(s.token)).attach('file', makePdf(), { filename: 'old.pdf', contentType: 'application/pdf' });
+      const first = (await attach().expect(201)).body;
+      expect((await attach().expect(201)).body.id).toBe(first.id); // a retry does not duplicate
+      await http().get(`${s.base}/documents/${first.id}`).set(auth(s.token)).expect(200);
+      await http().delete(`${s.base}/documents/${first.id}`).set(auth(s.token)).expect(204);
+      const kept = (await attach().expect(201)).body;
+
+      await http().put(`${s.onboarding}/consent`).set(auth(s.token)).send({ ...consent, acceptTerms: false }).expect(400);
+      await http().put(`${s.onboarding}/consent`).set(auth(s.token)).send({ ...consent, termsVersion: 'old' }).expect(409);
+      expect((await checkout(s.token, s.consultationId).expect(409)).body.code).toBe('ONBOARDING_INCOMPLETE');
+
+      // Another patient can neither read nor write it.
+      const other = await setup();
+      await http().get(s.onboarding).set(auth(other.token)).expect(404);
+      await http().put(`${s.onboarding}/details`).set(auth(other.token)).send(details).expect(404);
+      await http().delete(`${s.base}/documents/${kept.id}`).set(auth(other.token)).expect(404);
+
+      const doctorView = `${api}/doctors/me/consultations/${s.consultationId}`;
+      await http().get(doctorView).set(auth(s.doctorToken)).expect(404);
+      expect(await prisma.notification.count({ where: { recipientId: s.doctorId, type: 'CONSULTATION_ACTIVATED' } })).toBe(0);
+      expect((await consultation(s.consultationId)).publicId).toBeNull();
+
+      expect((await http().put(`${s.onboarding}/consent`).set(auth(s.token)).send(consent).expect(200)).body.termsAcceptedAt).not.toBeNull();
+      const co = (await checkout(s.token, s.consultationId).expect(201)).body;
+      expect(co.amountPaise).toBe(10100);
+      const paymentId = rzp.pay(co.orderId, 'captured');
+      await verify(s.token, co.paymentReference, co.orderId, paymentId).expect(200);
+
+      const seen = (await http().get(doctorView).set(auth(s.doctorToken)).expect(200)).body;
+      expect(seen).toMatchObject({
+        person: { name: 'Ravi Kumar', age: 34, gender: 'MALE' },
+        submission: { problem: 'Knee pain', symptoms: 'Swelling' },
+        documents: [{ id: kept.id }],
+      });
+      expect(await prisma.notification.count({ where: { recipientId: s.doctorId, type: 'CONSULTATION_ACTIVATED' } })).toBe(1);
+
+      // After payment the record is fixed, and so is the language.
+      await http().put(`${s.onboarding}/details`).set(auth(s.token)).send(details).expect(409);
+      expect((await http().delete(`${s.base}/documents/${kept.id}`).set(auth(s.token)).expect(409)).body.code).toBe('DOCUMENT_LOCKED');
+      expect((await http().patch(`${api}/patients/me`).set(auth(s.token)).send({ preferredLanguage: 'ta' }).expect(409)).body.code).toBe('LANGUAGE_LOCKED');
     });
   });
 });

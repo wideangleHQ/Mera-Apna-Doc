@@ -58,7 +58,10 @@ describe('document access policy', () => {
   it('unpaid or missing consultations give nobody access', () => {
     const unpaid = { status: ConsultationStatus.NOT_ACTIVATED, closedAt: null };
     for (const v of ['PATIENT', 'DOCTOR'] as const) {
-      expect(evaluateDocumentAccess('CONSULTATION_UPLOAD', v, unpaid, windows, now)).toMatchObject({ allowed: false, reason: 'CONSULTATION_NOT_ACTIVE' });
+      // The patient may preview their own uploads before paying; the doctor may not.
+      expect(evaluateDocumentAccess('CONSULTATION_UPLOAD', v, unpaid, windows, now)).toMatchObject(
+        v === 'PATIENT' ? { allowed: true } : { allowed: false, reason: 'CONSULTATION_NOT_ACTIVE' },
+      );
       expect(evaluateDocumentAccess('DOCTOR_GENERATED', v, null, windows, now, now).allowed).toBe(false);
     }
   });

@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-21d62404.js";
+            window.path_to_searchindex_js = "searchindex-c0d434df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -224,11 +224,14 @@
 <tr><th>OP</th><th>Operation</th><th>Caller</th><th>Inputs</th><th>Effects</th><th>Notifies</th><th>Entities</th><th>Reqs</th></tr>
 </thead>
 <tbody>
-<tr><td><code>OP-06</code></td><td>Generate referral link</td><td>Doctor (own)</td><td>—</td><td>Link with embedded doctor code; prewritten English message</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-01</code>, <code>REF-06</code> (no screen for extra languages)</td></tr>
+<tr><td><code>OP-06</code></td><td>Invite a patient; list; revoke</td><td>Doctor (own)</td><td><code>POST/GET /doctors/me/invitations</code>, <code>DELETE /doctors/me/invitations/:id</code>: patient name, mobile</td><td>Personal link <code>/i/&lt;code&gt;#passcode=…</code>; prewritten English message</td><td>—</td><td><code>INVITATION</code></td><td><code>REF-01</code></td></tr>
 <tr><td><code>OP-07</code></td><td>Resolve doctor code</td><td>Public</td><td>Code from link</td><td>Returns doctor display data (name, image only)</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-02</code>, <code>PRO-05</code></td></tr>
 <tr><td><code>OP-08</code></td><td>Identify patient by mobile</td><td>Public → patient</td><td>Mobile number, auth factor (pending)</td><td>Create or open profile</td><td>—</td><td><code>PATIENT</code></td><td><code>REF-03</code>, <code>REF-07</code>, <code>PRO-01</code></td></tr>
 <tr><td><code>OP-09</code></td><td>Check doctor availability</td><td>Patient</td><td>Doctor</td><td>Accepting yes/no</td><td>—</td><td><code>SUBSCRIPTION</code></td><td><code>REF-05</code>, <code>SUB-06</code></td></tr>
-<tr><td><code>OP-10</code></td><td>Start consultation</td><td>Patient (own)</td><td>Doctor, person (self / family member)</td><td><code>NOT_ACTIVATED</code> consultation; refused if doctor not accepting</td><td>—</td><td><code>CONSULTATION</code></td><td><code>REF-04</code>, <code>CON-01</code>, <code>PRO-02</code>, <code>PRO-06</code></td></tr>
+<tr><td><code>OP-10</code></td><td>Start consultation</td><td>Patient (own)</td><td>Invitation or referral code, person (self / family member)</td><td><code>NOT_ACTIVATED</code> consultation; refused if doctor not accepting</td><td>—</td><td><code>CONSULTATION</code></td><td><code>REF-04</code>, <code>CON-01</code>, <code>PRO-02</code>, <code>PRO-06</code></td></tr>
+<tr><td><code>OP-10a</code></td><td>Read / save onboarding</td><td>Patient (own)</td><td><code>GET /patients/me/consultations/:id/onboarding</code>; <code>PUT …/onboarding/details</code> (first name, last name, age, gender); <code>PUT …/onboarding/consent</code> (language, <code>acceptTerms</code>, <code>termsVersion</code>)</td><td>Unpaid only; errors <code>CONSULTATION_ALREADY_PAID</code>, <code>ONBOARDING_INCOMPLETE</code>, <code>TERMS_CHANGED</code>, <code>LANGUAGE_LOCKED</code></td><td>—</td><td><code>CONSULTATION</code>, <code>PATIENT</code>, <code>AUDIT_LOG</code></td><td><code>PRO-01</code>, <code>LANG-01</code></td></tr>
+<tr><td><code>OP-10b</code></td><td>Submission and documents before payment</td><td>Patient (own)</td><td><code>PUT …/:id/submission</code>, <code>POST …/:id/documents</code></td><td>Allowed while unpaid; duplicate file returns the existing document</td><td>—</td><td><code>DOCUMENT</code></td><td><code>CON-02</code></td></tr>
+<tr><td><code>OP-10c</code></td><td>Remove an unpaid upload</td><td>Patient (own)</td><td><code>DELETE …/:id/documents/:docId</code></td><td>Unpaid only (<code>DOCUMENT_LOCKED</code> otherwise); file purged</td><td>—</td><td><code>DOCUMENT</code>, <code>AUDIT_LOG</code></td><td>—</td></tr>
 </tbody>
 </table>
 </div>

@@ -22,9 +22,9 @@ None for language selection. A sent prescription for bilingual output.
 {{#include diagrams/multilingual_workflow.mmd}}
 ```
 
-1. Doctor creates the referral invitation in English plus extra languages the doctor selects (`REF-06`).
-2. Patient opens the invitation/app.
-3. Patient selects a preferred language (`LANG-01`).
+1. Doctor creates the invitation; the message is in English (`REF-06` extra languages have no screen).
+2. Patient opens the link and fills in the details.
+3. Patient chooses a preferred language in the consent step, before the first payment (`LANG-01`). The doctor's language never sets it. After the first paid consultation it is locked, and the server refuses a change (`LANGUAGE_LOCKED`). Prescriptions already issued keep their snapshot.
 4. Patient screens appear in that language.
 5. Patient submits problem and symptoms.
 6. Doctor reviews in English.

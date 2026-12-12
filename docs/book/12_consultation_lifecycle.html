@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-21d62404.js";
+            window.path_to_searchindex_js = "searchindex-c0d434df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -177,7 +177,7 @@
                     <main>
                         <h1 id="consultation-lifecycle"><a class="header" href="#consultation-lifecycle">Consultation Lifecycle</a></h1>
 <blockquote>
-<p><strong>Summary.</strong> A consultation is created when a patient starts one from a referral link, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses “No action needed – Close consult”, or (only if the optional timeout is switched on) it auto-closes after a test request with no upload. By default a consultation waiting for test results stays open until the patient uploads them. A paid consultation can never be rejected or cancelled. There is no closure confirmation.</p>
+<p><strong>Summary.</strong> A consultation is created unpaid when the patient starts one, collects the details and documents, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses “No action needed – Close consult”, or (only if the optional timeout is switched on) it auto-closes after a test request with no upload. By default a consultation waiting for test results stays open until the patient uploads them. A paid consultation can never be rejected or cancelled. There is no closure confirmation.</p>
 </blockquote>
 <p><strong>Requirements:</strong> <code>CON-01</code>–<code>CON-13</code>, <code>BR-02</code>, <code>BR-19</code>, <code>BR-20</code> · <strong>Sources:</strong> S1 §4.5 (pp. 8–9), S1 §8.2 (p. 15), S2 F03 (pp. 4–5) · <strong>Implementation not verified.</strong></p>
 <div class="callout conflict">
@@ -194,7 +194,7 @@
 <h2 id="actors"><a class="header" href="#actors">Actors</a></h2>
 <p>Patient · Doctor · Scheduler (auto-close) · Notification service · Document generation.</p>
 <h2 id="preconditions"><a class="header" href="#preconditions">Preconditions</a></h2>
-<p>Verified payment (<code>BR-06</code>). Whether person selection and submission happen before or after payment is <code>HOI-06</code> (S2 F03 shows them after activation).</p>
+<p>Verified payment (<code>BR-06</code>). Person selection and submission happen <strong>before</strong> payment (<code>DL-37</code>, resolves <code>HOI-06</code>).</p>
 <h2 id="state-machine"><a class="header" href="#state-machine">State machine</a></h2>
 <p>S1 §8.2 state names.</p>
 <pre class="mermaid">stateDiagram-v2
@@ -217,7 +217,7 @@
 <tr><th>State</th><th>Meaning</th><th>Who can act</th></tr>
 </thead>
 <tbody>
-<tr><td><code>NOT_ACTIVATED</code></td><td>Started, not yet paid/verified</td><td>Patient (pay)</td></tr>
+<tr><td><code>NOT_ACTIVATED</code></td><td>Started, not yet paid: the pending onboarding record; hidden from the doctor</td><td>Patient (details, submission, documents, consent, pay)</td></tr>
 <tr><td><code>ACTIVE</code></td><td>Paid; doctor reviewing or prescribing</td><td>Doctor, patient (submit)</td></tr>
 <tr><td><code>AWAITING_RESULTS</code></td><td>Tests requested; 7-day window running</td><td>Patient (upload), scheduler</td></tr>
 <tr><td><code>CLOSED_DOCTOR</code></td><td>Doctor ended it</td><td>—</td></tr>
@@ -232,9 +232,9 @@
 
 <h2 id="main-workflow"><a class="header" href="#main-workflow">Main workflow</a></h2>
 <pre class="mermaid">flowchart TD
-  A(["Consultation ACTIVE&lt;br/&gt;after verified payment"]) --&gt; B["Patient selects or adds family member (CON-01)"]
-  B --&gt; C["Patient submits problem, symptoms, supporting files (CON-02)&lt;br/&gt;each file passes upload validation"]
-  C --&gt; D["Doctor reviews submission (CON-04)"]
+  S["Patient selects self or family member (CON-01)"] --&gt; B["Details, problem, symptoms, files, consent (CON-02)"]
+  B --&gt; A(["Consultation ACTIVE&lt;br/&gt;after verified payment"])
+  A --&gt; D["Doctor reviews submission (CON-04)"]
   D --&gt; E{"Doctor decision"}
   E -- "Tests, with or without prescription" --&gt; T[["Test-request loop"]]
   E -- "Prescription only" --&gt; RX["Prepare prescription"]
@@ -257,8 +257,8 @@
 
 <ol>
 <li>Patient selects or adds the person the consultation is for (<code>CON-01</code>).</li>
-<li>Patient submits problem, symptoms and supporting files; each file passes <a href="17_media_upload_and_validation.html">upload validation</a> (<code>CON-02</code>).</li>
-<li>The consultation appears on the doctor’s dashboard as active — no approval (<code>CON-03</code>).</li>
+<li>Patient submits details, problem, symptoms and supporting files and accepts the terms; each file passes <a href="17_media_upload_and_validation.html">upload validation</a> (<code>CON-02</code>).</li>
+<li>After verified payment the consultation appears on the doctor’s dashboard as active — no approval (<code>CON-03</code>).</li>
 <li>Doctor reviews and chooses (<code>CON-04</code>):
 <ul>
 <li><strong>tests</strong> (with or without a prescription) → <a href="15_test_requests_and_followups.html">test-request loop</a>;</li>
@@ -274,28 +274,22 @@
 <h3 id="creation-and-activation-sequence"><a class="header" href="#creation-and-activation-sequence">Creation and activation sequence</a></h3>
 <pre class="mermaid">sequenceDiagram
   autonumber
-  participant PAY as Payment verification
-  participant BE as Consultation engine
-  participant L as Ledger
-  participant N as Notification service
-  actor D as Doctor
   actor P as Patient
-  participant U as Upload validation
-  PAY-&gt;&gt;BE: Payment SUCCESSFUL for consultation
+  participant BE as Consultation engine
+  participant PAY as Payment verification
+  participant L as Ledger
+  actor D as Doctor
+  P-&gt;&gt;BE: Start consultation (NOT_ACTIVATED, hidden from doctor)
+  P-&gt;&gt;BE: Details, submission, documents, terms
+  P-&gt;&gt;PAY: Pay ₹101
+  PAY-&gt;&gt;BE: Payment SUCCESSFUL
   BE-&gt;&gt;BE: Already active? Idempotent (BR-10)
   alt Already processed
-    BE--&gt;&gt;PAY: No-op, no duplicate consultation
+    BE--&gt;&gt;PAY: No-op
   else First verified success
     BE-&gt;&gt;BE: NOT_ACTIVATED to ACTIVE, unique consultation ID
-    BE-&gt;&gt;BE: Link mobile-number profile (PAY-03)
-    BE-&gt;&gt;L: Consultation ID and basic payment details (PAY-08)
-    BE-&gt;&gt;N: Consultation activated
-    N--&gt;&gt;D: In-software notification (NOT-03)
-    Note over D,BE: Appears directly as active, no approval list (CON-03)
-    P-&gt;&gt;BE: Select self or family member (CON-01)
-    P-&gt;&gt;BE: Submit problem and symptoms (CON-02)
-    P-&gt;&gt;U: Supporting files
-    U--&gt;&gt;BE: Accepted files only (UPL-04)
+    BE-&gt;&gt;L: Consultation ID and payment details (PAY-08)
+    BE--&gt;&gt;D: In-software notification (NOT-03)
   end
 </pre>
 
@@ -350,7 +344,6 @@
 <h2 id="open-questions"><a class="header" href="#open-questions">Open questions</a></h2>
 <ul>
 <li><code>OI-06</code> / <code>CON-13</code> — 7-day window start and restart.</li>
-<li><code>HOI-06</code> — submission before or after payment.</li>
 <li>Can a doctor close while <code>AWAITING_RESULTS</code>? Not specified.</li>
 <li>Is the patient notified on doctor-initiated closure? Not specified.</li>
 <li>Is there a response-time expectation for doctors? Not specified.</li>

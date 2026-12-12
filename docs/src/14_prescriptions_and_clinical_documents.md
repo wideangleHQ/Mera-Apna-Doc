@@ -76,7 +76,7 @@ Patient ID is `PT-` plus the first eight characters of the patient's internal id
 
 ### Snapshot and limits
 
-The published letterhead is copied into the version's header when it is issued, with the patient ID and consultation date. Issued versions and their PDFs never change. The server PDF is the authoritative copy: English, Latin characters only, signature text in Times Italic (the on-screen preview uses a device cursive font), footer text limited to two lines. Self-consultation age and sex are not collected, so they are omitted. Saves are audited without values; only the signed-in doctor can read or change their letterhead.
+The published letterhead is copied into the version's header when it is issued, with the patient ID and consultation date. Issued versions and their PDFs never change. The server PDF is the authoritative copy: English, Latin characters only, signature text in Times Italic (the on-screen preview uses a device cursive font), footer text limited to two lines. Age and sex are those entered for the consultation before payment (self or family); consultations created before 12 Dec 2026 have none, so they are omitted. Saves are audited without values; only the signed-in doctor can read or change their letterhead.
 
 ## Alternate workflows
 

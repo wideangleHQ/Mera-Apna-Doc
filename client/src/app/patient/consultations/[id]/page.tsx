@@ -39,7 +39,7 @@ function Detail({ c, language }: { c: ConsultationView; language: string }) {
 
       {c.status === "NOT_ACTIVATED" && (
         <Alert title="This consultation is not active yet">
-          <LinkButton className="mt-2" href={`/patient/consultations/${c.id}/pay`}>Go to payment</LinkButton>
+          <LinkButton className="mt-2" href={`/patient/consultations/${c.id}/pay`}>Complete details and pay</LinkButton>
         </Alert>
       )}
       {c.status === "ACTIVE" && !c.submittedAt && <Submission id={c.id} />}

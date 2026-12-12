@@ -1,26 +1,26 @@
 sequenceDiagram
   autonumber
   actor D as Doctor
-  participant WA as WhatsApp (manual)
   actor P as Patient
-  participant UI as Patient interface
-  participant BE as MeraApnaDoc backend
-  D->>BE: Generate referral link (REF-01)
-  BE-->>D: Link with embedded doctor code
-  D->>WA: Share with prewritten message, English + selected languages
-  WA-->>P: Link
-  P->>UI: Open link
-  UI->>BE: Resolve doctor code
-  BE-->>UI: Doctor code, locked (REF-02)
-  P->>UI: Enter mobile number (REF-03)
-  Note over UI,BE: Authentication step pending (REF-07 / OI-10)
-  UI->>BE: Create or open patient profile
-  P->>UI: Start new consultation (REF-04)
-  UI->>BE: Check doctor availability
-  alt Doctor in buffer or hard pause
-    BE-->>UI: Not accepting
-    UI-->>P: Currently Unavailable (REF-05)
-  else Accepting
-    BE->>BE: Consultation record, NOT_ACTIVATED
-    BE-->>UI: Proceed to ₹101 payment
+  participant UI as Web app
+  participant BE as Backend
+  participant R as Razorpay
+  D->>BE: Invite patient (name, mobile)
+  BE-->>D: Personal link
+  D->>P: Share link
+  P->>UI: Open link, enter mobile
+  UI->>BE: Sign in (code, passcode, mobile)
+  UI->>BE: Start consultation (NOT_ACTIVATED)
+  UI->>BE: Save details, submission, documents
+  UI->>BE: Language + terms acceptance
+  P->>UI: Review, pay ₹101
+  UI->>BE: Create order (refused without accepted terms)
+  UI->>R: Checkout
+  UI->>BE: Verify result
+  BE->>R: Confirm payment
+  alt Captured, amount matches
+    BE->>BE: ACTIVE, consultation ID, ledger
+    BE-->>D: Notification
+  else Failed or unclear
+    BE-->>UI: Retry or "Under verification"
   end

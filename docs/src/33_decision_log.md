@@ -143,6 +143,14 @@ Entries `DL-09`–`DL-24` share: **Date** 25 November 2026 · **Source** S1 v1.0
 
 Unaffected and still open: `OI-05` (NMC rejection channel; `CF-06`), `OI-07` (onboarding-fee buffer), `HOI-03` (profile persistence point; `CF-08`).
 
+## Project-owner decisions (12 December 2026)
+
+| ID | Decision | Supersedes |
+|---|---|---|
+| `DL-36` | No doctor approval. Terms must be accepted before payment (placeholder text for now) | `BR-03` for the patient |
+| `DL-37` | Details, medical information and uploads come before payment; payment is last | `HOI-06` |
+| `DL-38` | Entry by a personal invitation per patient; passcode filled from the link and hidden; patient types only the mobile number | General referral-link sign-in |
+
 ## Temporary assumptions
 
 | ID | Assumption | Why | Revisit when |

@@ -44,6 +44,8 @@ describe('Consultation lifecycle (e2e)', () => {
     const login = await http().post(`${api}/auth/patient/login`).send({ invitationCode: inv.code, passcode: inv.passcode, mobile }).expect(200);
     const token = login.body.tokens.accessToken as string;
     const c = await http().post(`${api}/patients/me/consultations`).set(auth(token)).send({ invitationCode: inv.code }).expect(201);
+    // Payment comes after onboarding; these tests start from a completed one.
+    await prisma.consultation.update({ where: { id: c.body.id }, data: { termsAcceptedAt: new Date() } });
     const s = { ...d, token, patientId: login.body.patient.id as string, id: c.body.id as string };
     if (opts.paid !== false) await pay(s.token, s.id);
     return s;
@@ -100,12 +102,12 @@ describe('Consultation lifecycle (e2e)', () => {
       await http().post(`${D(s.id)}/close`).set(auth(s.doctorToken)).send({ type: 'END' }).expect(404);
       const list = (await http().get(`${api}/doctors/me/consultations`).set(auth(s.doctorToken)).expect(200)).body;
       expect(list.items.map((c: { id: string }) => c.id)).not.toContain(s.id);
-      const sub = await http().put(`${P(s.id)}/submission`).set(auth(s.token)).send({ problem: 'Fever for 3 days' }).expect(409);
-      expect(sub.body.code).toBe('CONSULTATION_NOT_ACTIVE');
-      expect((await upload(s.token, `${P(s.id)}/documents`, makePdf()).expect(409)).body.code).toBe('CONSULTATION_NOT_ACTIVE');
-      expect(await prisma.storedFile.count({ where: { patientId: s.patientId } })).toBe(0); // object discarded
+      // The patient prepares the pending record; the doctor still sees nothing of it.
+      await http().put(`${P(s.id)}/submission`).set(auth(s.token)).send({ problem: 'Fever for 3 days' }).expect(200);
+      const doc = (await upload(s.token, `${P(s.id)}/documents`, makePdf()).expect(201)).body;
+      await http().get(`${D(s.id)}/documents/${doc.id}`).set(auth(s.doctorToken)).expect(404);
       const detail = (await http().get(P(s.id)).set(auth(s.token)).expect(200)).body;
-      expect(detail).toMatchObject({ status: 'NOT_ACTIVATED', payment: { status: 'UNPAID' }, actions: { canPay: true, canUploadDocuments: false } });
+      expect(detail).toMatchObject({ status: 'NOT_ACTIVATED', payment: { status: 'UNPAID' }, actions: { canPay: true, canUploadDocuments: true } });
     });
   });
 

@@ -61,6 +61,10 @@ export function evaluateDocumentAccess(
   if (context === 'PATIENT_LIBRARY') {
     return viewer === 'PATIENT' ? { allowed: true, expiresAt: null } : { allowed: false, reason: 'NOT_SHARED', expiresAt: null };
   }
+  // Before payment the patient can check what they attached; nobody else can.
+  if (consultation?.status === ConsultationStatus.NOT_ACTIVATED && viewer === 'PATIENT' && context === 'CONSULTATION_UPLOAD') {
+    return { allowed: true, expiresAt: null };
+  }
   if (!consultation || consultation.status === ConsultationStatus.NOT_ACTIVATED) {
     return { allowed: false, reason: 'CONSULTATION_NOT_ACTIVE', expiresAt: null };
   }

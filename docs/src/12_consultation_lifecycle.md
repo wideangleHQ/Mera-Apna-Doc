@@ -1,6 +1,6 @@
 # Consultation Lifecycle
 
-> **Summary.** A consultation is created when a patient starts one from a referral link, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses "No action needed – Close consult", or (only if the optional timeout is switched on) it auto-closes after a test request with no upload. By default a consultation waiting for test results stays open until the patient uploads them. A paid consultation can never be rejected or cancelled. There is no closure confirmation.
+> **Summary.** A consultation is created unpaid when the patient starts one, collects the details and documents, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses "No action needed – Close consult", or (only if the optional timeout is switched on) it auto-closes after a test request with no upload. By default a consultation waiting for test results stays open until the patient uploads them. A paid consultation can never be rejected or cancelled. There is no closure confirmation.
 
 **Requirements:** `CON-01`–`CON-13`, `BR-02`, `BR-19`, `BR-20` · **Sources:** S1 §4.5 (pp. 8–9), S1 §8.2 (p. 15), S2 F03 (pp. 4–5) · **Implementation not verified.**
 
@@ -25,7 +25,7 @@ Patient · Doctor · Scheduler (auto-close) · Notification service · Document 
 
 ## Preconditions
 
-Verified payment (`BR-06`). Whether person selection and submission happen before or after payment is `HOI-06` (S2 F03 shows them after activation).
+Verified payment (`BR-06`). Person selection and submission happen **before** payment (`DL-37`, resolves `HOI-06`).
 
 ## State machine
 
@@ -37,7 +37,7 @@ S1 §8.2 state names.
 
 | State | Meaning | Who can act |
 |---|---|---|
-| `NOT_ACTIVATED` | Started, not yet paid/verified | Patient (pay) |
+| `NOT_ACTIVATED` | Started, not yet paid: the pending onboarding record; hidden from the doctor | Patient (details, submission, documents, consent, pay) |
 | `ACTIVE` | Paid; doctor reviewing or prescribing | Doctor, patient (submit) |
 | `AWAITING_RESULTS` | Tests requested; 7-day window running | Patient (upload), scheduler |
 | `CLOSED_DOCTOR` | Doctor ended it | — |
@@ -57,8 +57,8 @@ S2 §14.1 uses more granular, descriptive stages (`DOCTOR_REVIEW`, `TESTS_REQUES
 ```
 
 1. Patient selects or adds the person the consultation is for (`CON-01`).
-2. Patient submits problem, symptoms and supporting files; each file passes [upload validation](17_media_upload_and_validation.md) (`CON-02`).
-3. The consultation appears on the doctor's dashboard as active — no approval (`CON-03`).
+2. Patient submits details, problem, symptoms and supporting files and accepts the terms; each file passes [upload validation](17_media_upload_and_validation.md) (`CON-02`).
+3. After verified payment the consultation appears on the doctor's dashboard as active — no approval (`CON-03`).
 4. Doctor reviews and chooses (`CON-04`):
    - **tests** (with or without a prescription) → [test-request loop](15_test_requests_and_followups.md);
    - **prescription only**;
@@ -130,7 +130,6 @@ Doctor: all clinical actions on own consultations; closure. Patient: submit, upl
 ## Open questions
 
 - `OI-06` / `CON-13` — 7-day window start and restart.
-- `HOI-06` — submission before or after payment.
 - Can a doctor close while `AWAITING_RESULTS`? Not specified.
 - Is the patient notified on doctor-initiated closure? Not specified.
 - Is there a response-time expectation for doctors? Not specified.

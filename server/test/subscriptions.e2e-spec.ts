@@ -323,6 +323,7 @@ describe('Doctor subscriptions & billing (e2e)', () => {
       const d = await newDoctor();
       const p = await newPatient(d.token);
       const c = (await http().post(`${api}/patients/me/consultations`).set(auth(p.token)).send({ invitationCode: p.code }).expect(201)).body;
+      await prisma.consultation.update({ where: { id: c.id }, data: { termsAcceptedAt: new Date() } });
       const co = (await http().post(`${api}/payments/consultations/${c.id}/checkout`).set(auth(p.token)).expect(201)).body;
       const payId = rzp.pay(co.orderId, 'captured');
       await webhook('payment.captured', payId).expect(200);
@@ -383,6 +384,7 @@ describe('Doctor subscriptions & billing (e2e)', () => {
       const p = await newPatient(d.token);
       // An existing paid consultation from before the lapse.
       const existing = (await http().post(`${api}/patients/me/consultations`).set(auth(p.token)).send({ invitationCode: p.code }).expect(201)).body;
+      await prisma.consultation.update({ where: { id: existing.id }, data: { termsAcceptedAt: new Date() } });
       const co = (await http().post(`${api}/payments/consultations/${existing.id}/checkout`).set(auth(p.token)).expect(201)).body;
       await webhook('payment.captured', rzp.pay(co.orderId, 'captured')).expect(200);
 

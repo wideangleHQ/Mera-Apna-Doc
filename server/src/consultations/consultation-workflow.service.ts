@@ -125,8 +125,9 @@ export class ConsultationWorkflowService {
     await this.ownedByPatient(patientId, consultationId);
     return this.prisma.$transaction(async (tx) => {
       const c = await this.lifecycle.lock(tx, consultationId);
-      assertInProgress(c);
-      if (c.status !== ConsultationStatus.ACTIVE || (await this.doctorHasActed(tx, c.id))) {
+      // Written before payment (the pending record) and editable after it until the doctor starts.
+      if (c.status !== ConsultationStatus.NOT_ACTIVATED) assertInProgress(c);
+      if (c.status === ConsultationStatus.AWAITING_RESULTS || (await this.doctorHasActed(tx, c.id))) {
         throw new ConflictException({
           code: 'SUBMISSION_LOCKED',
           message: 'The doctor has already started on this consultation, so the details can no longer be changed.',
@@ -204,7 +205,19 @@ export class ConsultationWorkflowService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const c = await this.lifecycle.lock(tx, consultationId);
-        assertInProgress(c);
+        const pending = c.status === ConsultationStatus.NOT_ACTIVATED && !testRequestId;
+        if (!pending) assertInProgress(c);
+        if (pending) {
+          // Adding the same file again while preparing (a retry) keeps one copy.
+          const same = await tx.consultationDocument.findFirst({
+            where: { consultationId, storedFile: { sha256: validated.sha256 } },
+            include: { storedFile: true },
+          });
+          if (same) {
+            await this.storage.discardObject(key);
+            return documentView(same);
+          }
+        }
         if (testRequestId) {
           const tr = await tx.testRequest.findFirst({ where: { id: testRequestId, consultationId } });
           if (!tr) throw testRequestNotFound();
@@ -264,12 +277,41 @@ export class ConsultationWorkflowService {
     }
   }
 
+  /** Remove a file added by mistake — only before payment, while no doctor can have seen it. */
+  async removePendingDocument(patientId: string, consultationId: string, documentId: string, ctx: RequestContext): Promise<void> {
+    await this.ownedByPatient(patientId, consultationId);
+    const fileId = await this.prisma.$transaction(async (tx) => {
+      const c = await this.lifecycle.lock(tx, consultationId);
+      if (c.status !== ConsultationStatus.NOT_ACTIVATED) {
+        throw new ConflictException({ code: 'DOCUMENT_LOCKED', message: 'Files cannot be removed after payment.' });
+      }
+      const doc = await tx.consultationDocument.findFirst({ where: { id: documentId, consultationId } });
+      if (!doc) throw documentNotFound();
+      await tx.consultationDocument.delete({ where: { id: doc.id } });
+      await this.storage.markForDeletion(tx, [doc.storedFileId]);
+      await this.audit.record(
+        {
+          action: AuditAction.CONSULTATION_DOCUMENT_REMOVED,
+          actorRole: UserRole.PATIENT,
+          actorId: patientId,
+          targetType: 'Consultation',
+          targetId: consultationId,
+          metadata: { documentId: doc.id, fileId: doc.storedFileId },
+          ipAddress: ctx.ipAddress,
+        },
+        tx,
+      );
+      return doc.storedFileId;
+    });
+    await this.storage.purge([fileId]);
+  }
+
   /** UPL-03: the patient confirms a flagged file is medically relevant; only then does the doctor see it. */
   async confirmDocumentRelevance(patientId: string, consultationId: string, documentId: string, ctx: RequestContext) {
     await this.ownedByPatient(patientId, consultationId);
     return this.prisma.$transaction(async (tx) => {
       const c = await this.lifecycle.lock(tx, consultationId);
-      assertInProgress(c);
+      if (c.status !== ConsultationStatus.NOT_ACTIVATED) assertInProgress(c);
       const doc = await tx.consultationDocument.findFirst({ where: { id: documentId, consultationId }, include: { storedFile: true } });
       if (!doc) throw documentNotFound();
       if (doc.contentCheck !== 'FLAGGED') {

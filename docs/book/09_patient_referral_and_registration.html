@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-21d62404.js";
+            window.path_to_searchindex_js = "searchindex-c0d434df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -177,7 +177,7 @@
                     <main>
                         <h1 id="patient-referral-and-entry"><a class="header" href="#patient-referral-and-entry">Patient Referral and Entry</a></h1>
 <blockquote>
-<p><strong>Summary.</strong> Patients can only arrive through a doctor’s referral link. The link carries the doctor code, which is prefilled and locked. The patient enters a mobile number (creating or opening their profile) and starts a consultation <strong>directly</strong> — no doctor approval, no consent screen. If the doctor is in buffer or hard pause, the patient sees “Currently Unavailable”.</p>
+<p><strong>Summary.</strong> A patient arrives only through a personal link their doctor creates for their name and mobile number. The patient types that mobile number, completes personal details, medical information, uploads, language and terms, reviews everything and <strong>pays ₹101 last</strong>. Only a payment verified by the server activates the consultation and makes it visible to the doctor. There is no doctor approval.</p>
 </blockquote>
 <p><strong>Requirements:</strong> <code>REF-01</code>–<code>REF-07</code>, <code>BR-01</code>, <code>BR-02</code>, <code>BR-03</code>, <code>BR-15</code> · <strong>Sources:</strong> S1 §4.3 (pp. 6–7), S2 F02 (p. 3) · <strong>Implementation not verified.</strong></p>
 <div class="callout conflict">
@@ -185,78 +185,98 @@
 </div>
 
 <h2 id="module-purpose"><a class="header" href="#module-purpose">Module purpose</a></h2>
-<p>Make the doctor the only gateway into the platform, while letting an invited patient reach payment with as few steps as possible.</p>
+<p>Make the doctor the only gateway into the platform, and collect everything the doctor needs before the patient pays.</p>
 <h2 id="actors"><a class="header" href="#actors">Actors</a></h2>
-<p>Doctor · Patient · WhatsApp (outside the system) · Subscription &amp; availability component.</p>
+<p>Doctor · Patient · WhatsApp (outside the system) · Razorpay · Subscription &amp; availability component.</p>
 <h2 id="preconditions"><a class="header" href="#preconditions">Preconditions</a></h2>
 <ul>
 <li>Doctor account exists (verified or not — <code>REG-05</code>).</li>
-<li>Doctor has generated a referral link.</li>
+<li>The doctor has created a personal invitation for the patient (name and mobile number).</li>
 </ul>
 <h2 id="main-workflow"><a class="header" href="#main-workflow">Main workflow</a></h2>
 <pre class="mermaid">flowchart TD
-  A(["Doctor generates referral link&lt;br/&gt;with embedded doctor code (REF-01)"]) --&gt; B["Doctor shares link, usually by prewritten WhatsApp message&lt;br/&gt;English + doctor-selected languages (REF-06)"]
-  B --&gt; C["Patient opens link"]
-  C --&gt; D["Doctor code autofilled and locked (REF-02)"]
-  D --&gt; E["Patient enters mobile number (REF-03)"]
-  E --&gt; AU["Patient authentication&lt;br/&gt;method pending (REF-07 · OI-10)"]
-  AU --&gt; F["Profile created or opened"]
-  F --&gt; H["Start new consultation (REF-04)&lt;br/&gt;no approval list · no consent step"]
-  H --&gt; I{"Doctor accepting new consultations?&lt;br/&gt;not in buffer / hard pause"}
-  I -- No --&gt; J["Pop-up: Currently Unavailable&lt;br/&gt;consultation not started (REF-05)"]
-  I -- Yes --&gt; K["Payment screen: ₹101 via Razorpay"]
-  K --&gt; P[["Patient payment flow"]]
-  classDef pending fill:#fef3c7,stroke:#f59e0b,stroke-dasharray:5 5,color:#1f2937
-  class AU pending
+  A(["Doctor invites patient: name + mobile"]) --&gt; B["Patient opens personal link&lt;br/&gt;passcode filled in, hidden"]
+  B --&gt; C["Patient enters the invited mobile number"]
+  C --&gt; H{"Doctor accepting new consultations?"}
+  H -- No --&gt; J["Currently Unavailable (REF-05)"]
+  H -- Yes --&gt; D["Unpaid consultation (NOT_ACTIVATED)"]
+  D --&gt; E["Personal details"] --&gt; F["Medical information + uploads"] --&gt; G["Language + terms"] --&gt; R["Review"]
+  R --&gt; P["Pay ₹101"]
+  P --&gt; V{"Verified by server?"}
+  V -- No --&gt; P
+  V -- Yes --&gt; K(["ACTIVE: consultation ID, doctor notified"])
 </pre>
 
-<ol>
-<li>Doctor generates a referral link containing the doctor code (<code>REF-01</code>).</li>
-<li>Doctor shares it from <strong>Referral link</strong> (<code>/doctor/referral</code>), which offers only the link, <strong>Copy link</strong> and <strong>Share on WhatsApp</strong> with a prewritten English message (<code>REF-01</code>).</li>
-<li>Patient opens the link.</li>
-<li>The doctor code is autofilled from the link and <strong>cannot be edited</strong> (<code>REF-02</code>).</li>
-<li>Patient enters their mobile number (<code>REF-03</code>).</li>
-<li><em>(Pending)</em> Patient authenticates — method undecided (<code>REF-07</code>, <code>OI-10</code>).</li>
-<li>The mobile number creates a new profile or opens the existing one (<code>REF-03</code>).</li>
-<li>Patient starts a new consultation (<code>REF-04</code>).</li>
-<li>The platform checks whether the doctor is accepting new consultations.</li>
-<li><strong>Not accepting</strong> (buffer or hard pause): pop-up “Currently Unavailable”; nothing is started (<code>REF-05</code>).</li>
-<li><strong>Accepting:</strong> a consultation record is created in <code>NOT_ACTIVATED</code> state and the patient proceeds to the ₹101 <a href="11_payment_and_razorpay.html">payment</a>.</li>
-</ol>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Step</th><th>What happens</th><th>Saved on the server</th></tr>
+</thead>
+<tbody>
+<tr><td>Invitation</td><td>Doctor opens <strong>Referral link</strong>, enters the patient’s name and mobile, and shares the link (copy or WhatsApp). A new invitation to the same number replaces the old one; a link can be revoked.</td><td>Invitation</td></tr>
+<tr><td>1 · Verification</td><td>The link is <code>/i/&lt;code&gt;#passcode=…</code>. The passcode is read from the link and shown only as a mask; the patient types only the invited mobile number.</td><td>Patient profile, session</td></tr>
+<tr><td>Person</td><td>Patient chooses “Myself” or a family member.</td><td>Consultation in <code>NOT_ACTIVATED</code> (no public ID)</td></tr>
+<tr><td>2 · Personal details</td><td>First name, last name, age (0–120), gender; mobile shown read-only.</td><td>On the consultation; the name also updates the patient or family-member record</td></tr>
+<tr><td>3 · Medical information</td><td>Reason for consultation, symptoms, optional previous prescriptions and reports (view, replace, remove).</td><td>Submission and private documents</td></tr>
+<tr><td>4 · Language and consent</td><td>Language (locked after the first payment) and acceptance of the terms.</td><td>Language; terms version and time</td></tr>
+<tr><td>5 · Review</td><td>All of the above with <strong>Edit</strong> links, and the fee ₹101.</td><td>—</td></tr>
+<tr><td>6 · Payment</td><td>Razorpay checkout, verified by the server (<a href="11_payment_and_razorpay.html">payment</a>).</td><td>Payment</td></tr>
+<tr><td>7 · Success</td><td>Consultation ID shown; moves to the consultation after 12 seconds.</td><td>Consultation <code>ACTIVE</code>, doctor notified</td></tr>
+</tbody>
+</table>
+</div>
+<p>A patient who leaves part-way returns to the same unpaid consultation from their list (“Complete details and pay”); what was saved is prefilled.</p>
 <h3 id="sequence"><a class="header" href="#sequence">Sequence</a></h3>
 <pre class="mermaid">sequenceDiagram
   autonumber
   actor D as Doctor
-  participant WA as WhatsApp (manual)
   actor P as Patient
-  participant UI as Patient interface
-  participant BE as MeraApnaDoc backend
-  D-&gt;&gt;BE: Generate referral link (REF-01)
-  BE--&gt;&gt;D: Link with embedded doctor code
-  D-&gt;&gt;WA: Share with prewritten message, English + selected languages
-  WA--&gt;&gt;P: Link
-  P-&gt;&gt;UI: Open link
-  UI-&gt;&gt;BE: Resolve doctor code
-  BE--&gt;&gt;UI: Doctor code, locked (REF-02)
-  P-&gt;&gt;UI: Enter mobile number (REF-03)
-  Note over UI,BE: Authentication step pending (REF-07 / OI-10)
-  UI-&gt;&gt;BE: Create or open patient profile
-  P-&gt;&gt;UI: Start new consultation (REF-04)
-  UI-&gt;&gt;BE: Check doctor availability
-  alt Doctor in buffer or hard pause
-    BE--&gt;&gt;UI: Not accepting
-    UI--&gt;&gt;P: Currently Unavailable (REF-05)
-  else Accepting
-    BE-&gt;&gt;BE: Consultation record, NOT_ACTIVATED
-    BE--&gt;&gt;UI: Proceed to ₹101 payment
+  participant UI as Web app
+  participant BE as Backend
+  participant R as Razorpay
+  D-&gt;&gt;BE: Invite patient (name, mobile)
+  BE--&gt;&gt;D: Personal link
+  D-&gt;&gt;P: Share link
+  P-&gt;&gt;UI: Open link, enter mobile
+  UI-&gt;&gt;BE: Sign in (code, passcode, mobile)
+  UI-&gt;&gt;BE: Start consultation (NOT_ACTIVATED)
+  UI-&gt;&gt;BE: Save details, submission, documents
+  UI-&gt;&gt;BE: Language + terms acceptance
+  P-&gt;&gt;UI: Review, pay ₹101
+  UI-&gt;&gt;BE: Create order (refused without accepted terms)
+  UI-&gt;&gt;R: Checkout
+  UI-&gt;&gt;BE: Verify result
+  BE-&gt;&gt;R: Confirm payment
+  alt Captured, amount matches
+    BE-&gt;&gt;BE: ACTIVE, consultation ID, ledger
+    BE--&gt;&gt;D: Notification
+  else Failed or unclear
+    BE--&gt;&gt;UI: Retry or "Under verification"
   end
 </pre>
 
-<p><strong>Implementation status (12 Dec 2026).</strong> The “invite a patient by name and mobile number” form and the invitation-language selector were removed from the doctor app. <code>REF-06</code> (extra invitation languages) therefore has no screen; the server still stores the setting. A patient’s own language choice and its lock are unchanged.</p>
-<div class="warning">
-<p><strong>Open blocker.</strong> The server currently signs a patient in only through a personal invitation (code and passcode). A general referral link cannot complete sign-in against it, so with the invitation form removed there is no way to onboard a new patient on the live backend until referral-link sign-in is built. How the patient proves ownership of the mobile number is still undecided (<code>REF-07</code>, <code>OI-10</code>).</p>
+<h3 id="patient-fields"><a class="header" href="#patient-fields">Patient fields</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Rule</th></tr>
+</thead>
+<tbody>
+<tr><td>First name, last name</td><td>Required, up to 50 characters each</td></tr>
+<tr><td>Age</td><td>Required, whole number 0–120 (stored as entered for this consultation)</td></tr>
+<tr><td>Gender</td><td>Required: Female, Male, Other, Prefer not to say</td></tr>
+<tr><td>Mobile number</td><td>From the invitation; read-only</td></tr>
+<tr><td>Reason for consultation, symptoms</td><td>Required</td></tr>
+<tr><td>Previous prescriptions, lab reports, X-rays</td><td>Optional; JPG, PNG, WebP or PDF, up to 10 MB each (<a href="17_media_upload_and_validation.html">uploads</a>)</td></tr>
+<tr><td>Language, terms acceptance</td><td>Required</td></tr>
+</tbody>
+</table>
 </div>
-
+<p>Medical history and current medication are <strong>not</strong> collected: the data model has no fields for them.</p>
+<h3 id="terms"><a class="header" href="#terms">Terms</a></h3>
+<p>The terms text is a <strong>placeholder</strong> (version <code>draft-2026-12-12</code>) to be replaced by the client. The accepted version and time are stored on the consultation; payment is refused until they exist, and a changed version must be accepted again.</p>
+<h3 id="security-of-the-link"><a class="header" href="#security-of-the-link">Security of the link</a></h3>
+<p>The passcode is built from the patient’s name and mobile digits (client rule), so it is guessable by someone who knows both. Protection rests on holding the link <strong>and</strong> typing the invited number; there is no OTP (<code>OI-10</code>). Sign-in attempts are rate-limited. The passcode sits in the URL fragment, which browsers do not send to web servers.</p>
 <h2 id="alternate-workflows"><a class="header" href="#alternate-workflows">Alternate workflows</a></h2>
 <div class="table-wrapper">
 <table>
@@ -264,51 +284,28 @@
 <tr><th>Case</th><th>Behaviour</th><th>Source</th></tr>
 </thead>
 <tbody>
-<tr><td>Returning patient</td><td>Mobile number opens existing profile</td><td><code>REF-03</code></td></tr>
-<tr><td>Patient starting for a family member</td><td>Same link; person selected in the consultation (<code>CON-01</code>)</td><td><code>PRO-02</code></td></tr>
-<tr><td>Patient already has a consultation with this doctor</td><td>A new one is a new paid consultation</td><td><code>PRO-06</code></td></tr>
-<tr><td>Patient uses another doctor’s link</td><td>Separate consultation with that doctor</td><td><code>PRO-03</code></td></tr>
+<tr><td>Returning patient</td><td>Same mobile number opens the existing profile</td><td><code>REF-03</code></td></tr>
+<tr><td>Consultation for a family member</td><td>Person chosen before the details; a separate consultation and payment</td><td><code>PRO-02</code></td></tr>
+<tr><td>Another consultation with the same doctor</td><td>A new paid consultation</td><td><code>PRO-06</code></td></tr>
+<tr><td>General link <code>/r/&lt;code&gt;</code></td><td>Does not sign anyone in; a signed-in patient can start a consultation from it</td><td>—</td></tr>
 </tbody>
 </table>
 </div>
 <h2 id="business-rules"><a class="header" href="#business-rules">Business rules</a></h2>
-<ul>
-<li><code>BR-01</code> no self-registration · <code>BR-02</code> no approval list · <code>BR-03</code> no consent step · <code>BR-15</code> “Currently Unavailable” during buffer/hard pause.</li>
-<li>The doctor code must be taken from the link <strong>and validated on the server</strong>; a locked field in the browser is not a security control. <strong>Technical recommendation — requires review/approval.</strong></li>
-</ul>
-<h2 id="inputs"><a class="header" href="#inputs">Inputs</a></h2>
-<p>Referral link (doctor code), patient mobile number, selected language (<code>LANG-01</code>), authentication factor (pending).</p>
-<h2 id="outputs"><a class="header" href="#outputs">Outputs</a></h2>
-<p>Patient profile (mobile number, preferred language, created date — S1 §7); a <code>NOT_ACTIVATED</code> consultation linked to doctor and patient; or a “Currently Unavailable” response.</p>
-<h2 id="notifications"><a class="header" href="#notifications">Notifications</a></h2>
-<p>None specified at this stage. The doctor is notified only after verified payment (<code>NOT-03</code>).</p>
-<h2 id="error-handling"><a class="header" href="#error-handling">Error handling</a></h2>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Error</th><th>Handling</th><th>Status</th></tr>
-</thead>
-<tbody>
-<tr><td>Invalid / unknown doctor code in link</td><td>Not specified — <code>EC-01</code></td><td>Not specified</td></tr>
-<tr><td>Link for a deleted doctor</td><td>Not specified — <code>EC-02</code></td><td>Not specified</td></tr>
-<tr><td>Malformed mobile number</td><td>Not specified (format rules absent)</td><td>Not specified</td></tr>
-<tr><td>Doctor not accepting</td><td>“Currently Unavailable”</td><td><code>[C]</code></td></tr>
-</tbody>
-</table>
-</div>
+<p><code>BR-01</code> no self-registration · <code>BR-02</code> no approval list · <code>BR-15</code> “Currently Unavailable” during buffer/hard pause. <code>BR-03</code> (no consent step) is <strong>changed</strong>: terms acceptance is now required (<code>DL-36</code>).</p>
 <h2 id="data-entities"><a class="header" href="#data-entities">Data entities</a></h2>
-<p><code>PATIENT</code>, <code>CONSULTATION</code> (status <code>NOT_ACTIVATED</code>), <code>DOCTOR</code> (doctor code — field name not specified in S1 §7; the code itself is in <code>REF-01</code>).</p>
+<p><code>INVITATION</code>, <code>PATIENT</code>, <code>FAMILY_MEMBER</code>, <code>CONSULTATION</code> (holds details and consent before payment), <code>DOCUMENT</code>.</p>
 <h2 id="api-interactions"><a class="header" href="#api-interactions">API interactions</a></h2>
-<p><code>OP-06</code> Generate referral link · <code>OP-07</code> Resolve doctor code · <code>OP-08</code> Identify patient by mobile · <code>OP-09</code> Availability check · <code>OP-10</code> Start consultation.</p>
+<p>See <a href="23_api_reference.html">API Reference</a> <code>OP-06</code>–<code>OP-10c</code>.</p>
 <h2 id="permissions"><a class="header" href="#permissions">Permissions</a></h2>
-<p>Any person holding a link can reach the mobile-number step. What protects an existing profile from someone else typing that number is the pending authentication method.</p>
+<p>A patient reads and changes only their own consultations; details can be changed only while unpaid. Doctors cannot see an unpaid consultation or its documents.</p>
 <h2 id="open-questions"><a class="header" href="#open-questions">Open questions</a></h2>
 <div class="callout pending">
 <ul>
-<li><strong><code>OI-10</code></strong> — patient authentication; passkey rule not adopted; OTP/link expiry/binding recommended (<code>NFR-05</code>).</li>
-<li><strong><code>HOI-03</code> / <code>CF-08</code></strong> — Is the profile persisted on mobile-number entry (S1 <code>REF-03</code>) or only after verified payment (brief S3; S1 <code>PAY-03</code> “create/link”)?</li>
+<li><strong><code>OI-10</code></strong> — patient authentication; no OTP is used.</li>
+<li>Final terms and conditions text.</li>
+<li>How long unpaid consultations and their uploads are kept. Nothing deletes them today.</li>
 <li><strong><code>OI-16</code></strong> — WhatsApp message wording.</li>
-<li>Does a referral link expire? Not specified.</li>
 </ul>
 </div>
 

@@ -1,6 +1,6 @@
 # Authentication and Security
 
-> **Summary.** Doctors log in with mobile number and password. Patient authentication after opening a referral link is **undecided**. Most security controls in S1 are recommendations rather than confirmed requirements. No control can be verified because no code exists.
+> **Summary.** Doctors log in with mobile number and password. Patients sign in with a personal invitation link plus the invited mobile number ([entry](09_patient_referral_and_registration.md)); there is no OTP, and whether more is needed is **undecided**. Most security controls in S1 are recommendations rather than confirmed requirements. No control can be verified because no code exists.
 
 ## Status overview
 

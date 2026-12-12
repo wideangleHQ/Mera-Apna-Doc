@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-21d62404.js";
+            window.path_to_searchindex_js = "searchindex-c0d434df.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -448,6 +448,7 @@
 <p>S1 says the unique ID is generated on verified success (<code>PAY-03</code>), but the payment entity references a consultation ID. A consultation record therefore exists before activation (<code>NOT_ACTIVATED</code>) and may need an internal identifier distinct from the patient-facing “unique consultation ID”. Design decision — <strong>technical recommendation — requires review/approval.</strong></p>
 </div>
 
+<p><strong>Onboarding columns</strong> (migration <code>20261219090000_patient_onboarding</code>, all nullable): <code>patient_first_name</code>, <code>patient_last_name</code>, <code>patient_age</code>, <code>patient_gender</code>, <code>terms_version</code>, <code>terms_accepted_at</code>. They hold what the patient entered for this consultation. Consultations created earlier have none. No new table or status: the unpaid <code>NOT_ACTIVATED</code> consultation is the pending record. The language lock needs no column: a patient with any consultation past <code>NOT_ACTIVATED</code> is locked.</p>
 <h3 id="submission_and_files"><a class="header" href="#submission_and_files">SUBMISSION_AND_FILES</a></h3>
 <div class="table-wrapper">
 <table>
