@@ -127,7 +127,7 @@ describe('Consultation lifecycle (e2e)', () => {
     // Doctor requests tests → AWAITING_RESULTS; the submission is now locked.
     const tr = (await requestTests(s).expect(201)).body;
     expect(tr.consultationStatus).toBe('AWAITING_RESULTS');
-    expect(tr.testRequest.items).toEqual([{ position: 1, name: 'CBC', notes: null }, { position: 2, name: 'Lipid profile', notes: 'fasting' }]);
+    expect(tr.testRequest.items).toEqual([{ position: 1, name: 'CBC', notes: null, custom: true }, { position: 2, name: 'Lipid profile', notes: 'fasting', custom: true }]);
     expect(new Date(tr.testRequest.dueAt).getTime() - Date.now()).toBeGreaterThan(6.9 * DAY);
     const locked = await http().put(`${P(s.id)}/submission`).set(auth(s.token)).send({ problem: 'Changed' }).expect(409);
     expect(locked.body.code).toBe('SUBMISSION_LOCKED');
@@ -199,6 +199,54 @@ describe('Consultation lifecycle (e2e)', () => {
     expect((await http().post(`${D(s.id)}/test-requests/${a}/cancel`).set(auth(s.doctorToken)).send({}).expect(200)).body.consultationStatus).toBe('AWAITING_RESULTS');
     expect((await http().post(`${D(s.id)}/test-requests/${b}/cancel`).set(auth(s.doctorToken)).send({ reason: 'not needed' }).expect(200)).body.consultationStatus).toBe('ACTIVE');
     expect((await http().post(`${D(s.id)}/test-requests/${b}/cancel`).set(auth(s.doctorToken)).send({}).expect(409)).body.code).toBe('TEST_REQUEST_NOT_OPEN');
+  });
+
+  it('the doctor list is newest first by creation date, can be reversed, and keeps that order across pages', async () => {
+    const s = await setup();
+    const later = await prisma.consultation.findUniqueOrThrow({ where: { id: s.id } });
+    await prisma.consultation.create({
+      data: { publicId: `MAD-SORT${Date.now() % 100000}`, doctorId: later.doctorId, patientId: later.patientId, referralId: later.referralId, status: 'ACTIVE', activatedAt: new Date(), createdAt: new Date(later.createdAt.getTime() - 86_400_000) },
+    });
+    const ids = async (query: string) =>
+      ((await http().get(`${api}/doctors/me/consultations${query}`).set(auth(s.doctorToken)).expect(200)).body.items as { id: string }[]).map((i) => i.id);
+    const newest = await ids('');
+    expect(newest[0]).toBe(s.id);
+    expect(await ids('?sort=oldest')).toEqual([...newest].reverse());
+    expect(await ids('?sort=oldest&pageSize=1&page=2')).toEqual([s.id]);
+    await http().get(`${api}/doctors/me/consultations?sort=random`).set(auth(s.doctorToken)).expect(400);
+  });
+
+  it('test orders: catalogue search, catalogue vs custom items, duplicates refused, no expiry, other doctors blocked', async () => {
+    const s = await setup();
+    const other = await setup();
+    const cat = (await http().get(`${api}/doctors/me/consultations/test-catalog?q=blood`).set(auth(s.doctorToken)).expect(200)).body as { id: string; name: string }[];
+    expect(cat.length).toBeGreaterThan(0);
+    expect(cat.every((c) => c.name.toLowerCase().includes('blood'))).toBe(true);
+    await http().get(`${api}/doctors/me/consultations/test-catalog`).set(auth(s.token)).expect(403);
+    const cbc = (await http().get(`${api}/doctors/me/consultations/test-catalog?q=CBC`).set(auth(s.doctorToken)).expect(200)).body[0] as { id: string; name: string };
+
+    const order = (token: string, id: string, body: object) => http().post(`${D(id)}/test-requests`).set(auth(token)).send(body);
+    // Duplicates (same catalogue test twice, or a typed name that repeats a catalogue name) and unknown ids are refused.
+    expect((await order(s.doctorToken, s.id, { items: [{ catalogItemId: cbc.id, name: 'x' }, { catalogItemId: cbc.id, name: 'y' }] }).expect(400)).body.code).toBe('DUPLICATE_TEST');
+    expect((await order(s.doctorToken, s.id, { items: [{ catalogItemId: cbc.id, name: 'x' }, { name: cbc.name.toUpperCase() }] }).expect(400)).body.code).toBe('DUPLICATE_TEST');
+    expect((await order(s.doctorToken, s.id, { items: [{ catalogItemId: '00000000-0000-4000-8000-000000000000', name: 'x' }] }).expect(400)).body.code).toBe('TEST_NOT_IN_CATALOG');
+    await order(s.doctorToken, s.id, { items: [] }).expect(400);
+    expect(await status(s.id)).toBe('ACTIVE');
+    // Another doctor cannot order against this consultation.
+    await order(other.doctorToken, s.id, { items: [{ name: 'CBC' }] }).expect(404);
+
+    const ok = (await order(s.doctorToken, s.id, { instructions: 'Fasting for 8 hours', items: [{ catalogItemId: cbc.id, name: 'renamed by client' }, { name: '  Custom ankle scan ', notes: 'left side' }] }).expect(201)).body;
+    expect(ok.consultationStatus).toBe('AWAITING_RESULTS');
+    expect(ok.testRequest.instructions).toBe('Fasting for 8 hours');
+    expect(ok.testRequest.items).toEqual([
+      { position: 1, name: cbc.name, notes: null, custom: false },
+      { position: 2, name: 'Custom ankle scan', notes: 'left side', custom: true },
+    ]);
+    // Visible in the consultation, and the consultation stays open however long it waits.
+    const detail = (await http().get(D(s.id)).set(auth(s.doctorToken)).expect(200)).body;
+    expect(detail.testRequests).toHaveLength(1);
+    await prisma.testRequest.updateMany({ where: { consultationId: s.id }, data: { dueAt: new Date(Date.now() - 30 * DAY) } });
+    expect(await status(s.id)).toBe('AWAITING_RESULTS');
   });
 
   it('results cannot be submitted without a file, and are reviewed only once submitted', async () => {

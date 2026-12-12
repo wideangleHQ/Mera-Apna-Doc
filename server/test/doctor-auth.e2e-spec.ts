@@ -70,7 +70,7 @@ describe('Doctor authentication (e2e)', () => {
         nmcStatus: 'PENDING',
         nmcRejectionReason: null,
         bankDetailsProvided: true,
-        bankDetails: { accountHolderName: 'Asha Verma', accountNumberLast4: '9012', ifsc: 'HDFC0001234', bankName: null },
+        bankDetails: { accountHolderName: 'Asha Verma', accountNumberLast4: '9012', ifsc: 'HDFC0001234', bankName: null, upiId: null },
         pendingProfileItems: ['signature', 'photo'],
       });
       expect(doctor).not.toHaveProperty('passwordHash');

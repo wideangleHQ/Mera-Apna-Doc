@@ -1,6 +1,6 @@
 # Consultation Lifecycle
 
-> **Summary.** A consultation is created when a patient starts one from a referral link, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses "No action needed – Close consult", or it auto-closes 7 days after a test request with no upload. A paid consultation can never be rejected or cancelled. There is no closure confirmation.
+> **Summary.** A consultation is created when a patient starts one from a referral link, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses "No action needed – Close consult", or (only if the optional timeout is switched on) it auto-closes after a test request with no upload. By default a consultation waiting for test results stays open until the patient uploads them. A paid consultation can never be rejected or cancelled. There is no closure confirmation.
 
 **Requirements:** `CON-01`–`CON-13`, `BR-02`, `BR-19`, `BR-20` · **Sources:** S1 §4.5 (pp. 8–9), S1 §8.2 (p. 15), S2 F03 (pp. 4–5) · **Implementation not verified.**
 
@@ -8,7 +8,7 @@
 
 Two brief rules are superseded by S1/S2 (25 Nov 2026):
 
-- **`CF-02`** — brief: consultation waits *indefinitely* for test results. S1 `BR-19`: **7-day** window, then auto-close.
+- **`CF-02`** — resolved: a consultation waiting for test results stays open **indefinitely**; there is no automatic timeout. The server's 7-day auto-close is off by default (`TEST_RESULTS_TIMEOUT_ENABLED=false`). It replaces S1 `BR-19`.
 - **`CF-03`** — brief: final closure-confirmation sequence pending. S1 `BR-20`: **no confirmation step**.
 
 The S1 rules are applied. Resolved 26 Nov 2026: project owner confirmed the SRS is current (`DL-35`). See [Decision Log](33_decision_log.md) `DL-02`→`DL-15`, `DL-03`→`DL-16`.
@@ -42,7 +42,7 @@ S1 §8.2 state names.
 | `AWAITING_RESULTS` | Tests requested; 7-day window running | Patient (upload), scheduler |
 | `CLOSED_DOCTOR` | Doctor ended it | — |
 | `CLOSED_NO_ACTION` | Doctor chose "No action needed – Close consult" | — |
-| `CLOSED_AUTO` | No upload within 7 days | — |
+| `CLOSED_AUTO` | Only when the optional timeout is enabled; off by default | — |
 
 <div class="callout note">
 
@@ -80,7 +80,7 @@ S2 §14.1 uses more granular, descriptive stages (`DOCTOR_REVIEW`, `TESTS_REQUES
 |---|---|---|---|---|
 | Doctor ends | "End Consultation" | None | Not specified | `CLOSED_DOCTOR` |
 | No action needed | "No action needed – Close consult" | None | Not specified | `CLOSED_NO_ACTION` |
-| Auto-close | 7 days after test request, no upload | — | Yes, in-app (`NOT-07`) | `CLOSED_AUTO` |
+| Auto-close | Off by default; no timeout while awaiting results | — | — | `CLOSED_AUTO` (only if enabled) |
 
 Every closure is a sensitive action and is audited (`NFR-07`).
 
@@ -95,7 +95,7 @@ Every closure is a sensitive action and is audited (`NFR-07`).
 ## Business rules
 
 - `BR-02` — doctor must attend; no reject/cancel after payment.
-- `BR-19` — 7-day upload window; auto-close.
+- `BR-19` — superseded: no upload deadline by default.
 - `BR-20` — no closure confirmation; three closure paths.
 - Each consultation has its own ID, record and status (S2 `BR-CON-003`).
 

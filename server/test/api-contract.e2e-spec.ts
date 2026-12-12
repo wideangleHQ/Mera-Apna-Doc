@@ -43,7 +43,7 @@ const ANY_ROLE = new Set([
   'PUT /api/v1/notifications/preferences',
 ]);
 
-const ALL_ROLES: UserRole[] = ['DOCTOR', 'PATIENT', 'VERIFIER', 'OWNER'];
+const ALL_ROLES: UserRole[] = ['DOCTOR', 'PATIENT', 'VERIFIER', 'ADMIN'];
 
 describe('API contract & access control (e2e)', () => {
   let app: INestApplication;
@@ -69,7 +69,7 @@ describe('API contract & access control (e2e)', () => {
     if (process.env.API_INVENTORY_OUT) writeFileSync(process.env.API_INVENTORY_OUT, JSON.stringify(routes, null, 2));
 
     const hash = await new PasswordService().hash('Staff-Passw0rd-123');
-    for (const role of ['OWNER', 'VERIFIER'] as const) {
+    for (const role of ['ADMIN', 'VERIFIER'] as const) {
       const s = await prisma.staffUser.create({ data: { role, name: `Contract ${role}`, email: `contract-${role.toLowerCase()}-${run}@test.local`, passwordHash: hash } });
       tokens[role] = (await req().post('/api/v1/auth/staff/login').send({ email: s.email, password: 'Staff-Passw0rd-123' }).expect(200)).body.tokens.accessToken;
     }
@@ -147,7 +147,7 @@ describe('API contract & access control (e2e)', () => {
   });
 
   it('unknown routes answer 404 in the standard error format, without stack traces', async () => {
-    const res = await req().get('/api/v1/definitely-not-a-route').set('Authorization', `Bearer ${tokens.OWNER}`);
+    const res = await req().get('/api/v1/definitely-not-a-route').set('Authorization', `Bearer ${tokens.ADMIN}`);
     expect(res.status).toBe(404);
     expect(res.body).toMatchObject({ statusCode: 404 });
     expect(JSON.stringify(res.body)).not.toMatch(/at \w+ \(|node_modules|\.ts:\d+/);
@@ -192,7 +192,7 @@ describe('API contract & access control (e2e)', () => {
   function forgedToken(): string {
     const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const now = Math.floor(Date.now() / 1000);
-    return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: '00000000-0000-4000-8000-000000000000', role: 'OWNER', iat: now, exp: now + 600, iss: 'meraapnadoc-api', aud: 'meraapnadoc' })}.${Buffer.from('forged-signature').toString('base64url')}`;
+    return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: '00000000-0000-4000-8000-000000000000', role: 'ADMIN', iat: now, exp: now + 600, iss: 'meraapnadoc-api', aud: 'meraapnadoc' })}.${Buffer.from('forged-signature').toString('base64url')}`;
   }
 });
 

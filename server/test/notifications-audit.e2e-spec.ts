@@ -60,7 +60,7 @@ describe('Notifications & audit (e2e)', () => {
     const login = await req().post(`${api}/auth/patient/login`).send({ invitationCode: inv.code, passcode: inv.passcode, mobile }).expect(200);
     return { token: login.body.tokens.accessToken as string, id: login.body.patient.id as string };
   };
-  const notify = (role: 'DOCTOR' | 'PATIENT' | 'OWNER', id: string, type: NotificationType, extra: object = {}) =>
+  const notify = (role: 'DOCTOR' | 'PATIENT' | 'ADMIN', id: string, type: NotificationType, extra: object = {}) =>
     notifications.send([{ role, id }], { type, title: `T ${type}`, body: `B ${type}`, ...extra });
 
   beforeAll(async () => {
@@ -73,7 +73,7 @@ describe('Notifications & audit (e2e)', () => {
     outbox = app.get(EmailOutboxService);
     audit = app.get(AuditService);
     const hash = await new PasswordService().hash('Staff-Passw0rd-123');
-    const owner = await prisma.staffUser.create({ data: { role: 'OWNER', name: 'NA Owner', email: `na-owner-${run}@test.local`, passwordHash: hash } });
+    const owner = await prisma.staffUser.create({ data: { role: 'ADMIN', name: 'NA Owner', email: `na-owner-${run}@test.local`, passwordHash: hash } });
     const verifier = await prisma.staffUser.create({ data: { role: 'VERIFIER', name: 'NA Verifier', email: `na-verifier-${run}@test.local`, passwordHash: hash } });
     ownerId = owner.id;
     ownerToken = (await req().post(`${api}/auth/staff/login`).send({ email: owner.email, password: 'Staff-Passw0rd-123' }).expect(200)).body.tokens.accessToken;

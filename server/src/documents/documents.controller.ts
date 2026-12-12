@@ -121,8 +121,8 @@ export class PatientDocumentsController {
   @Get(':id/file')
   @ApiOperation({ summary: 'Download the current version' })
   @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
-  async file(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
-    return toFileResponse(await this.documents.openFile(u.id, id), res);
+  async file(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @ReqContext() ctx: RequestContext, @Res({ passthrough: true }) res: Response) {
+    return toFileResponse(await this.documents.openFile(u.id, id, undefined, ctx), res);
   }
 
   @Get(':id/versions/:versionNo/file')
@@ -132,9 +132,10 @@ export class PatientDocumentsController {
     @CurrentUser() u: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('versionNo', ParseIntPipe) versionNo: number,
+    @ReqContext() ctx: RequestContext,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return toFileResponse(await this.documents.openFile(u.id, id, versionNo), res);
+    return toFileResponse(await this.documents.openFile(u.id, id, versionNo, ctx), res);
   }
 
   @Put(':id/file')

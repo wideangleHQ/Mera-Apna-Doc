@@ -64,8 +64,8 @@ function Detail({ c, language }: { c: ConsultationView; language: string }) {
       )}
       {c.tests.length > 0 && <TestList tests={c.tests} />}
       {c.versions.length > 0 && <Prescription c={c} language={language} />}
-      {c.status === "CLOSED_AUTO" && (
-        <Alert title="Closed automatically">No test results were uploaded within 7 days.</Alert>
+      {c.prescriptionExpired && (
+        <Alert title="Prescription no longer available">The period for viewing and downloading this prescription has ended.</Alert>
       )}
       {closed && <StartConsultation code={c.doctorCode} label="Consult Again" />}
     </div>
@@ -113,9 +113,7 @@ function Results({ id, test }: { id: string; test: TestRequest }) {
     <Card title="Upload test results">
       <div className="space-y-3">
         <p className="whitespace-pre-wrap text-sm">{test.tests}</p>
-        <Alert title={`Upload by ${date(test.dueAt)}`}>
-          If nothing is uploaded within 7 days, the consultation closes automatically.
-        </Alert>
+        <Alert title="No time limit">Your consultation stays open until you upload these results.</Alert>
         <FilePicker files={files} onChange={setFiles} />
         {action.error && <Alert tone="error" title={action.error} />}
         <Button pending={action.pending} disabled={!files.length}

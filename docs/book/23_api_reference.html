@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-834f5e53.js";
+            window.path_to_searchindex_js = "searchindex-21d62404.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -209,7 +209,10 @@
 <tr><td><code>OP-01</code></td><td>Register doctor</td><td>Public</td><td>Registration fields (see <a href="07_doctor_registration.html#inputs">07</a>)</td><td>Create doctor; prefix “Dr.”; start trial; usable immediately</td><td><code>NOT-01</code></td><td><code>DOCTOR</code>, <code>SUBSCRIPTION</code></td><td><code>REG-01</code>–<code>REG-06</code>, <code>SUB-01</code></td></tr>
 <tr><td><code>OP-02</code></td><td>Doctor login</td><td>Public</td><td>Mobile number, password</td><td>Session (mechanism TBD)</td><td>—</td><td><code>DOCTOR</code></td><td><code>REG-10</code></td></tr>
 <tr><td><code>OP-03</code></td><td>Doctor password reset</td><td>Public</td><td>Not specified</td><td>Not specified (<code>HOI-08</code>)</td><td>—</td><td><code>DOCTOR</code></td><td><code>REG-10</code></td></tr>
-<tr><td><code>OP-04</code></td><td>Update bank details</td><td>Doctor (own)</td><td>Bank details</td><td>Stop reminders</td><td>—</td><td><code>DOCTOR</code></td><td><code>REG-04</code></td></tr>
+<tr><td><code>OP-04a</code></td><td>View / update my profile</td><td>Doctor (own)</td><td>Department, email, date of birth, gender, qualifications, clinic name / address / phone, <code>additionalLanguage</code> (one code other than <code>en</code>, or null) (<code>GET</code> and <code>PATCH /doctors/me/profile</code>)</td><td>Clinic (name and address) or personal (date of birth and gender) details required, else 400 <code>CLINIC_OR_PERSONAL_REQUIRED</code>. Update only the fields sent; name, mobile, registration and referral code are refused; audit lists field names</td><td>—</td><td><code>DOCTOR</code>, <code>AUDIT_LOG</code></td><td>Phase 3</td></tr>
+<tr><td><code>OP-04b</code></td><td>Profile files</td><td>Doctor (own)</td><td>Photo, signature, registration certificate (<code>PUT/GET/DELETE /doctors/me/{photo,signature,registration-certificate}</code>)</td><td>Validate by content and size; store privately; replace removes the old file; streamed only to the owner</td><td>—</td><td><code>DOCTOR</code>, <code>STORED_FILE</code>, <code>AUDIT_LOG</code></td><td>Phase 3</td></tr>
+<tr><td><code>OP-04c</code></td><td>Read / save / publish letterhead</td><td>Doctor (own)</td><td><code>GET /doctors/me/profile/letterhead</code> returns <code>{ saved, published }</code>; <code>PUT</code> takes <code>{ letterhead, publish? }</code></td><td>Publish affects new prescriptions only; audited without values</td><td>400 on validation</td><td><code>DOCTOR</code></td><td>—</td></tr>
+<tr><td><code>OP-04</code></td><td>Update bank details</td><td>Doctor (own)</td><td><code>PUT /doctors/me/profile/bank-details</code>: holder name, account number (9–18 digits, optional when one is stored), IFSC, bank name, UPI ID (optional <code>name@bank</code>; blank removes it)</td><td>Stored encrypted; returns the profile with the last four digits only; stops reminders</td><td><code>ACCOUNT_NUMBER_REQUIRED</code></td><td><code>DOCTOR</code></td><td><code>REG-04</code></td></tr>
 <tr><td><code>OP-05</code></td><td>Record NMC result</td><td>Verifier</td><td>Doctor, result, reason (if rejected)</td><td>Verified: no change; Rejected: notify then delete account; audit</td><td><code>NOT-02</code></td><td><code>DOCTOR</code>, <code>AUDIT_LOG</code></td><td><code>REG-07</code>, <code>REG-08</code>, <code>OPS-01</code></td></tr>
 </tbody>
 </table>
@@ -221,7 +224,7 @@
 <tr><th>OP</th><th>Operation</th><th>Caller</th><th>Inputs</th><th>Effects</th><th>Notifies</th><th>Entities</th><th>Reqs</th></tr>
 </thead>
 <tbody>
-<tr><td><code>OP-06</code></td><td>Generate referral link</td><td>Doctor (own)</td><td>Extra invitation languages</td><td>Link with embedded doctor code; prewritten message</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-01</code>, <code>REF-06</code></td></tr>
+<tr><td><code>OP-06</code></td><td>Generate referral link</td><td>Doctor (own)</td><td>—</td><td>Link with embedded doctor code; prewritten English message</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-01</code>, <code>REF-06</code> (no screen for extra languages)</td></tr>
 <tr><td><code>OP-07</code></td><td>Resolve doctor code</td><td>Public</td><td>Code from link</td><td>Returns doctor display data (name, image only)</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-02</code>, <code>PRO-05</code></td></tr>
 <tr><td><code>OP-08</code></td><td>Identify patient by mobile</td><td>Public → patient</td><td>Mobile number, auth factor (pending)</td><td>Create or open profile</td><td>—</td><td><code>PATIENT</code></td><td><code>REF-03</code>, <code>REF-07</code>, <code>PRO-01</code></td></tr>
 <tr><td><code>OP-09</code></td><td>Check doctor availability</td><td>Patient</td><td>Doctor</td><td>Accepting yes/no</td><td>—</td><td><code>SUBSCRIPTION</code></td><td><code>REF-05</code>, <code>SUB-06</code></td></tr>
@@ -253,9 +256,11 @@
 <tr><td><code>OP-15</code></td><td>Submit problem and symptoms</td><td>Patient (own)</td><td>Problem, symptoms</td><td>Store submission</td><td>—</td><td><code>SUBMISSION_AND_FILES</code></td><td><code>CON-02</code></td></tr>
 <tr><td><code>OP-16</code></td><td>Upload file</td><td>Patient (own)</td><td>File</td><td>Per-file validation; accept/reject this file only</td><td>—</td><td><code>SUBMISSION_AND_FILES</code>, <code>TEST_REQUEST</code></td><td><code>UPL-01</code>–<code>UPL-04</code>, <code>CON-06</code></td></tr>
 <tr><td><code>OP-17</code></td><td>Confirm medical relevance</td><td>Patient (own)</td><td>Flagged file, yes/no</td><td>Accept or reject that file</td><td>—</td><td><code>SUBMISSION_AND_FILES</code></td><td><code>UPL-03</code></td></tr>
-<tr><td><code>OP-18</code></td><td>List doctor’s consultations</td><td>Doctor (own)</td><td>Filters (not specified)</td><td>Active + closed ≤ 7 days</td><td>—</td><td><code>CONSULTATION</code></td><td><code>CON-03</code>, <code>CON-12</code>, <code>RET-02</code></td></tr>
+<tr><td><code>OP-18</code></td><td>List doctor’s consultations</td><td>Doctor (own)</td><td><code>state</code>, <code>q</code> (patient name or mobile, min 2 chars), <code>sort</code> (<code>newest</code> default, <code>oldest</code>, by creation date), <code>page</code>, <code>pageSize</code> (max 50)</td><td>Active + closed ≤ 7 days</td><td>—</td><td><code>CONSULTATION</code></td><td><code>CON-03</code>, <code>CON-12</code>, <code>RET-02</code></td></tr>
 <tr><td><code>OP-19</code></td><td>Get consultation detail</td><td>Doctor / patient (own)</td><td>Consultation</td><td>Applies time rules: patient no media after closure; doctor 7 days</td><td>—</td><td>all consultation entities</td><td><code>CON-04</code>, <code>RET-01</code>, <code>RET-02</code></td></tr>
-<tr><td><code>OP-20</code></td><td>Request tests</td><td>Doctor (own)</td><td>Tests</td><td><code>AWAITING_RESULTS</code>; open 7-day window</td><td><code>NOT-05</code></td><td><code>TEST_REQUEST</code></td><td><code>CON-05</code>, <code>CON-06</code></td></tr>
+<tr><td><code>OP-20</code></td><td>Request tests</td><td>Doctor (own)</td><td>1–20 items (<code>catalogItemId</code> or custom <code>name</code>, optional <code>notes</code>), <code>instructions</code></td><td><code>AWAITING_RESULTS</code>; no deadline; duplicates (<code>DUPLICATE_TEST</code>) and unknown catalogue ids (<code>TEST_NOT_IN_CATALOG</code>) refused</td><td><code>NOT-05</code></td><td><code>TEST_REQUEST</code>, <code>TEST_CATALOG_ITEM</code></td><td><code>CON-05</code>, <code>CON-06</code></td></tr>
+<tr><td><code>OP-20a</code></td><td>Search test catalogue</td><td>Doctor</td><td><code>q</code></td><td>Up to 20 active tests, by name</td><td>—</td><td><code>TEST_CATALOG_ITEM</code></td><td><code>CON-04</code></td></tr>
+<tr><td><code>OP-18a</code></td><td>Prescription history</td><td>Doctor (own)</td><td><code>q</code> (mobile or name, min 2), <code>range</code> (<code>all</code>, <code>3m</code>, <code>6m</code>, <code>custom</code> with <code>from</code>/<code>to</code>), <code>sort</code> (<code>newest</code>, <code>oldest</code>), <code>page</code>, <code>pageSize</code> (max 50)</td><td>Issued versions of the doctor’s own consultations that are still visible to them; shows patient name, mobile and issue date; read-only</td><td>—</td><td><code>PRESCRIPTION</code></td><td><code>CON-10</code>, <code>RET-02</code></td></tr>
 <tr><td><code>OP-21</code></td><td>Save / edit prescription, advice, follow-up</td><td>Doctor (own)</td><td>English text, advice, follow-up</td><td>New version in same file</td><td>—</td><td><code>PRESCRIPTION</code></td><td><code>CON-08</code>, <code>LANG-02</code></td></tr>
 <tr><td><code>OP-22</code></td><td>Send prescription</td><td>Doctor (own)</td><td>Prescription</td><td>Produce patient-language version; PDFs</td><td><code>NOT-06</code></td><td><code>PRESCRIPTION</code></td><td><code>CON-09</code>, <code>LANG-03</code></td></tr>
 <tr><td><code>OP-23</code></td><td>Close consultation</td><td>Doctor (own)</td><td>Close type: end / no action</td><td>Closed; no confirmation; audit; retention starts</td><td>—</td><td><code>CONSULTATION</code>, <code>AUDIT_LOG</code></td><td><code>CON-11</code>, <code>BR-20</code></td></tr>
@@ -286,6 +291,7 @@
 <tbody>
 <tr><td><code>OP-28</code></td><td>Subscription status and plan selection</td><td>Doctor (own)</td><td>Show state; select 3/6/12-month plan</td><td><code>SUBSCRIPTION</code></td><td><code>SUB-03</code></td></tr>
 <tr><td><code>OP-29</code></td><td>Pay onboarding fee / plan</td><td>Doctor (own)</td><td>Doctor payment (gateway <code>OI-07</code>); failure + safe retry; restore service</td><td><code>PAYMENT</code>, <code>SUBSCRIPTION</code></td><td><code>SUB-02</code>–<code>SUB-04</code>, <code>SUB-07</code></td></tr>
+<tr><td><code>OP-29a</code></td><td>Subscription history</td><td>Doctor (own)</td><td><code>GET /doctors/me/subscription/history</code>: paid charges with a server-decided status (Active, Starts later, Expired, Paid) and open checkouts</td><td>Read-only</td><td><code>SUBSCRIPTION</code>, <code>PAYMENT</code></td></tr>
 <tr><td><code>OP-30</code></td><td>List / mark notifications read</td><td>Any user (own)</td><td>—</td><td><code>NOTIFICATION</code></td><td><code>NOT-*</code>, <code>NOT-10</code> <code>[R]</code></td></tr>
 <tr><td><code>OP-31</code></td><td>Ledger read</td><td>Owner</td><td>Read-only</td><td><code>LEDGER_ENTRY</code></td><td><code>OPS-03</code> <code>[R]</code></td></tr>
 <tr><td><code>OP-32</code></td><td>Write audit entry</td><td>System (internal)</td><td>Append</td><td><code>AUDIT_LOG</code></td><td><code>NFR-07</code>, <code>OPS-04</code></td></tr>
@@ -342,22 +348,6 @@
         <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
         <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
 
-        <!-- Livereload script (if served using the cli tool) -->
-        <script>
-            const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const wsAddress = wsProtocol + "//" + location.host + "/" + "__livereload";
-            const socket = new WebSocket(wsAddress);
-            socket.onmessage = function (event) {
-                if (event.data === "reload") {
-                    socket.close();
-                    location.reload();
-                }
-            };
-
-            window.onbeforeunload = function() {
-                socket.close();
-            }
-        </script>
 
 
         <script>
@@ -374,8 +364,8 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="mermaid-35374ef1.min.js"></script>
-        <script src="mermaid-init-864f47f6.js"></script>
+        <script src="mermaid-eefea253.min.js"></script>
+        <script src="mermaid-init-53b67c53.js"></script>
 
 
 

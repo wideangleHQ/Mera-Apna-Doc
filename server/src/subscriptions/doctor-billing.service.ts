@@ -380,13 +380,37 @@ export class DoctorBillingService implements OnModuleInit, GatewayOrderHandler {
 
   /** Paid charges (onboarding + plan periods) and the service-state history, newest first. */
   async history(doctorId: string, page: number, pageSize: number) {
-    const [charges, events, totalEvents] = await Promise.all([
+    const now = new Date();
+    const [charges, events, totalEvents, open] = await Promise.all([
       this.prisma.doctorSubscription.findMany({ where: { doctorId }, orderBy: { paidAt: 'desc' }, include: { doctorPayment: { select: { reference: true, purpose: true } } } }),
       this.prisma.subscriptionEvent.findMany({ where: { doctorId }, orderBy: { id: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
       this.prisma.subscriptionEvent.count({ where: { doctorId } }),
+      // Checkouts still waiting for Razorpay's answer (an abandoned attempt drops out after 30 minutes).
+      this.prisma.doctorPayment.findMany({
+        where: {
+          doctorId,
+          OR: [{ status: { in: ['AUTHORIZED', 'UNDER_VERIFICATION'] } }, { status: 'CREATED', createdAt: { gte: new Date(Date.now() - 30 * 60_000) } }],
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        include: { plan: { select: { name: true } } },
+      }),
     ]);
     return {
+      pending: open.map((p) => ({
+        paymentReference: p.reference,
+        feeType: p.feeType,
+        purpose: p.purpose,
+        planName: p.plan?.name ?? null,
+        durationMonths: p.durationMonths,
+        amountPaise: p.amountPaise,
+        currency: p.currency,
+        status: p.status,
+        createdAt: p.createdAt.toISOString(),
+      })),
       charges: charges.map((c) => ({
+        // Decided here, from the stored period, never by the client's clock.
+        status: c.feeType === 'ONBOARDING' || !c.periodStart || !c.periodEnd ? 'PAID' : now < c.periodStart ? 'UPCOMING' : now >= c.periodEnd ? 'EXPIRED' : 'ACTIVE',
         feeType: c.feeType,
         purpose: c.doctorPayment.purpose,
         paymentReference: c.doctorPayment.reference,

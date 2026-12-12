@@ -34,7 +34,7 @@ export class EmailOutboxQuery {
 /** Notification operations for the platform owner: channel catalogue and email delivery tracking. */
 @ApiTags('Backend: notifications')
 @ApiBearerAuth()
-@Roles(UserRole.OWNER)
+@Roles(UserRole.ADMIN)
 @Controller('admin/notifications')
 export class AdminNotificationsController {
   constructor(private readonly email: EmailOutboxService) {}

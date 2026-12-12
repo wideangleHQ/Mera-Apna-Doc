@@ -244,6 +244,67 @@ describe('Prescriptions (e2e)', () => {
       expect(await prisma.notification.count({ where: { recipientId: s.patientId, type: 'PRESCRIPTION_ISSUED' } })).toBe(2);
     });
 
+    it('profile edits reach new prescriptions only; issued versions keep their header snapshot', async () => {
+      const s = await setup();
+      await draft(s).expect(200);
+      await issue(s).expect(200);
+      await http().patch(`${api}/doctors/me/profile`).set(auth(s.doctorToken)).send({ qualifications: 'MBBS, MD', clinicName: 'Sunrise Clinic', clinicAddress: '12 Park Road', clinicPhone: '0674 2500000' }).expect(200);
+      await draft(s, { ...CONTENT, advice: 'Rest' }).expect(200);
+      await issue(s, { amendmentReason: 'Added advice' }).expect(200);
+      const pv = (await http().get(P(s.id)).set(auth(s.token)).expect(200)).body;
+      const header = async (n: number) => (await prisma.prescriptionVersion.findFirstOrThrow({ where: { versionNo: n, prescription: { consultationId: s.id } } })).header as { doctor: Record<string, unknown> };
+      expect((await header(1)).doctor.clinicName ?? null).toBeNull();
+      expect((await header(2)).doctor).toMatchObject({ qualifications: 'MBBS, MD', clinicName: 'Sunrise Clinic', clinicAddress: '12 Park Road' });
+      expect(pdfText(await pdfOf(`${P(s.id)}/versions/2/pdf`, s.token))).toContain('Sunrise Clinic');
+      expect(pdfText(await pdfOf(`${P(s.id)}/versions/1/pdf`, s.token))).not.toContain('Sunrise Clinic');
+      expect(pv.currentVersion).toBe(2);
+    });
+
+    it('letterhead: validated, own only, published copy frozen into new versions; earlier ones never change', async () => {
+      const s = await setup();
+      const other = await setup();
+      const L = `${api}/doctors/me/profile/letterhead`;
+      const put = (token: string, letterhead: object, publish?: boolean) => http().put(L).set(auth(token)).send({ letterhead, publish });
+      const get = async (token: string) => (await http().get(L).set(auth(token)).expect(200)).body;
+      const lh = {
+        name: 'Dr. Asha Rao', specialization: 'General Medicine', qualifications: ['MD', ' ', 'MBBS'], positions: ['Senior Consultant'],
+        fellowships: ['FRCP'], awards: ['Gold Medal'], registrationNumber: 'KMC-12345', email: '', location: 'Ward 2', phone1: '0674 2500000', phone2: '',
+        signatureText: 'Asha', advice: 'Drink water', investigations: 'CBC', followUp: 'After 1 week', hidden: ['awards'],
+        align: 'center', spacing: 'compact', dividers: true, logoSide: 'left', logoSize: 'small', signatureAlign: 'right', footerText: 'By appointment',
+      };
+      await http().get(L).expect(401);
+      await http().get(L).set(auth(s.token)).expect(403);
+      expect(await get(s.doctorToken)).toEqual({ saved: null, published: null });
+      for (const bad of [{ name: ' ' }, { registrationNumber: '' }, { email: 'nope' }, { phone2: 'abc' }, { hidden: ['name'] }, { align: 'top' }, { qualifications: 'MBBS' }, { doctorId: 'x' }]) {
+        await put(s.doctorToken, { ...lh, ...bad }).expect(400);
+      }
+      // Saving keeps a draft: nothing is published yet.
+      const saved = (await put(s.doctorToken, lh).expect(200)).body;
+      expect(saved.published).toBeNull();
+      expect(saved.saved.qualifications).toEqual(['MD', 'MBBS']);
+      await draft(s).expect(200);
+      await issue(s).expect(200);
+      await put(s.doctorToken, lh, true).expect(200);
+      expect(await get(other.doctorToken)).toEqual({ saved: null, published: null });
+
+      await draft(s).expect(200);
+      await issue(s, { amendmentReason: 'New letterhead' }).expect(200);
+      const stored = async () => (await prisma.prescriptionVersion.findMany({ where: { prescription: { consultationId: s.id } }, orderBy: { versionNo: 'asc' } })).map((v) => v.header);
+      const [h1, h2] = (await stored()) as { letterhead?: unknown; consultationDate?: string; patient: { id?: string } }[];
+      expect(h1.letterhead).toBeNull();
+      expect(h2.letterhead).toMatchObject({ positions: ['Senior Consultant'], fellowships: ['FRCP'] });
+      expect(JSON.stringify(h2)).not.toContain('Drink water');
+      expect(h2.patient.id).toMatch(/^PT-[0-9A-F]{8}$/);
+      const pdf = pdfText(await pdfOf(`${P(s.id)}/versions/2/pdf`, s.token));
+      for (const text of ['Senior Consultant', 'FRCP', 'By appointment', 'Ward 2', 'Clinical Impression']) expect(pdf).toContain(text);
+      expect(pdf).not.toContain('Gold Medal');
+      expect(pdfText(await pdfOf(`${P(s.id)}/versions/1/pdf`, s.token))).not.toContain('Senior Consultant');
+
+      const before = await stored();
+      await put(s.doctorToken, { ...lh, positions: ['Changed'] }, true).expect(200);
+      expect(await stored()).toEqual(before);
+    });
+
     it('preconditions: draft, content, NMC verification, signature — and nothing is stored when refused', async () => {
       const s = await setup();
       expect((await issue(s).expect(409)).body.code).toBe('NO_DRAFT');
@@ -296,6 +357,53 @@ describe('Prescriptions (e2e)', () => {
   });
 
   // ============================================================================================ access
+  describe('prescription history', () => {
+    const H = `${api}/doctors/me/prescriptions`;
+    it('lists issued versions for the own doctor only, with phone search, date ranges and sorting; snapshots are untouched', async () => {
+      const s = await setup();
+      const other = await setup();
+      const rev = (await draft(s).expect(200)).body.draftRevision;
+      await issue(s, { expectedRevision: rev }).expect(200);
+      await draft(s).expect(200);
+      await issue(s, { amendmentReason: 'dose fix' }).expect(200);
+      await draft(other).expect(200);
+      await issue(other).expect(200);
+      const mobile = (await prisma.patient.findUniqueOrThrow({ where: { id: s.patientId } })).mobile;
+      const before = await prisma.prescriptionVersion.findMany({ where: { prescription: { consultationId: s.id } }, orderBy: { versionNo: 'asc' } });
+
+      const list = async (qs: string, token = s.doctorToken) => (await http().get(`${H}${qs}`).set(auth(token)).expect(200)).body;
+      const all = await list('');
+      expect(all.total).toBe(2);
+      expect(all.items.map((i: { versionNo: number }) => i.versionNo)).toEqual([2, 1]); // newest first
+      expect(all.items[0]).toMatchObject({ consultationId: s.id, publicId: s.publicId, patientName: 'Ravi Kumar', patientMobile: mobile });
+      expect((await list('?sort=oldest')).items.map((i: { versionNo: number }) => i.versionNo)).toEqual([1, 2]);
+      expect((await list(`?q=${mobile.slice(-6)}`)).total).toBe(2);
+      expect((await list('?q=Ravi')).total).toBe(2);
+      expect((await list('?q=0000000')).total).toBe(0);
+      expect((await list('?range=3m')).total).toBe(2);
+      const day = new Date().toISOString().slice(0, 10);
+      expect((await list(`?range=custom&from=${day}&to=${day}`)).total).toBe(2);
+      expect((await list('?range=custom&from=2020-01-01&to=2020-01-02')).total).toBe(0);
+      await http().get(`${H}?range=custom&from=${day}`).set(auth(s.doctorToken)).expect(400);
+      await http().get(`${H}?range=nonsense`).set(auth(s.doctorToken)).expect(400);
+      // Backdate one version to prove the 3-month window really filters.
+      await prisma.$executeRawUnsafe(`ALTER TABLE prescription_versions DISABLE TRIGGER USER`);
+      await prisma.prescriptionVersion.update({ where: { id: before[0].id }, data: { issuedAt: new Date(Date.now() - 200 * DAY) } });
+      await prisma.$executeRawUnsafe(`ALTER TABLE prescription_versions ENABLE TRIGGER USER`);
+      expect((await list('?range=3m')).total).toBe(1);
+      expect((await list('?range=6m')).total).toBe(1);
+      expect((await list('?range=all')).total).toBe(2);
+      // Another doctor sees only their own; the patient cannot call it.
+      expect((await list(`?q=${mobile.slice(-6)}`, other.doctorToken)).total).toBe(0);
+      expect((await list('', other.doctorToken)).total).toBe(1);
+      await http().get(H).set(auth(s.token)).expect(403);
+      await http().get(H).expect(401);
+      // Reading history never rewrites an issued version.
+      const after = await prisma.prescriptionVersion.findMany({ where: { prescription: { consultationId: s.id } }, orderBy: { versionNo: 'asc' } });
+      expect(after.map((v) => [v.contentSha256, v.content, v.header])).toEqual(before.map((v) => [v.contentSha256, v.content, v.header]));
+    });
+  });
+
   describe('authorization and access windows', () => {
     it('other doctors and patients cannot read or act (IDOR)', async () => {
       const s = await setup();

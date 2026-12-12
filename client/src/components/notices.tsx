@@ -37,7 +37,7 @@ export function Notices({ audience }: { audience: Audience }) {
           items.length === 0 ? <Empty title="No notifications yet" /> : (
             <ul className="max-w-3xl space-y-2">
               {items.map((n) => (
-                <li key={n.id} className={`rounded-2xl border bg-surface p-4 ${n.read ? "border-line" : "border-teal/60"}`}>
+                <li key={n.id} className={`card p-4 ${n.read ? "border-line" : "border-teal/60"}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-medium">{n.title}</p>
                     <span className="flex items-center gap-2 text-xs text-muted">{!n.read && <Badge tone="info">New</Badge>}{date(n.at)}</span>

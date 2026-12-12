@@ -192,5 +192,14 @@ reconcile payments (`POST /admin/payments/reconcile`) so Razorpay captures made 
 | Monthly report FAILED | `GET /admin/monthly-reports?status=FAILED` → reason → `POST /admin/monthly-reports/:id/regenerate` |
 | Webhook secret rotation | set new secret in Razorpay + `RAZORPAY_WEBHOOK_SECRET`, old one in `RAZORPAY_WEBHOOK_SECRET_PREVIOUS`; deploy; remove the old one after 24 h |
 | Suspected token theft | rotate `JWT_ACCESS_SECRET` and redeploy (all users sign in again); refresh-token reuse already revokes the session family |
-| Staff account | `npm run staff:create` from a one-off task with production secrets; never shared accounts |
+| Staff account | `npm run admin:bootstrap` once, from a one-off task with `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`; exactly one account; remove the password afterwards |
 | Legal hold before deletion | `POST /admin/retention/holds` (Phase 13) |
+
+## S3 document storage
+
+Set `STORAGE_PROVIDER=s3`, `AWS_REGION=ap-south-1`, `AWS_S3_BUCKET=meraapnadoc-documents-prod`. Do not set AWS keys: the SDK
+uses the EC2 instance role. Give that role only `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and `s3:ListBucket` on
+`arn:aws:s3:::meraapnadoc-documents-prod` and `/*`. On the bucket keep Block Public Access on, ACLs disabled, default
+encryption SSE-S3, and a policy denying requests where `aws:SecureTransport` is false. Do not add lifecycle rules that
+delete doctor-generated documents: their final deletion date is pending client confirmation (the app's retention
+jobs apply the current rules and can be switched off with `RETENTION_DOCTOR_DOCUMENT_DELETION_ENABLED=false`).

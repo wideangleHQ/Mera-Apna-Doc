@@ -24,7 +24,7 @@ export interface NotificationTypeSpec {
 
 const D = UserRole.DOCTOR;
 const P = UserRole.PATIENT;
-const O = UserRole.OWNER;
+const O = UserRole.ADMIN;
 
 export const NOTIFICATION_CATALOGUE = {
   DOCTOR_REGISTERED: { category: 'OPERATIONS', audience: [O], description: 'A new doctor registered', email: 'never', ref: 'NOT-01' },

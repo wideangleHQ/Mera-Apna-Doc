@@ -5,11 +5,11 @@ import { useState } from "react";
 import { Alert, Button, Card, Details, Input, Loading, PageHeader, Pending } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAction, useDraft, useIsClient, useUnsavedWarning } from "@/lib/hooks";
-import { IMAGE_ACCEPT, doctorName, isMobile, passwordProblem } from "@/lib/rules";
+import { IMAGE_ACCEPT, doctorName, isMobile, passwordProblem, upiProblem } from "@/lib/rules";
 
 const EMPTY = {
   name: "", department: "", mobile: "", email: "", registrationNumber: "", registrationAuthority: "",
-  holder: "", account: "", ifsc: "",
+  holder: "", account: "", ifsc: "", upiId: "",
 };
 type Values = typeof EMPTY;
 type Errors = Partial<Record<keyof Values | "password" | "confirm", string>>;
@@ -28,7 +28,8 @@ function validate(v: Values, password: string, confirm: string): Errors {
   if (pw) e.password = pw;
   if (confirm !== password) e.confirm = "Passwords do not match.";
   // Bank details are optional, but a half-filled set is a mistake.
-  if (v.holder || v.account || v.ifsc) {
+  if (v.holder || v.account || v.ifsc || v.upiId) {
+    if (upiProblem(v.upiId)) e.upiId = upiProblem(v.upiId);
     if (!v.holder) e.holder = "Enter the account holder's name.";
     if (!/^\d{9,18}$/.test(v.account.replace(/\s/g, ""))) e.account = "Enter the account number (9–18 digits).";
     if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v.ifsc.trim().toUpperCase())) e.ifsc = "Enter a valid 11-character IFSC code.";
@@ -63,7 +64,7 @@ function RegistrationForm() {
       name: v.name, department: v.department, mobile: v.mobile, email: v.email, password,
       registrationNumber: v.registrationNumber, registrationAuthority: v.registrationAuthority,
       photo: images.photo, signature: images.signature,
-      bank: v.account ? { holder: v.holder, account: v.account, ifsc: v.ifsc } : undefined,
+      bank: v.account ? { holder: v.holder, account: v.account, ifsc: v.ifsc, upiId: v.upiId } : undefined,
     }));
     if (!ok) return;
     setDone(true);
@@ -77,6 +78,7 @@ function RegistrationForm() {
       ["Registration number", v.registrationNumber], ["State / authority", v.registrationAuthority],
       ["Profile photo", images.photo?.name || "Not added"], ["Signature", images.signature?.name || "Not added"],
       ["Bank account", v.account ? `Ending ${v.account.slice(-4)}` : "Not added (you will be reminded)"],
+      ["UPI ID", v.upiId || "Not added"],
     ];
     return (
       <>
@@ -140,14 +142,13 @@ function RegistrationForm() {
         </Card>
         <Card title="Bank details (optional)">
           <p className="mb-3 text-sm text-muted">
-            {api.saveBankDetails
-              ? "You can add these later. Missing bank details never pause your account."
-              : "Add them now if you can: they cannot be added from the app later. Missing bank details never pause your account."}
+            You can add or change these later in your profile. Missing bank details never pause your account.
           </p>
           <div className="space-y-4">
             <Input label="Account holder name" {...text("holder")} />
             <Input label="Account number" inputMode="numeric" {...text("account")} />
             <Input label="IFSC code" autoCapitalize="characters" {...text("ifsc")} />
+            <Input label="UPI ID" autoCapitalize="none" placeholder="name@bank" {...text("upiId")} />
           </div>
         </Card>
         {Object.keys(errors).length > 0 && <Alert tone="error" title="Please correct the highlighted fields." />}

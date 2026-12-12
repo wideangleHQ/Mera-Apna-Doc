@@ -106,6 +106,10 @@ Subscription records (fee type, period, due date, buffer end, state — S1 §7);
 | Buffer started / hard pause applied | Doctor | Not specified | — |
 | Payment failed | Doctor | Not specified beyond "clear status" | `SUB-04` |
 
+## Subscription history
+
+The Subscription page ends with a **Subscription history** list, one card per paid charge: name, duration, amount, paid-on date, start, valid-until and payment reference. The server decides the status from the stored period, never the browser's clock: **Active** (running now, shown first and highlighted), **Starts later**, **Expired**, and **Paid** for the one-time ₹2,000 onboarding fee, which is labelled "not a subscription" and never gets a period. Checkouts still waiting for the gateway show as **Pending** and count only once Razorpay confirms them. The doctor can search by plan or reference and filter by All, Active, Expired or Onboarding. Data comes from `GET /doctors/me/subscription/history` (`charges` with `status`, and `pending`); `GET /doctors/me/subscription/payments` still lists every payment attempt. The page only reads: it cannot activate, extend or alter anything, and past payment records are never edited. A cancelled state does not exist in the data, so none is shown.
+
 ## Error handling
 
 | Error | Handling | Status |

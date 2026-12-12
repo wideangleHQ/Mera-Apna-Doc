@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
 import { FileStorageService } from './file-storage.service';
 import { LocalStorageProvider } from './local-storage.provider';
+import { S3StorageProvider } from './s3-storage.provider';
 import { STORAGE_PROVIDER, StorageProvider } from './storage-provider';
 
 @Global()
@@ -19,7 +20,12 @@ import { STORAGE_PROVIDER, StorageProvider } from './storage-provider';
             new Logger('FileStorage').log(`Using local file storage (development only) at ${dir}`);
             return new LocalStorageProvider(dir);
           }
-          // case 's3': … added when the client selects a cloud provider.
+          case 's3': {
+            const bucket = config.get('AWS_S3_BUCKET', { infer: true })!;
+            const region = config.get('AWS_REGION', { infer: true })!;
+            new Logger('FileStorage').log(`Using AWS S3 storage (bucket ${bucket}, ${region})`);
+            return new S3StorageProvider(bucket, region);
+          }
         }
       },
     },

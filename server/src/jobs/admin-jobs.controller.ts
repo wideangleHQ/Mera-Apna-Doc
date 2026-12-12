@@ -55,7 +55,7 @@ export class ListJobsQuery {
  */
 @ApiTags('Backend: jobs')
 @ApiBearerAuth()
-@Roles(UserRole.OWNER)
+@Roles(UserRole.ADMIN)
 @Controller('admin/jobs')
 export class AdminJobsController {
   constructor(

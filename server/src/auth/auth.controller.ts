@@ -46,8 +46,7 @@ export class AuthController {
       switch (role) {
         case UserRole.DOCTOR:
           return this.doctorAuth.isActiveDoctor(subjectId);
-        case UserRole.VERIFIER:
-        case UserRole.OWNER:
+        case UserRole.ADMIN:
           return this.staffAuth.isActiveStaff(role, subjectId);
         case UserRole.PATIENT:
           return !!(await this.prisma.patient.findUnique({ where: { id: subjectId }, select: { id: true } }));

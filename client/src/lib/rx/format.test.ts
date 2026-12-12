@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildSnapshot, describeEntry, emptyRx, findLanguage, formatDate, label, toDigits } from "./format.ts";
-import { defaultTemplate } from "./template.ts";
+import { defaultLetterhead, defaultTemplate } from "./template.ts";
 
 const en = findLanguage("en");
 const or = findLanguage("or");
@@ -9,7 +9,7 @@ const entry = {
   key: "1", medicineId: "med-demo-a", dose: "1/2", doseUnit: "tablet", frequency: "bd", duration: "5",
   durationUnit: "days", route: "oral", food: "after-food", instructions: [], remarks: "Take with water",
 };
-const template = defaultTemplate({ id: "d1", name: "X", department: "", registrationNumber: "R1", registrationAuthority: "C" });
+const template = defaultTemplate({ name: "X", department: "", registrationNumber: "R1", registrationAuthority: "C" });
 const snapshot = () =>
   buildSnapshot({
     template, patient: { forName: "Self", consultationId: "MAD-1" }, languageCode: "or", issuedAt: "2026-01-05T10:00:00Z",
@@ -36,7 +36,17 @@ test("missing labels fall back to marked English", () => {
 test("a snapshot does not follow later template edits", () => {
   const s = snapshot();
   template.clinicName = "Changed";
-  template.sections[0].visible = false;
   assert.equal(s.template.clinicName, "");
-  assert.equal(s.template.sections[0].visible, true);
+});
+
+test("a letterhead keeps entry order, drops blank and hidden entries, and always prints name and registration", () => {
+  const doctor = { name: "X", department: "Ortho", registrationNumber: "R1", registrationAuthority: "C", email: "x@y.in" };
+  const t = defaultTemplate(doctor, undefined, {
+    ...defaultLetterhead(doctor), qualifications: ["MS", " ", "MBBS"], awards: ["Gold"], hidden: ["awards", "email"],
+  });
+  assert.equal(t.qualifications, "MS, MBBS");
+  assert.deepEqual(t.awards, []);
+  assert.equal(t.email, "");
+  assert.equal(t.doctorName, "Dr. X");
+  assert.equal(t.registrationNumber, "R1");
 });

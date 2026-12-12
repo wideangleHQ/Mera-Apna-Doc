@@ -49,25 +49,41 @@ export interface RxContent {
   adviceCodes: string[];
 }
 
-export type SectionId = "patient" | "diagnosis" | "medicines" | "investigations" | "advice" | "followUp" | "signature";
-export type PatientField = "forName" | "consultationId" | "date" | "language";
+export type Align = "left" | "center" | "right";
+export type Hideable =
+  | "specialization" | "qualifications" | "positions" | "fellowships" | "awards" | "email" | "location" | "phone1" | "phone2"
+  | "signatureText" | "logo" | "footerText";
 
-export interface LetterheadLayout {
-  accent: "teal" | "burgundy" | "black";
-  font: "sans" | "serif";
-  fontSize: number;
-  align: "left" | "center" | "right";
+/** The doctor's saved letterhead. Same shape as the server's LetterheadDto. */
+export interface Letterhead {
+  name: string;
+  specialization: string;
+  qualifications: string[];
+  positions: string[];
+  fellowships: string[];
+  awards: string[];
+  registrationNumber: string;
+  email: string;
+  location: string;
+  phone1: string;
+  phone2: string;
+  signatureText: string;
+  /** Default consultation text; copied into a new prescription, never linked to it. */
+  advice: string;
+  investigations: string;
+  followUp: string;
+  hidden: Hideable[];
+  align: Align;
   spacing: "compact" | "normal" | "relaxed";
-  marginMm: number;
-  sections: { id: SectionId; visible: boolean }[];
-  patientFields: Record<PatientField, boolean>;
+  dividers: boolean;
+  logoSide: "left" | "right";
+  logoSize: "small" | "medium" | "large";
+  signatureAlign: Align;
+  footerText: string;
 }
 
-export interface LetterheadTemplate extends LetterheadLayout {
-  id: string;
-  doctorId: string;
-  name: string;
-  isDefault: boolean;
+/** What a snapshot prints. Optional fields are absent from snapshots frozen before they existed. */
+export interface LetterheadTemplate {
   doctorName: string;
   qualifications: string;
   specialization: string;
@@ -79,7 +95,17 @@ export interface LetterheadTemplate extends LetterheadLayout {
   email: string;
   headerText: string;
   footerText: string;
-  /** Downscaled image data URLs. */
+  positions?: string[];
+  fellowships?: string[];
+  awards?: string[];
+  phone2?: string;
+  signatureText?: string;
+  align?: Align;
+  spacing?: Letterhead["spacing"];
+  dividers?: boolean;
+  logoSide?: Letterhead["logoSide"];
+  logoSize?: Letterhead["logoSize"];
+  signatureAlign?: Align;
   logo?: string;
   signature?: string;
   stamp?: string;
@@ -87,7 +113,7 @@ export interface LetterheadTemplate extends LetterheadLayout {
 
 export interface PrescriptionSnapshot {
   template: LetterheadTemplate;
-  patient: { forName: string; consultationId: string };
+  patient: { forName: string; consultationId: string; age?: number | null; gender?: string | null; patientId?: string; consultationDate?: string };
   issuedAt: string;
   text: { prescription: string; advice: string; followUp: string };
   rx: RxContent;

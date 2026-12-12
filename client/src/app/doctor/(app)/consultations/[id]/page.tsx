@@ -6,10 +6,10 @@ import { CaseFiles } from "@/components/case-files";
 import { StatusBadge, TestList, Versions } from "@/components/consultation";
 import { QueryView } from "@/components/interactive";
 import { PrescriptionEditor } from "@/components/prescription-editor";
-import { Alert, BackLink, Button, Card, Details, PageHeader, Pending, Textarea } from "@/components/ui";
+import { Alert, BackLink, Button, Card, Details, LinkButton, PageHeader, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
-import { useAction, useDraft, useQuery } from "@/lib/hooks";
-import { date, isClosed } from "@/lib/rules";
+import { useAction, useQuery } from "@/lib/hooks";
+import { date, dateTime, isClosed } from "@/lib/rules";
 import type { ConsultationView, TestRequest } from "@/lib/types";
 
 export default function DoctorConsultation() {
@@ -36,6 +36,16 @@ function Workspace({ c }: { c: ConsultationView }) {
       {/* Record on the left, actions on the right when the workspace is wide enough. */}
       <div className="grid items-start gap-5 @4xl:grid-cols-2">
       <div className="min-w-0 space-y-5">
+      <Card title="Patient">
+        <Details className="grid-cols-1 @md:grid-cols-2" items={[
+          ["Name", c.forName === "Self" ? c.patientName : c.forName],
+          ["Consultation ID", c.publicId],
+          ["Age", c.patientInfo?.age != null ? `${c.patientInfo.age} years` : undefined],
+          ["Gender", c.patientInfo?.gender ? c.patientInfo.gender.charAt(0) + c.patientInfo.gender.slice(1).toLowerCase() : undefined],
+          ["Relationship", c.patientInfo?.relationship ? c.patientInfo.relationship.charAt(0) + c.patientInfo.relationship.slice(1).toLowerCase() : undefined],
+          ["Consultation date", dateTime(c.createdAt)],
+        ].filter(([, v]) => v) as [string, string][]} />
+      </Card>
       <Card title="Patient's submission">
         {c.submittedAt ? (
           <Details className="grid-cols-1" items={[
@@ -68,34 +78,14 @@ function Workspace({ c }: { c: ConsultationView }) {
 }
 
 function RequestTests({ id }: { id: string }) {
-  const action = useAction();
-  const [draft, set, clear] = useDraft(`tests-${id}`, { tests: "" });
-  const [sent, setSent] = useState(false);
   return (
     <Card title="Request tests">
-      <form className="space-y-3" onSubmit={async (e) => {
-        e.preventDefault();
-        setSent(false);
-        if (await action.run(() => api.requestTests(id, draft.tests.trim()))) {
-          set({ tests: "" });
-          clear();
-          setSent(true);
-        }
-      }}>
-        <Textarea label="Tests needed" rows={3} value={draft.tests} onChange={(e) => set({ tests: e.target.value })}
-          hint="One test per line. The patient has 7 days to upload results, or the consultation closes automatically." />
-        <Pending id="OI-06">When the 7 days start, and whether a further request restarts them, is not decided.</Pending>
-        {action.error && <Alert tone="error" title={action.error} />}
-        {sent && <Alert tone="success" title="Test request sent. The patient has been notified." />}
-        <Button type="submit" variant="secondary" pending={action.pending} disabled={!draft.tests.trim()}>
-          Send test request
-        </Button>
-      </form>
+      <p className="mb-3 text-sm text-muted">Pick investigations from the catalogue and add instructions. The consultation stays open until the patient uploads the results.</p>
+      <LinkButton href={`/doctor/consultations/${id}/tests`} variant="secondary">New Test Order</LinkButton>
     </Card>
   );
 }
 
-/** Backend: mark submitted results as reviewed, or cancel a request the patient has not answered. */
 function TestActions({ id, tests }: { id: string; tests: TestRequest[] }) {
   const action = useAction();
   const [reason, setReason] = useState("");

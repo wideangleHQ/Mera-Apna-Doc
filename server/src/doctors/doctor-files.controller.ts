@@ -38,7 +38,7 @@ import { ErrorResponse } from '../auth/dto/auth-responses.dto';
 import { DoctorFileKind, DoctorFilesService } from './doctor-files.service';
 
 class UploadedDoctorFileResponse {
-  @ApiProperty({ enum: ['photo', 'signature'] }) kind: DoctorFileKind;
+  @ApiProperty({ enum: ['photo', 'signature', 'certificate'] }) kind: DoctorFileKind;
   @ApiProperty({ example: 'image/png', description: 'Type detected from the file content' }) mimeType: string;
   @ApiProperty({ example: 48213 }) sizeBytes: number;
   @ApiProperty({ format: 'date-time' }) uploadedAt: string;
@@ -146,6 +146,40 @@ export class DoctorFilesController {
     return this.files.remove(user.id, 'signature', ctx);
   }
 
+  // ---------- registration certificate ----------
+
+  @Put('registration-certificate')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(uploadBody)
+  @ApiOperation({ summary: 'Upload or replace my medical registration certificate (image or PDF)', description: UPLOAD_DESCRIPTION })
+  @ApiOkResponse({ type: UploadedDoctorFileResponse })
+  @ApiBadRequestResponse({ type: ErrorResponse })
+  @ApiPayloadTooLargeResponse({ type: ErrorResponse })
+  @ApiServiceUnavailableResponse({ type: ErrorResponse })
+  uploadCertificate(@CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File | undefined, @ReqContext() ctx: RequestContext) {
+    return this.files.upload(user.id, 'certificate', file, ctx);
+  }
+
+  @Get('registration-certificate')
+  @ApiProduces('image/jpeg', 'image/png', 'application/pdf')
+  @ApiOperation({ summary: 'View my registration certificate (private; streamed after the ownership check)' })
+  @ApiOkResponse(imageResponse)
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  getCertificate(@CurrentUser() user: AuthUser, @Res({ passthrough: true }) res: Response) {
+    return this.stream(user.id, 'certificate', res);
+  }
+
+  @Delete('registration-certificate')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete my registration certificate' })
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  deleteCertificate(@CurrentUser() user: AuthUser, @ReqContext() ctx: RequestContext) {
+    return this.files.remove(user.id, 'certificate', ctx);
+  }
+
   private async stream(doctorId: string, kind: DoctorFileKind, res: Response): Promise<StreamableFile> {
     return toPrivateFileResponse(await this.files.open(doctorId, kind), kind, res);
   }
@@ -172,7 +206,7 @@ function toPrivateFileResponse(
 @ApiTags('Backend: doctor files')
 @ApiBearerAuth()
 @ApiForbiddenResponse({ type: ErrorResponse, description: 'Not a verifier or owner' })
-@Roles(UserRole.VERIFIER, UserRole.OWNER)
+@Roles(UserRole.ADMIN)
 @Controller('admin/doctors/:id')
 export class AdminDoctorFilesController {
   constructor(private readonly files: DoctorFilesService) {}
@@ -203,5 +237,19 @@ export class AdminDoctorFilesController {
     @Res({ passthrough: true }) res: Response,
   ) {
     return toPrivateFileResponse(await this.files.openForStaff(doctorId, 'signature', user, ctx), 'signature', res);
+  }
+
+  @Get('registration-certificate')
+  @ApiProduces('image/jpeg', 'image/png', 'application/pdf')
+  @ApiOperation({ summary: "View a doctor's registration certificate (audited)" })
+  @ApiOkResponse(imageResponse)
+  @ApiNotFoundResponse({ type: ErrorResponse, description: 'Unknown/deleted doctor, or no certificate uploaded' })
+  async certificate(
+    @Param('id', ParseUUIDPipe) doctorId: string,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: RequestContext,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return toPrivateFileResponse(await this.files.openForStaff(doctorId, 'certificate', user, ctx), 'certificate', res);
   }
 }

@@ -46,6 +46,12 @@ export class BankDetailsDto {
   @IsString()
   @MaxLength(120)
   bankName?: string;
+
+  @ApiPropertyOptional({ example: 'asha.verma@okhdfcbank' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || undefined : value))
+  @Matches(/^[a-z0-9._-]{2,256}@[a-z][a-z0-9]{1,63}$/, { message: 'upiId must look like name@bank' })
+  upiId?: string;
 }
 
 export class RegisterDoctorDto {

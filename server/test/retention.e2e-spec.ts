@@ -55,7 +55,7 @@ describe('Data retention & deletion (e2e)', () => {
     policies = app.get(RetentionPolicyService);
 
     const hash = await new PasswordService().hash('Staff-Passw0rd-123');
-    const owner = await prisma.staffUser.create({ data: { role: 'OWNER', name: 'Ret Owner', email: `ret-owner-${run}@test.local`, passwordHash: hash } });
+    const owner = await prisma.staffUser.create({ data: { role: 'ADMIN', name: 'Ret Owner', email: `ret-owner-${run}@test.local`, passwordHash: hash } });
     const verifier = await prisma.staffUser.create({ data: { role: 'VERIFIER', name: 'Ret Verifier', email: `ret-verifier-${run}@test.local`, passwordHash: hash } });
     ownerToken = (await req().post(`${api}/auth/staff/login`).send({ email: owner.email, password: 'Staff-Passw0rd-123' }).expect(200)).body.tokens.accessToken;
     verifierToken = (await req().post(`${api}/auth/staff/login`).send({ email: verifier.email, password: 'Staff-Passw0rd-123' }).expect(200)).body.tokens.accessToken;

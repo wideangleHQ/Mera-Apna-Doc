@@ -30,7 +30,7 @@ Doctor · Patient · WhatsApp (outside the system) · Subscription & availabilit
 ```
 
 1. Doctor generates a referral link containing the doctor code (`REF-01`).
-2. Doctor shares it, usually with a prewritten WhatsApp message in English plus any extra languages the doctor selects (`REF-01`, `REF-06`).
+2. Doctor shares it from **Referral link** (`/doctor/referral`), which offers only the link, **Copy link** and **Share on WhatsApp** with a prewritten English message (`REF-01`).
 3. Patient opens the link.
 4. The doctor code is autofilled from the link and **cannot be edited** (`REF-02`).
 5. Patient enters their mobile number (`REF-03`).
@@ -46,6 +46,14 @@ Doctor · Patient · WhatsApp (outside the system) · Subscription & availabilit
 ```mermaid
 {{#include diagrams/patient_referral_sequence.mmd}}
 ```
+
+**Implementation status (12 Dec 2026).** The "invite a patient by name and mobile number" form and the invitation-language selector were removed from the doctor app. `REF-06` (extra invitation languages) therefore has no screen; the server still stores the setting. A patient's own language choice and its lock are unchanged.
+
+<div class="warning">
+
+**Open blocker.** The server currently signs a patient in only through a personal invitation (code and passcode). A general referral link cannot complete sign-in against it, so with the invitation form removed there is no way to onboard a new patient on the live backend until referral-link sign-in is built. How the patient proves ownership of the mobile number is still undecided (`REF-07`, `OI-10`).
+
+</div>
 
 ## Alternate workflows
 

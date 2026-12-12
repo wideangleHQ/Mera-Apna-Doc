@@ -11,6 +11,8 @@ process.env.DOCTOR_PHOTO_ALLOWED_TYPES = 'image/jpeg,image/png,image/webp';
 process.env.DOCTOR_PHOTO_MAX_BYTES = String(200 * 1024);
 process.env.DOCTOR_SIGNATURE_ALLOWED_TYPES = 'image/png';
 process.env.DOCTOR_SIGNATURE_MAX_BYTES = String(100 * 1024);
+process.env.DOCTOR_CERTIFICATE_ALLOWED_TYPES = 'image/jpeg,image/png,application/pdf';
+process.env.DOCTOR_CERTIFICATE_MAX_BYTES = String(300 * 1024);
 process.env.PATIENT_APP_URL = 'http://localhost:5173';
 // Payments: fake test credentials (the e2e suite replaces Razorpay's HTTP calls; signatures use these secrets).
 process.env.CONSULTATION_FEE_PAISE = '10100';
@@ -23,6 +25,7 @@ process.env.PATIENT_DOCUMENT_MAX_BYTES = String(300 * 1024);
 process.env.PATIENT_DOCUMENTS_PER_CONSULTATION = '5';
 process.env.CONTENT_CHECK_PROVIDER = 'none';
 process.env.AUTO_CLOSE_JOB_ENABLED = 'false';
+process.env.TEST_RESULTS_TIMEOUT_ENABLED = 'true'; // the timeout logic itself is still covered; production default is off
 // Prescriptions (Phase 9): explicit safety settings.
 process.env.PRESCRIPTION_REQUIRES_NMC_VERIFIED = 'true';
 process.env.PRESCRIPTION_REQUIRES_SIGNATURE = 'true';

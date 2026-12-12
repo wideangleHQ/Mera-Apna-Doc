@@ -18,7 +18,7 @@ export function DemoPanel() {
   const state = open ? demo.get() : undefined;
 
   return (
-    <aside aria-label="Demo controls" className="no-print fixed right-3 bottom-20 z-40 md:bottom-3 flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-2">
+    <aside aria-label="Demo controls" className="no-print fixed right-3 bottom-[calc(var(--bottom-nav,4rem)+0.5rem)] z-40 lg:bottom-3 flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-2">
       {state && (
         <div className="max-h-[70dvh] w-72 max-w-full space-y-3 overflow-y-auto rounded-2xl border border-line-strong bg-elevated p-4 shadow-xl">
           <p className="text-sm text-muted">Sample data stored in this browser. No server is connected.</p>
@@ -37,7 +37,6 @@ export function DemoPanel() {
             Simulate connection failure
           </label>
           <p className="text-sm text-muted">A file with “flag” in its name triggers the content check.</p>
-          <Button variant="secondary" className="w-full" onClick={() => demo.expireTestWindows()}>End open test windows</Button>
           {/* A full reload is intended: it discards every in-memory form. */}
           {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
           <Button variant="secondary" className="w-full" onClick={() => { demo.reset(); sessionStorage.clear(); window.location.assign("/"); }}>Reset sample data</Button>

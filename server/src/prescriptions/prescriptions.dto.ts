@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsISO8601, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 const trimOrNull = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value ?? null);
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -54,6 +54,13 @@ export class MedicineDto {
   @IsString()
   @MaxLength(50)
   route?: string | null;
+
+  @ApiPropertyOptional({ example: 'After food', maxLength: 50 })
+  @IsOptional()
+  @Transform(trimOrNull)
+  @IsString()
+  @MaxLength(50)
+  timing?: string | null;
 
   @ApiPropertyOptional({ maxLength: 300 })
   @IsOptional()
@@ -130,4 +137,52 @@ export class IssuePrescriptionDto {
   @MinLength(3)
   @MaxLength(500)
   amendmentReason?: string | null;
+}
+
+export const HISTORY_RANGES = ['all', '3m', '6m', 'custom'] as const;
+export type HistoryRange = (typeof HISTORY_RANGES)[number];
+
+export class PrescriptionHistoryQuery {
+  @ApiPropertyOptional({ description: 'Patient mobile number (digits, min 3) or name (min 2)', maxLength: 60 })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(60)
+  q?: string;
+
+  @ApiPropertyOptional({ enum: HISTORY_RANGES, default: 'all' })
+  @IsOptional()
+  @IsIn(HISTORY_RANGES)
+  range: HistoryRange = 'all';
+
+  @ApiPropertyOptional({ description: 'Custom range start (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  from?: string;
+
+  @ApiPropertyOptional({ description: 'Custom range end, inclusive (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  to?: string;
+
+  @ApiPropertyOptional({ enum: ['newest', 'oldest'], default: 'newest' })
+  @IsOptional()
+  @IsIn(['newest', 'oldest'])
+  sort: 'newest' | 'oldest' = 'newest';
+
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 50 })
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  pageSize: number = 20;
 }

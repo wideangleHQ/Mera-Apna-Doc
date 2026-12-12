@@ -18,15 +18,15 @@ import { IncomingFile, UploadPolicy, UploadRejectedError, validateUpload } from 
 import { StorageObjectNotFoundError, StorageUnavailableError } from '../file-storage/storage-provider';
 import { PrismaService } from '../prisma/prisma.service';
 
-export type DoctorFileKind = 'photo' | 'signature';
+export type DoctorFileKind = 'photo' | 'signature' | 'certificate';
 
 interface KindSpec {
   category: FileCategory;
-  pointer: 'photoFileId' | 'signatureFileId';
-  column: 'photo_file_id' | 'signature_file_id';
-  relation: 'photoFile' | 'signatureFile';
+  pointer: 'photoFileId' | 'signatureFileId' | 'registrationCertificateFileId';
+  column: 'photo_file_id' | 'signature_file_id' | 'registration_certificate_file_id';
+  relation: 'photoFile' | 'signatureFile' | 'registrationCertificateFile';
   label: string;
-  envPrefix: 'DOCTOR_PHOTO' | 'DOCTOR_SIGNATURE';
+  envPrefix: 'DOCTOR_PHOTO' | 'DOCTOR_SIGNATURE' | 'DOCTOR_CERTIFICATE';
   audit: { uploaded: AuditAction; replaced: AuditAction; deleted: AuditAction; viewedByStaff: AuditAction };
 }
 
@@ -43,6 +43,20 @@ const KINDS: Record<DoctorFileKind, KindSpec> = {
       replaced: AuditAction.DOCTOR_PHOTO_REPLACED,
       deleted: AuditAction.DOCTOR_PHOTO_DELETED,
       viewedByStaff: AuditAction.DOCTOR_PHOTO_VIEWED_BY_STAFF,
+    },
+  },
+  certificate: {
+    category: FileCategory.DOCTOR_REGISTRATION_CERTIFICATE,
+    pointer: 'registrationCertificateFileId',
+    column: 'registration_certificate_file_id',
+    relation: 'registrationCertificateFile',
+    label: 'registration certificate',
+    envPrefix: 'DOCTOR_CERTIFICATE',
+    audit: {
+      uploaded: AuditAction.DOCTOR_CERTIFICATE_UPLOADED,
+      replaced: AuditAction.DOCTOR_CERTIFICATE_REPLACED,
+      deleted: AuditAction.DOCTOR_CERTIFICATE_DELETED,
+      viewedByStaff: AuditAction.DOCTOR_CERTIFICATE_VIEWED_BY_STAFF,
     },
   },
   signature: {
@@ -97,7 +111,7 @@ export class DoctorFilesService {
       const maxBytes = config.get(`${prefix}_MAX_BYTES`, { infer: true }) as number | undefined;
       return allowedTypes && maxBytes ? { allowedTypes, maxBytes } : null;
     };
-    this.policies = { photo: policyFor('DOCTOR_PHOTO'), signature: policyFor('DOCTOR_SIGNATURE') };
+    this.policies = { photo: policyFor('DOCTOR_PHOTO'), signature: policyFor('DOCTOR_SIGNATURE'), certificate: policyFor('DOCTOR_CERTIFICATE') };
     for (const kind of Object.keys(this.policies) as DoctorFileKind[]) {
       if (!this.policies[kind]) {
         this.logger.warn(

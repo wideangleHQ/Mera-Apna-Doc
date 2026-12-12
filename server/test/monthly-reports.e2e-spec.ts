@@ -55,7 +55,7 @@ describe('Monthly ZIP & reporting (e2e)', () => {
     worker = app.get(JobWorkerService);
     reports = app.get(MonthlyReportService);
     const hash = await new PasswordService().hash('Staff-Passw0rd-123');
-    const owner = await prisma.staffUser.create({ data: { role: 'OWNER', name: 'Rpt Owner', email: `rpt-owner-${run}@test.local`, passwordHash: hash } });
+    const owner = await prisma.staffUser.create({ data: { role: 'ADMIN', name: 'Rpt Owner', email: `rpt-owner-${run}@test.local`, passwordHash: hash } });
     const verifier = await prisma.staffUser.create({ data: { role: 'VERIFIER', name: 'Rpt Verifier', email: `rpt-verifier-${run}@test.local`, passwordHash: hash } });
     ownerId = owner.id;
     ownerToken = (await req().post(`${api}/auth/staff/login`).send({ email: owner.email, password: 'Staff-Passw0rd-123' }).expect(200)).body.tokens.accessToken;
@@ -246,7 +246,7 @@ describe('Monthly ZIP & reporting (e2e)', () => {
     const rep = (await reportOf(A.id))!;
     const deliveries = await prisma.monthlyReportDelivery.findMany({ where: { reportId: rep.id } });
     expect(deliveries.find((d) => d.recipientRole === 'DOCTOR' && d.recipientId === A.id)).toBeTruthy();
-    expect(deliveries.find((d) => d.recipientRole === 'OWNER' && d.recipientId === ownerId)).toBeTruthy();
+    expect(deliveries.find((d) => d.recipientRole === 'ADMIN' && d.recipientId === ownerId)).toBeTruthy();
     const notes = await prisma.notification.findMany({ where: { type: 'MONTHLY_ZIP_READY', recipientId: A.id } });
     expect(notes).toHaveLength(1);
     expect(notes[0].body).not.toMatch(/Report Patient|prescription content/i);
@@ -289,7 +289,7 @@ describe('Monthly ZIP & reporting (e2e)', () => {
     const res = await download(`${api}/admin/monthly-reports/${a.id}/download`, ownerToken);
     expect(res.status).toBe(200);
     const audits = await prisma.auditLog.findMany({ where: { targetId: a.id, action: 'MONTHLY_REPORT_DOWNLOADED' } });
-    expect(audits.map((x) => x.actorRole).sort()).toEqual(['DOCTOR', 'OWNER']);
+    expect(audits.map((x) => x.actorRole).sort()).toEqual(['DOCTOR', 'ADMIN']);
   });
 
   it('missing, deleted and held documents are listed in the manifest, never silently dropped', async () => {

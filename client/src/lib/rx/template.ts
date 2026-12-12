@@ -1,38 +1,40 @@
-import type { LetterheadLayout, LetterheadTemplate, SectionId } from "./types.ts";
-
-export const SECTION_LABEL: Record<SectionId, string> = {
-  patient: "Patient details",
-  diagnosis: "Diagnosis",
-  medicines: "Medicines",
-  investigations: "Tests recommended",
-  advice: "Advice",
-  followUp: "Follow-up",
-  signature: "Signature and stamp",
-};
-
-/** Cannot be hidden. ponytail: no approved document format exists yet; tighten this list when one does. */
-export const LOCKED_SECTIONS: SectionId[] = ["patient", "medicines", "signature"];
-
-export const REQUIRED_FIELDS = ["name", "doctorName", "qualifications", "registrationNumber", "council"] as const;
+import type { Letterhead, LetterheadTemplate } from "./types.ts";
 
 /** The name printed on a prescription: the family member, or the patient's own name. */
 export const prescriptionName = (c: { forName: string; patientName?: string }) =>
   c.forName === "Self" ? c.patientName || "Self" : c.forName;
 
-export const defaultLayout = (): LetterheadLayout => ({
-  accent: "teal", font: "sans", fontSize: 11, align: "left", spacing: "normal", marginMm: 15,
-  sections: (Object.keys(SECTION_LABEL) as SectionId[]).map((id) => ({ id, visible: true })),
-  patientFields: { forName: true, consultationId: true, date: true, language: false },
+/** Short, stable patient reference for the printed page. Same rule as the server. */
+export const patientRef = (patientId: string) => `PT-${patientId.slice(0, 8).toUpperCase()}`;
+
+export interface LetterheadDoctor {
+  name: string; department: string; registrationNumber: string; registrationAuthority: string;
+  qualifications?: string; clinicName?: string; clinicAddress?: string; clinicPhone?: string; email?: string;
+}
+
+/** Where a new letterhead starts: the doctor's profile. */
+export const defaultLetterhead = (d: LetterheadDoctor): Letterhead => ({
+  name: `Dr. ${d.name}`, specialization: d.department, qualifications: d.qualifications ? [d.qualifications] : [],
+  positions: [], fellowships: [], awards: [], registrationNumber: d.registrationNumber, email: d.email ?? "",
+  location: [d.clinicName, d.clinicAddress].filter(Boolean).join(", "), phone1: d.clinicPhone ?? "", phone2: "",
+  signatureText: "", advice: "", investigations: "", followUp: "", hidden: [], align: "left", spacing: "normal",
+  dividers: true, logoSide: "right", logoSize: "medium", signatureAlign: "right", footerText: "",
 });
 
-export function defaultTemplate(doctor: {
-  id: string; name: string; department: string; registrationNumber: string; registrationAuthority: string;
-}): LetterheadTemplate {
+/** The one MeraApnaDoc layout, filled from the doctor's letterhead with hidden and blank entries left out. */
+export function defaultTemplate(doctor: LetterheadDoctor, signature?: string, saved?: Letterhead | null): LetterheadTemplate {
+  const l = saved ?? defaultLetterhead(doctor);
+  const text = (key: "specialization" | "email" | "location" | "phone1" | "phone2" | "signatureText" | "footerText") =>
+    l.hidden.includes(key) ? "" : l[key].trim();
+  const list = (key: "qualifications" | "positions" | "fellowships" | "awards") =>
+    l.hidden.includes(key) ? [] : l[key].map((v) => v.trim()).filter(Boolean);
   return {
-    ...defaultLayout(),
-    id: "", doctorId: doctor.id, name: "My letterhead", isDefault: false,
-    doctorName: `Dr. ${doctor.name}`, qualifications: "", specialization: doctor.department,
-    registrationNumber: doctor.registrationNumber, council: doctor.registrationAuthority,
-    clinicName: "", address: "", phone: "", email: "", headerText: "", footerText: "",
+    doctorName: l.name, specialization: text("specialization"), qualifications: list("qualifications").join(", "),
+    positions: list("positions"), fellowships: list("fellowships"), awards: list("awards"),
+    registrationNumber: l.registrationNumber, council: doctor.registrationAuthority,
+    clinicName: "", address: text("location"), phone: text("phone1"), phone2: text("phone2"), email: text("email"),
+    signatureText: text("signatureText"), headerText: "", footerText: text("footerText"),
+    logo: l.hidden.includes("logo") ? undefined : "/icon.png", signature,
+    align: l.align, spacing: l.spacing, dividers: l.dividers, logoSide: l.logoSide, logoSize: l.logoSize, signatureAlign: l.signatureAlign,
   };
 }

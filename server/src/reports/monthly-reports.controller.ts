@@ -85,7 +85,7 @@ export class DoctorMonthlyReportsController {
 /** Owner ("Deepak Sir", RET-09): every doctor's archives, generation status, delivery, regenerate and backfill. */
 @ApiTags('Backend: monthly reports')
 @ApiBearerAuth()
-@Roles(UserRole.OWNER)
+@Roles(UserRole.ADMIN)
 @Controller('admin/monthly-reports')
 export class AdminMonthlyReportsController {
   constructor(private readonly reports: MonthlyReportAccessService) {}

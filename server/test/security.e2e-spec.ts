@@ -43,7 +43,7 @@ describe('Security (e2e)', () => {
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     prisma = app.get(PrismaService);
     const hash = await new PasswordService().hash('Staff-Passw0rd-123');
-    await prisma.staffUser.create({ data: { role: 'OWNER', name: 'Sec Owner', email: staffEmail, passwordHash: hash } });
+    await prisma.staffUser.create({ data: { role: 'ADMIN', name: 'Sec Owner', email: staffEmail, passwordHash: hash } });
     ownerToken = (await req().post(`${api}/auth/staff/login`).send({ email: staffEmail, password: 'Staff-Passw0rd-123' }).expect(200)).body.tokens.accessToken;
   });
   afterAll(async () => {
@@ -79,7 +79,7 @@ describe('Security (e2e)', () => {
   it('a token signed with a different secret, or with alg "none", is refused', async () => {
     const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const now = Math.floor(Date.now() / 1000);
-    const claims = { sub: '00000000-0000-4000-8000-000000000000', role: 'OWNER', iat: now, exp: now + 600, iss: 'meraapnadoc-api', aud: 'meraapnadoc' };
+    const claims = { sub: '00000000-0000-4000-8000-000000000000', role: 'ADMIN', iat: now, exp: now + 600, iss: 'meraapnadoc-api', aud: 'meraapnadoc' };
     const none = `${b64({ alg: 'none', typ: 'JWT' })}.${b64(claims)}.`;
     const { createHmac } = await import('node:crypto');
     const head = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(claims)}`;
@@ -118,7 +118,7 @@ describe('Security (e2e)', () => {
 
   // ------------------------------------------------------------------------------------------- input
   it('mass assignment: a client cannot set server-owned fields (NMC status, trial, role)', async () => {
-    for (const extra of [{ nmcStatus: 'VERIFIED' }, { trialEndsAt: '2099-01-01T00:00:00Z' }, { role: 'OWNER' }, { id: '00000000-0000-4000-8000-000000000000' }]) {
+    for (const extra of [{ nmcStatus: 'VERIFIED' }, { trialEndsAt: '2099-01-01T00:00:00Z' }, { role: 'ADMIN' }, { id: '00000000-0000-4000-8000-000000000000' }]) {
       const res = await newDoctor(extra);
       expect(res.status).toBe(400);
       expect(res.body.message).toBe('Validation failed');

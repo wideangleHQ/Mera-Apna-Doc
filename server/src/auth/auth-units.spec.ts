@@ -82,12 +82,12 @@ describe('RolesGuard', () => {
   });
 
   it('audits every refusal (outcome DENIED) and nothing when allowed', () => {
-    const denied = contextFor(UserRole.PATIENT, [UserRole.OWNER]);
+    const denied = contextFor(UserRole.PATIENT, [UserRole.ADMIN]);
     expect(() => denied.guard.canActivate(denied.ctx)).toThrow(ForbiddenException);
     expect(denied.audit.recordSafely).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'ACCESS_DENIED', actorRole: UserRole.PATIENT, actorId: 'x', metadata: { requiredRoles: [UserRole.OWNER] } }),
+      expect.objectContaining({ action: 'ACCESS_DENIED', actorRole: UserRole.PATIENT, actorId: 'x', metadata: { requiredRoles: [UserRole.ADMIN] } }),
     );
-    const allowed = contextFor(UserRole.OWNER, [UserRole.OWNER]);
+    const allowed = contextFor(UserRole.ADMIN, [UserRole.ADMIN]);
     allowed.guard.canActivate(allowed.ctx);
     expect(allowed.audit.recordSafely).not.toHaveBeenCalled();
   });

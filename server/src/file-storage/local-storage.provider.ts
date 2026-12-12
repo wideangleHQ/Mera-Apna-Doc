@@ -4,13 +4,10 @@ import { randomUUID } from 'node:crypto';
 import {
   InvalidStorageKeyError,
   StorageObjectNotFoundError,
+  STORAGE_KEY_PATTERN,
   StorageProvider,
   StorageUnavailableError,
 } from './storage-provider';
-
-// Server-generated keys only: lower-case segments of [a-z0-9-], a final segment with one extension.
-// No dots in directories, no "..", no absolute paths, no backslashes.
-const KEY_PATTERN = /^[a-z0-9-]+(\/[a-z0-9-]+)*\/[a-z0-9-]+\.[a-z0-9]+$/;
 
 /**
  * Development adapter: stores objects as files under STORAGE_LOCAL_DIR.
@@ -71,7 +68,7 @@ export class LocalStorageProvider implements StorageProvider {
 
   /** Map a key to a path, guaranteeing it stays inside the storage root (path-traversal defence in depth). */
   private resolve(key: string): string {
-    if (typeof key !== 'string' || !KEY_PATTERN.test(key)) throw new InvalidStorageKeyError(`Invalid storage key`);
+    if (typeof key !== 'string' || !STORAGE_KEY_PATTERN.test(key)) throw new InvalidStorageKeyError(`Invalid storage key`);
     const resolved = path.resolve(this.root, ...key.split('/'));
     if (!resolved.startsWith(this.root + path.sep)) throw new InvalidStorageKeyError(`Invalid storage key`);
     return resolved;

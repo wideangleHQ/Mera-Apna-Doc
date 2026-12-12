@@ -39,6 +39,7 @@ import {
   CloseConsultationDto,
   CreateTestRequestDto,
   DoctorConsultationsQuery,
+  TestCatalogQuery,
   UpdateSubmissionDto,
 } from './consultations.dto';
 
@@ -102,9 +103,10 @@ export class PatientConsultationLifecycleController {
     @CurrentUser() u: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('docId', ParseUUIDPipe) docId: string,
+    @ReqContext() ctx: RequestContext,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return toFileResponse(await this.workflow.openDocumentForPatient(u.id, id, docId), res);
+    return toFileResponse(await this.workflow.openDocumentForPatient(u.id, id, docId, ctx), res);
   }
 
   @Post('documents/:docId/confirm-relevance')
@@ -173,6 +175,12 @@ export class DoctorConsultationsController {
     private readonly workflow: ConsultationWorkflowService,
     private readonly queries: ConsultationQueriesService,
   ) {}
+
+  @Get('test-catalog')
+  @ApiOperation({ summary: 'Search the investigation catalogue used when ordering tests' })
+  testCatalog(@Query() q: TestCatalogQuery) {
+    return this.workflow.searchTestCatalog(q.q);
+  }
 
   @Get('summary')
   @ApiOperation({ summary: 'Dashboard counters' })

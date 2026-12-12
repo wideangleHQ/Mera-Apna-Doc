@@ -88,7 +88,7 @@ export class EligibilityQuery {
  */
 @ApiTags('Backend: retention')
 @ApiBearerAuth()
-@Roles(UserRole.OWNER)
+@Roles(UserRole.ADMIN)
 @Controller('admin/retention')
 export class AdminRetentionController {
   constructor(

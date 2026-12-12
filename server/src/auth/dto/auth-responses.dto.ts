@@ -16,10 +16,11 @@ export class BankDetailsSummary {
   @ApiProperty({ example: '9012' }) accountNumberLast4: string;
   @ApiProperty() ifsc: string;
   @ApiPropertyOptional({ nullable: true, type: String }) bankName: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String }) upiId: string | null;
 }
 
 export class DoctorFileSummary {
-  @ApiProperty({ enum: ['photo', 'signature'] }) kind: 'photo' | 'signature';
+  @ApiProperty({ enum: ['photo', 'signature', 'certificate'] }) kind: 'photo' | 'signature' | 'certificate';
   @ApiProperty({ example: 'image/png' }) mimeType: string;
   @ApiProperty() sizeBytes: number;
   @ApiProperty({ format: 'date-time' }) uploadedAt: string;
@@ -45,6 +46,15 @@ export class DoctorProfileResponse {
   photo: DoctorFileSummary | null;
   @ApiPropertyOptional({ type: DoctorFileSummary, nullable: true, description: 'Download via GET /doctors/me/signature' })
   signature: DoctorFileSummary | null;
+  @ApiPropertyOptional({ type: DoctorFileSummary, nullable: true, description: 'Download via GET /doctors/me/registration-certificate' })
+  registrationCertificate: DoctorFileSummary | null;
+  @ApiPropertyOptional({ nullable: true, type: String, example: '1980-04-23' }) dateOfBirth: string | null;
+  @ApiPropertyOptional({ nullable: true, enum: ['FEMALE', 'MALE', 'OTHER', 'UNDISCLOSED'] }) gender: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String }) qualifications: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String }) clinicName: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String }) clinicAddress: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String }) clinicPhone: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String, description: 'Language besides English' }) additionalLanguage: string | null;
   @ApiProperty({ type: [String], example: ['signature', 'photo'], description: 'Profile items still to be uploaded' })
   pendingProfileItems: string[];
   @ApiProperty({ format: 'date-time' }) createdAt: string;

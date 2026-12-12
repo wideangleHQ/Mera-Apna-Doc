@@ -1,14 +1,17 @@
 // In-browser mock of the backend. Replaced wholesale at integration time.
 // The ownership checks only make the demo behave sensibly: they are NOT security.
 import {
-  CONSULTATION_FEE, DAY, PLANS, TEST_WINDOW_DAYS, TRIAL_DAYS, acceptsNewConsultations, doctorCanAccess, doctorName,
-  isClosed, normaliseMobile, patientCanSeeUploads, rupees, testWindowExpired,
+  CONSULTATION_FEE, DAY, ONBOARDING_FEE, PLANS, TEST_WINDOW_DAYS, TRIAL_DAYS, acceptsNewConsultations, doctorCanAccess, doctorName,
+  normaliseMobile, patientCanSeeUploads, rupees, CLINIC_OR_PERSONAL, hasClinicOrPersonal, toDataUrl,
 } from "../rules";
 import { buildSnapshot, emptyRx } from "../rx/format";
-import { REQUIRED_FIELDS, defaultTemplate, prescriptionName } from "../rx/template";
-import type { Audience, Consultation, ConsultationView, Doctor, FileMeta } from "../types";
+import { defaultTemplate, patientRef, prescriptionName } from "../rx/template";
+import type { Audience, Consultation, ConsultationView, Doctor, DoctorFileKind, FileMeta, SubscriptionCard, SubscriptionHistory } from "../types";
 import type { Api } from "./index";
-import { DEMO, seed, type MockDb } from "./seed";
+import { seed, type MockDb } from "./seed";
+
+const FILE_FIELD = { photo: "photoName", signature: "signatureName", certificate: "certificateName" } as const;
+const previews = new Map<DoctorFileKind, File>();
 
 const KEY = "meraapnadoc-demo-v2";
 const listeners = new Set<() => void>();
@@ -32,6 +35,10 @@ function persist() {
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const now = () => new Date().toISOString();
+/** Stand-in for the server's investigation catalogue, used only by the demo adapter. */
+const DEMO_TESTS = ["Complete Blood Count (CBC)", "Liver Function Test (LFT)", "HbA1c", "Lipid Profile", "TSH", "Chest X-Ray", "ECG", "Urine Routine"]
+  .map((name, i) => ({ id: `demo-test-${i}`, name }));
+
 const fail = (message: string): never => {
   throw new Error(message);
 };
@@ -50,18 +57,10 @@ function close(db: MockDb, c: Consultation, status: "CLOSED_DOCTOR" | "CLOSED_NO
   }
 }
 
-// Stands in for the scheduler (JOB-01).
-function sweep(db: MockDb) {
-  const due = db.consultations.filter((c) => testWindowExpired(c));
-  due.forEach((c) => close(db, c, "CLOSED_AUTO"));
-  if (due.length) persist();
-}
-
 async function query<T>(fn: (db: MockDb) => T): Promise<T> {
   await new Promise((r) => setTimeout(r, 150));
   const db = read();
   if (db.demo.offline) fail("Could not reach the server. Check your connection and try again.");
-  sweep(db);
   return structuredClone(fn(db));
 }
 
@@ -155,7 +154,7 @@ export const mockApi: Api = {
       });
       db.passwords[id] = input.password;
       db.session.doctorId = id;
-      notify(db, "owner", "owner", "New doctor registered", `${name} registered and awaits NMC verification.`, "/staff");
+      notify(db, "owner", "owner", "New doctor registered", `${name} registered and awaits NMC verification.`, "/backend-team");
     }),
 
   signInDoctor: (mobile, password) =>
@@ -167,6 +166,23 @@ export const mockApi: Api = {
 
   getDoctor: () => query(me),
 
+  searchDoctorPatients: (q, sort = "newest") =>
+    query((db) => {
+      const id = me(db).id;
+      const term = q.trim().toLowerCase();
+      const digits = term.replace(/\D/g, "");
+      return db.consultations
+        .filter((c) => c.doctorId === id && c.status !== "NOT_ACTIVATED" && doctorCanAccess(c))
+        .map((c) => ({ c, v: view(db, c), mobile: db.patients.find((p) => p.id === c.patientId)?.mobile ?? "" }))
+        .filter(({ v, mobile }) => v.forName.toLowerCase().includes(term) || (v.patientName ?? "").toLowerCase().includes(term) || (digits.length >= 3 && mobile.includes(digits)))
+        .sort((a, b) => (sort === "newest" ? -1 : 1) * (Date.parse(a.c.createdAt) - Date.parse(b.c.createdAt)))
+        .slice(0, 10)
+        .map(({ c, v, mobile }) => ({
+          consultationId: c.id, publicId: c.publicId, name: v.forName === "Self" ? v.patientName ?? "Patient" : v.forName,
+          mobile, lastConsultedAt: c.closedAt ?? c.createdAt, status: c.status,
+        }));
+    }),
+
   listDoctorConsultations: () =>
     query((db) => {
       const id = me(db).id;
@@ -175,7 +191,70 @@ export const mockApi: Api = {
         .map((c) => view(db, c));
     }),
 
-  saveBankDetails: () => mutate((db) => void (me(db).hasBank = true)),
+  uploadDoctorFile: async (kind, file) => {
+    // ponytail: demo only — the file stays in this tab's memory, the backend stores it privately.
+    previews.set(kind, file);
+    return mutate((db) => void (me(db)[FILE_FIELD[kind]] = `Added ${file.name}`));
+  },
+
+  removeDoctorFile: async (kind) => {
+    previews.delete(kind);
+    return mutate((db) => void (me(db)[FILE_FIELD[kind]] = undefined));
+  },
+
+  fetchDoctorFile: async (kind) => {
+    const f = previews.get(kind);
+    return f ? { url: URL.createObjectURL(f), mimeType: f.type } : undefined;
+  },
+
+  updateDoctorProfile: (input) =>
+    mutate((db) => {
+      const d = me(db);
+      if (!input.department.trim()) fail("Enter your department.");
+      d.department = input.department.trim();
+      d.email = input.email.trim();
+      d.dateOfBirth = input.dateOfBirth || undefined;
+      d.gender = input.gender || undefined;
+      d.qualifications = input.qualifications.trim() || undefined;
+      d.clinicName = input.clinicName.trim() || undefined;
+      d.clinicAddress = input.clinicAddress.trim() || undefined;
+      d.clinicPhone = input.clinicPhone.trim() || undefined;
+      d.additionalLanguage = input.additionalLanguage || undefined;
+      if (!hasClinicOrPersonal(input)) fail(CLINIC_OR_PERSONAL);
+    }),
+
+  getSubscriptionHistory: () =>
+    query((db): SubscriptionHistory => {
+      const d = me(db);
+      const cards: SubscriptionCard[] = [];
+      if (d.onboardingPaid) cards.push({ reference: "onboarding", kind: "ONBOARDING", name: "Onboarding fee", amountPaise: ONBOARDING_FEE * 100, paidAt: d.trialEndsAt, status: "PAID" });
+      const plan = PLANS.find((p) => p.id === d.plan);
+      if (plan && d.planEndsAt) {
+        const end = Date.parse(d.planEndsAt);
+        cards.push({
+          reference: "plan", kind: "PLAN", name: plan.label, durationMonths: plan.months, amountPaise: plan.price * 100, paidAt: new Date(end - plan.months * 30 * DAY).toISOString(),
+          start: new Date(end - plan.months * 30 * DAY).toISOString(), end: d.planEndsAt, status: end > Date.now() ? "ACTIVE" : "EXPIRED",
+        });
+      }
+      return { cards, pending: [] };
+    }),
+
+  getLetterhead: () => query((db) => db.letterheads?.[me(db).id] ?? { saved: null, published: null }),
+  saveLetterhead: (letterhead, publish) =>
+    mutate((db) => {
+      const id = me(db).id;
+      const old = db.letterheads?.[id];
+      db.letterheads = { ...db.letterheads, [id]: { saved: letterhead, published: publish ? letterhead : (old?.published ?? null) } };
+    }),
+
+  saveBankDetails: (bank) =>
+    mutate((db) => {
+      const d = me(db);
+      const account = bank.account.replace(/\s/g, "");
+      if (!account && !d.bank) fail("Enter the account number.");
+      d.bank = { holder: bank.holder.trim(), last4: account ? account.slice(-4) : d.bank!.last4, ifsc: bank.ifsc.trim().toUpperCase(), bankName: bank.bankName?.trim() ?? "", upiId: bank.upiId?.trim().toLowerCase() ?? "" };
+      d.hasBank = true;
+    }),
 
   payDoctorDue: (item) =>
     mutate((db) => {
@@ -193,70 +272,73 @@ export const mockApi: Api = {
       d.service = "ACTIVE";
     }),
 
-  setInvitationLanguages: (codes) =>
-    mutate((db) => void (me(db).languages = ["en", ...codes.filter((c) => c !== "en")])),
+  searchTestCatalog: async (q) =>
+    DEMO_TESTS.filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 20),
 
-  requestTests: (id, tests) =>
+  listPrescriptionHistory: (params) =>
+    query((db) => {
+      const id = me(db).id;
+      const term = (params.q ?? "").trim().toLowerCase();
+      const digits = term.replace(/\D/g, "");
+      const from = params.range === "custom" && params.from ? Date.parse(params.from) : params.range === "all" ? 0 : Date.now() - (params.range === "3m" ? 90 : 180) * DAY;
+      const to = params.range === "custom" && params.to ? Date.parse(params.to) + DAY : Infinity;
+      const rows = db.consultations
+        .filter((c) => c.doctorId === id && c.status !== "NOT_ACTIVATED" && doctorCanAccess(c))
+        .flatMap((c) => c.versions.map((v) => ({ c, v, view: view(db, c), mobile: db.patients.find((p) => p.id === c.patientId)?.mobile ?? "" })))
+        .filter(({ v, view: w, mobile }) => Date.parse(v.sentAt) >= from && Date.parse(v.sentAt) < to
+          && (!term || w.forName.toLowerCase().includes(term) || (w.patientName ?? "").toLowerCase().includes(term) || (digits.length >= 3 && mobile.includes(digits))))
+        .sort((a, b) => (Date.parse(a.v.sentAt) - Date.parse(b.v.sentAt)) * (params.sort === "oldest" ? 1 : -1));
+      const start = (params.page - 1) * 20;
+      return {
+        items: rows.slice(start, start + 20).map(({ c, v, view: w, mobile }) => ({
+          consultationId: c.id, publicId: c.publicId, versionNo: v.version,
+          patientName: w.forName === "Self" ? w.patientName ?? "Patient" : w.forName, patientMobile: mobile, issuedAt: v.sentAt,
+        })),
+        total: rows.length, page: params.page, pageSize: 20,
+      };
+    }),
+
+  requestTests: (id, order) =>
     mutate((db) => {
       const c = openForDoctor(db, id);
       c.status = "AWAITING_RESULTS";
-      // ponytail: window counted from the request; start and restart behaviour are pending (OI-06).
-      c.tests.push({ id: uid(), tests, requestedAt: now(), dueAt: new Date(Date.now() + TEST_WINDOW_DAYS * DAY).toISOString() });
-      notify(db, "patient", c.patientId, "Tests requested",
-        "Your doctor asked for tests. Upload the results within 7 days.", `/patient/consultations/${c.id}`);
-    }),
-
-  listTemplates: () => query((db) => db.templates.filter((t) => t.doctorId === me(db).id)),
-  saveTemplate: (template) =>
-    mutate((db) => {
-      const doctorId = me(db).id;
-      if (REQUIRED_FIELDS.some((k) => !template[k].trim())) fail("Fill in all the required professional details.");
-      const mine = db.templates.filter((t) => t.doctorId === doctorId);
-      const existing = mine.find((t) => t.id === template.id);
-      if (existing) {
-        Object.assign(existing, template, { doctorId, isDefault: existing.isDefault });
-        return existing.id;
-      }
-      const id = uid();
-      db.templates.push({ ...template, id, doctorId, isDefault: mine.length === 0 });
-      return id;
-    }),
-  setDefaultTemplate: (id) =>
-    mutate((db) => {
-      const doctorId = me(db).id;
-      db.templates.forEach((t) => {
-        if (t.doctorId === doctorId) t.isDefault = t.id === id;
+      // A consultation waiting for results stays open until the patient uploads them: no due date is enforced.
+      const names = order.items.map((i) => i.name.trim());
+      if (new Set(names.map((n) => n.toLowerCase())).size !== names.length) fail("The same test is selected more than once.");
+      c.tests.push({
+        id: uid(), tests: names.join("\n"), instructions: order.instructions.trim() || undefined,
+        items: order.items.map((i) => ({ name: i.name.trim(), custom: !i.catalogItemId })),
+        requestedAt: now(), dueAt: new Date(Date.now() + TEST_WINDOW_DAYS * DAY).toISOString(),
       });
-    }),
-  deleteTemplate: (id) =>
-    mutate((db) => {
-      const doctorId = me(db).id;
-      const target = db.templates.find((t) => t.id === id && t.doctorId === doctorId) ?? fail("Letterhead not found.");
-      if (target.isDefault) fail("Choose another default letterhead before deleting this one.");
-      db.templates = db.templates.filter((t) => t !== target);
+      notify(db, "patient", c.patientId, "Tests requested",
+        "Your doctor asked for tests. Upload the results when you can.", `/patient/consultations/${c.id}`);
     }),
 
   savePrescriptionDraft: (id, content) => mutate((db) => void (openForDoctor(db, id).draft = content)),
 
-  sendPrescription: (id, content) =>
-    mutate((db) => {
+  sendPrescription: async (id, content) => {
+    const file = previews.get("signature");
+    const signature = file && (await toDataUrl(file));
+    return mutate((db) => {
       const c = openForDoctor(db, id);
       const doctor = me(db);
-      const mine = db.templates.filter((t) => t.doctorId === doctor.id);
-      const template = mine.find((t) => t.id === content.rx?.templateId) ?? mine.find((t) => t.isDefault) ??
-        defaultTemplate(doctor);
+      const template = defaultTemplate(doctor, signature, db.letterheads?.[doctor.id]?.published);
       const sentAt = now();
       const snapshot = buildSnapshot({
         template, issuedAt: sentAt, languageCode: view(db, c).patientLanguage,
-        patient: { forName: prescriptionName(view(db, c)), consultationId: c.publicId ?? "" },
+        patient: {
+          forName: prescriptionName(view(db, c)), consultationId: c.publicId ?? "", age: view(db, c).patientInfo?.age, gender: view(db, c).patientInfo?.gender,
+          patientId: patientRef(c.patientId), consultationDate: c.createdAt,
+        },
         text: { prescription: content.prescription, advice: content.advice, followUp: content.followUp },
-        rx: content.rx ?? emptyRx(template.id),
+        rx: content.rx ?? emptyRx(),
       });
       c.versions.push({ ...content, version: c.versions.length + 1, sentAt, snapshot });
       delete c.draft;
       notify(db, "patient", c.patientId, "Prescription available", `${view(db, c).doctorName} sent your prescription.`,
         `/patient/consultations/${c.id}`);
-    }),
+    });
+  },
 
   closeConsultation: (id, type) =>
     mutate((db) => close(db, openForDoctor(db, id), type === "END" ? "CLOSED_DOCTOR" : "CLOSED_NO_ACTION")),
@@ -403,7 +485,6 @@ export const mockApi: Api = {
 
 /** Demo-only switches. Only the demo panel and the demo sign-in hint may import this. */
 export const demo = {
-  accounts: DEMO,
   get: () => ({ ...read().demo, service: read().doctors.find((d) => d.id === read().session.doctorId)?.service }),
   set(patch: Partial<MockDb["demo"]>) {
     Object.assign(read().demo, patch);
@@ -412,15 +493,6 @@ export const demo = {
   setService(service: Doctor["service"]) {
     const d = read().doctors.find((x) => x.id === read().session.doctorId);
     if (d) d.service = service;
-    persist();
-  },
-  expireTestWindows() {
-    read().consultations.filter((c) => !isClosed(c.status)).forEach((c) =>
-      c.tests.forEach((t) => {
-        if (!t.resultsAt) t.dueAt = new Date(Date.now() - 1000).toISOString();
-      }),
-    );
-    sweep(read());
     persist();
   },
   reset() {

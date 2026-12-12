@@ -11,6 +11,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   Consultation,
+  ConsultationStatus,
   DocumentCategory,
   DocumentSource,
   FileCategory,
@@ -22,6 +23,7 @@ import {
   StoredFileStatus,
   UserRole,
 } from '@prisma/client';
+import { plainToInstance } from 'class-transformer';
 import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { AuditAction, AuditService } from '../audit/audit.service';
@@ -29,6 +31,7 @@ import type { RequestContext } from '../auth/auth.types';
 import type { Env } from '../config/env';
 import { ConsultationLifecycleService, isClosed } from '../consultations/consultation-lifecycle.service';
 import { ConsultationWorkflowService } from '../consultations/consultation-workflow.service';
+import { LetterheadDto, type PrintedLetterhead } from '../doctors/letterhead.dto';
 import { evaluateDocumentAccess } from '../documents/document-access.policy';
 import { FileStorageService } from '../file-storage/file-storage.service';
 import { StorageObjectNotFoundError, StorageUnavailableError } from '../file-storage/storage-provider';
@@ -41,7 +44,7 @@ import {
   PrescriptionHeader,
   PrescriptionRenderer,
 } from './pdf/prescription-pdf';
-import type { PrescriptionContentDto } from './prescriptions.dto';
+import type { HistoryRange, PrescriptionContentDto } from './prescriptions.dto';
 
 const notFound = () => new NotFoundException({ code: 'PRESCRIPTION_NOT_FOUND', message: 'No prescription has been issued yet.' });
 const storageDown = () =>
@@ -59,6 +62,8 @@ export function normaliseContent(dto: PrescriptionContentDto): PrescriptionConte
       frequency: m.frequency,
       duration: m.duration,
       route: m.route ?? null,
+      // Only when given, so content without it hashes as it did before the field existed.
+      ...(m.timing && { timing: m.timing }),
       instructions: m.instructions ?? null,
     })),
     investigations: dto.investigations ?? [],
@@ -332,9 +337,86 @@ export class PrescriptionsService {
     }
   }
 
-  async pdfForDoctor(doctorId: string, consultationId: string, versionNo: number) {
+  /**
+   * Every issued version, newest or oldest first, for the doctor's own consultations that are still visible to them
+   * (open, or closed within the doctor's window: the same rule as the dashboard). Nothing here is regenerated: names
+   * and dates come from the rows written at issue time.
+   */
+  async historyForDoctor(
+    doctorId: string,
+    q: { q?: string; range: HistoryRange; from?: string; to?: string; sort: 'newest' | 'oldest'; page: number; pageSize: number },
+  ) {
+    const now = new Date();
+    let issuedAt: Prisma.DateTimeFilter | undefined;
+    if (q.range === '3m' || q.range === '6m') {
+      const since = new Date(now);
+      since.setMonth(since.getMonth() - (q.range === '3m' ? 3 : 6));
+      issuedAt = { gte: since };
+    } else if (q.range === 'custom') {
+      if (!q.from || !q.to || q.from > q.to) throw new BadRequestException({ code: 'INVALID_DATE_RANGE', message: 'Choose a start date that is not after the end date.' });
+      issuedAt = { gte: new Date(`${q.from}T00:00:00+05:30`), lt: new Date(new Date(`${q.to}T00:00:00+05:30`).getTime() + 86_400_000) };
+    }
+    const digits = (q.q ?? '').replace(/\D/g, '');
+    const search: Prisma.PrescriptionVersionWhereInput[] = q.q
+      ? [
+          {
+            prescription: {
+              consultation: {
+                OR: [
+                  { patient: { name: { contains: q.q, mode: 'insensitive' } } },
+                  { familyMember: { name: { contains: q.q, mode: 'insensitive' } } },
+                  ...(digits.length >= 3 ? [{ patient: { mobile: { contains: digits } } }] : []),
+                ],
+              },
+            },
+          },
+        ]
+      : [];
+    const where: Prisma.PrescriptionVersionWhereInput = {
+      ...(issuedAt && { issuedAt }),
+      AND: search,
+      prescription: {
+        doctorId,
+        consultation: {
+          status: { not: ConsultationStatus.NOT_ACTIVATED },
+          OR: [{ closedAt: null }, { closedAt: { gte: this.workflow.doctorVisibleSince(now) } }],
+        },
+      },
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.prescriptionVersion.findMany({
+        where,
+        orderBy: [{ issuedAt: q.sort === 'newest' ? 'desc' : 'asc' }, { id: 'asc' }],
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+        include: { prescription: { include: { consultation: { include: { patient: { select: { name: true, mobile: true } }, familyMember: true } } } } },
+      }),
+      this.prisma.prescriptionVersion.count({ where }),
+    ]);
+    return {
+      items: rows.map((v) => {
+        const c = v.prescription.consultation;
+        return {
+          consultationId: c.id,
+          publicId: c.publicId,
+          versionNo: v.versionNo,
+          patientName: c.familyMember?.name ?? c.patient.name ?? 'Patient',
+          patientMobile: c.patient.mobile,
+          issuedAt: v.issuedAt.toISOString(),
+          patientLanguage: v.patientLanguage,
+        };
+      }),
+      page: q.page,
+      pageSize: q.pageSize,
+      total,
+    };
+  }
+
+  async pdfForDoctor(doctorId: string, consultationId: string, versionNo: number, ctx?: RequestContext) {
     await this.workflow.ownedByDoctor(doctorId, consultationId); // includes the 7-day window after closure
-    return this.openVersionPdf(consultationId, versionNo);
+    const pdf = await this.openVersionPdf(consultationId, versionNo);
+    await this.auditView(UserRole.DOCTOR, doctorId, consultationId, versionNo, ctx);
+    return pdf;
   }
 
   // ============================================================================================ patient
@@ -357,12 +439,21 @@ export class PrescriptionsService {
     };
   }
 
-  async pdfForPatient(patientId: string, consultationId: string, versionNo: number) {
+  async pdfForPatient(patientId: string, consultationId: string, versionNo: number, ctx?: RequestContext) {
     const c = await this.workflow.ownedByPatient(patientId, consultationId);
     const latest = await this.prisma.prescriptionVersion.findFirst({ where: { prescription: { consultationId } }, orderBy: { versionNo: 'desc' }, select: { issuedAt: true } });
     this.assertPatientAccess(c, latest?.issuedAt ?? null);
     if (!latest) throw notFound();
-    return this.openVersionPdf(consultationId, versionNo);
+    const pdf = await this.openVersionPdf(consultationId, versionNo);
+    await this.auditView(UserRole.PATIENT, patientId, consultationId, versionNo, ctx);
+    return pdf;
+  }
+
+  private auditView(role: UserRole, actorId: string, consultationId: string, versionNo: number, ctx?: RequestContext) {
+    return this.audit.recordSafely({
+      action: AuditAction.DOCUMENT_VIEWED, actorRole: role, actorId, targetType: 'Consultation',
+      targetId: consultationId, metadata: { kind: 'PRESCRIPTION_PDF', versionNo }, ipAddress: ctx?.ipAddress,
+    });
   }
 
   // ============================================================================================ helpers
@@ -386,7 +477,7 @@ export class PrescriptionsService {
 
   private async buildHeader(
     c: Consultation,
-    doctor: { name: string; department: string; registrationNumber: string; registrationAuthority: string },
+    doctor: { name: string; department: string; registrationNumber: string; registrationAuthority: string; email: string; qualifications: string | null; clinicName: string | null; clinicAddress: string | null; clinicPhone: string | null; letterhead: Prisma.JsonValue },
     now: Date,
   ): Promise<PrescriptionHeader> {
     const full = await this.prisma.consultation.findUniqueOrThrow({
@@ -395,11 +486,17 @@ export class PrescriptionsService {
     });
     const fm = full.familyMember;
     return {
-      doctor: { name: doctor.name, department: doctor.department, registrationNumber: doctor.registrationNumber, registrationAuthority: doctor.registrationAuthority },
+      // Frozen into this version: later profile edits never change an issued prescription.
+      doctor: {
+        name: doctor.name, department: doctor.department, registrationNumber: doctor.registrationNumber, registrationAuthority: doctor.registrationAuthority,
+        qualifications: doctor.qualifications, clinicName: doctor.clinicName, clinicAddress: doctor.clinicAddress, clinicPhone: doctor.clinicPhone, email: doctor.email,
+      },
       patient: fm
-        ? { name: fm.name, age: ageFrom(fm.dateOfBirth, now), gender: fm.gender, relationship: fm.relationship }
-        : { name: full.patient.name ?? 'Patient', age: null, gender: null, relationship: null },
+        ? { id: patientRef(c.patientId), name: fm.name, age: ageFrom(fm.dateOfBirth, now), gender: fm.gender, relationship: fm.relationship }
+        : { id: patientRef(c.patientId), name: full.patient.name ?? 'Patient', age: null, gender: null, relationship: null },
       consultationPublicId: full.publicId ?? full.id,
+      consultationDate: c.createdAt.toISOString(),
+      letterhead: printed(doctor.letterhead),
     };
   }
 
@@ -439,6 +536,16 @@ export class PrescriptionsService {
       throw err;
     }
   }
+}
+
+/** Short, stable patient reference for the printed page (patients have no separate public number). */
+const patientRef = (patientId: string) => `PT-${patientId.slice(0, 8).toUpperCase()}`;
+
+/** The published letterhead without its default consultation text, which never belongs in a header. */
+function printed(json: Prisma.JsonValue): PrintedLetterhead | null {
+  if (!json) return null;
+  const { advice: _a, investigations: _i, followUp: _f, ...rest } = plainToInstance(LetterheadDto, json);
+  return rest;
 }
 
 function assertOpen(c: Consultation): void {

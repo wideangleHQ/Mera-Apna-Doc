@@ -34,3 +34,17 @@ Not specified in the available source documents: number of doctors, consultation
 - A measurable definition of "normal mobile connection" for `NFR-08`.
 
 </div>
+
+## Interface design and responsive rules
+
+Implemented in the web app; the values live in `client/src/app/globals.css`.
+
+| Element | Rule |
+|---|---|
+| Colours | Teal `#33A8B0` (primary actions, active navigation), burgundy `#6C2539` (secondary accent, unread counts), soft neutral canvas with white surfaces; matching dark theme. Status is always written out, never colour alone |
+| Type | Manrope. Inputs use 16 px text |
+| Surfaces | One `card` utility (20 px radius, hairline border, soft shadow); two shadow levels |
+| Controls | Shared `Button`, `Input`, `Select`, `Textarea`, `Badge`, `Alert` in `components/ui.tsx`; touch targets at least 44 px; visible focus |
+| Phones | Single column, 320 px upwards, no horizontal page scrolling; bottom bar respects the safe area and sticky action bars sit above it |
+| Navigation | Doctor and backend team: sidebar from 1024 px, bottom bar below. Patient: top navigation from 768 px, bottom bar below. Each role sees only its own destinations |
+| Motion | Short colour and shadow transitions only; off when reduced motion is requested |

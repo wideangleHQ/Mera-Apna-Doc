@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert, Button, Card, Input, PageHeader } from "@/components/ui";
-import { api, usingBackend } from "@/lib/api";
-import { demo } from "@/lib/api/mock";
+import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { isMobile } from "@/lib/rules";
 
@@ -39,11 +38,6 @@ export default function DoctorLogin() {
           <Link className="font-semibold text-accent hover:underline" href="/doctor/register">Register as a doctor</Link>
         </p>
       </Card>
-      {!usingBackend && (
-        <Alert title="Sample account">
-          Mobile {demo.accounts.doctorMobile}, password {demo.accounts.doctorPassword}
-        </Alert>
-      )}
     </>
   );
 }

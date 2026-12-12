@@ -92,7 +92,7 @@ const view = (a: AuditLog) => ({
  */
 @ApiTags('Backend: audit')
 @ApiBearerAuth()
-@Roles(UserRole.OWNER)
+@Roles(UserRole.ADMIN)
 @Controller('admin/audit-logs')
 export class AuditLogsController {
   constructor(

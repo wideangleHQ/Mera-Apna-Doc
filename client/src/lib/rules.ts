@@ -53,11 +53,6 @@ export const doctorCanAccess = (c: Pick<Consultation, "status" | "closedAt">, no
 /** RET-01: patient media access ends at closure. */
 export const patientCanSeeUploads = (s: ConsultationStatus) => !isClosed(s);
 
-export const testWindowExpired = (c: Pick<Consultation, "status" | "tests">, now = Date.now()) => {
-  const open = c.tests.filter((t) => !t.resultsAt);
-  return c.status === "AWAITING_RESULTS" && open.length > 0 && open.every((t) => Date.parse(t.dueAt) <= now);
-};
-
 /** UPL-01/04: judged per file. The approved format list is pending (OI-13); images and PDF are a placeholder. */
 /** Matches the backend upload policy: JPG, PNG, WebP or PDF, up to 10 MB (PATIENT_DOCUMENT_MAX_BYTES). */
 export const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -88,6 +83,29 @@ export const GENDER_LABEL: Record<Gender, string> = { FEMALE: "Female", MALE: "M
 export const normaliseMobile = (v: string) => v.replace(/[\s-]/g, "").replace(/^(\+91|0)(?=\d{10}$)/, "");
 export const isMobile = (v: string) => /^[6-9]\d{9}$/.test(normaliseMobile(v));
 export const doctorName = (name: string) => `Dr. ${name.replace(/^\s*(dr\.?\s+)+/i, "").trim()}`; // REG-01: exactly once
+/** Profile rule (also enforced by the server): clinic name and address, or date of birth and gender. */
+export const hasClinicOrPersonal = (p: { clinicName: string; clinicAddress: string; dateOfBirth: string; gender: string }) =>
+  !!(p.clinicName.trim() && p.clinicAddress.trim()) || !!(p.dateOfBirth && p.gender);
+export const CLINIC_OR_PERSONAL = "Give either clinic details (name and address) or personal details (date of birth and gender).";
+
+export const toDataUrl = (file: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("That image could not be read."));
+    reader.readAsDataURL(file);
+  });
+
 export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 export const date = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+export const dateTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** Mobile numbers are stored as 10 digits; shown the Indian way. */
+export const phone = (mobile: string) => `+91 ${mobile.replace(/\D/g, "").slice(-10)}`;
+
+/** Optional; blank is allowed. The server applies the same pattern. */
+export const upiProblem = (v: string) =>
+  !v.trim() || /^[a-z0-9._-]{2,256}@[a-z][a-z0-9]{1,63}$/i.test(v.trim()) ? undefined : "Enter a UPI ID like name@bank.";

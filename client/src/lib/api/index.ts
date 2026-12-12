@@ -1,11 +1,12 @@
 // The only data entry point the UI may import. With NEXT_PUBLIC_API_URL set (client/.env.local) the screens use the
 // backend over HTTP (./http.ts); without it they use the in-browser mock (./mock.ts).
 // Method names describe user actions. They are NOT backend routes or payload contracts.
+import { toDataUrl } from "../rules";
+import type { Letterhead } from "../rx/types";
 import type {
-  Audience, ConsultationView, Doctor, DoctorCard, FamilyMember, FileMeta, NewFamilyMember, Notice, Patient, PlanId,
+  Audience, CatalogTest, DoctorFileKind, SortOrder, ProfileUpdate, SubscriptionHistory, ConsultationView, HistoryPage, HistoryQuery, PatientHit, TestOrder, Doctor, DoctorCard, FamilyMember, FileMeta, NewFamilyMember, Notice, Patient, PlanId,
   PrescriptionContent, Session,
 } from "../types";
-import type { LetterheadTemplate } from "../rx/types";
 import { httpApi } from "./http";
 import { mockApi } from "./mock";
 
@@ -13,6 +14,8 @@ export interface BankDetails {
   holder: string;
   account: string;
   ifsc: string;
+  bankName?: string;
+  upiId?: string;
 }
 
 export interface DoctorRegistration {
@@ -35,20 +38,6 @@ export interface CaseSubmission {
   files: FileMeta[];
 }
 
-/** A personal link a doctor sends to one patient (name + mobile). Only that mobile number can sign in with it. */
-export interface Invitation {
-  id: string;
-  code: string;
-  patientName: string;
-  mobile: string;
-  link: string;
-  shareText: string;
-  whatsappShareUrl: string;
-  status: "ACTIVE" | "REVOKED";
-  firstUsedAt: string | null;
-  createdAt: string;
-}
-
 export interface Api {
   getSession(): Promise<Session>;
   signOut(role: "doctor" | "patient"): Promise<void>;
@@ -57,26 +46,31 @@ export interface Api {
   signInDoctor(mobile: string, password: string): Promise<void>;
   getDoctor(): Promise<Doctor>;
   listDoctorConsultations(): Promise<ConsultationView[]>;
+  /** Search the signed-in doctor's own patients by name or mobile number. */
+  searchDoctorPatients(q: string, sort?: SortOrder): Promise<PatientHit[]>;
   /** Optional: the backend takes bank details only at registration. */
-  saveBankDetails?(bank: BankDetails): Promise<void>;
+  /** An empty account number keeps the stored one. */
+  saveBankDetails(bank: BankDetails): Promise<void>;
+  /** `saved` is what the editor reopens; `published` is what new prescriptions use. */
+  getLetterhead(): Promise<{ saved: Letterhead | null; published: Letterhead | null }>;
+  saveLetterhead(letterhead: Letterhead, publish: boolean): Promise<void>;
   /** Profile photo / signature image. Optional: the mock stores the file name only. */
-  uploadDoctorFile?(kind: "photo" | "signature", file: File): Promise<void>;
+  uploadDoctorFile?(kind: DoctorFileKind, file: File): Promise<void>;
+  /** Optional: removes the photo, signature or certificate. */
+  removeDoctorFile?(kind: DoctorFileKind): Promise<void>;
+  /** A temporary local URL to show one of the doctor's own private files; the caller revokes it. */
+  fetchDoctorFile?(kind: DoctorFileKind): Promise<{ url: string; mimeType: string } | undefined>;
+  updateDoctorProfile(input: ProfileUpdate): Promise<void>;
+  getSubscriptionHistory(): Promise<SubscriptionHistory>;
   payDoctorDue(item: "ONBOARDING" | PlanId): Promise<void>;
-  setInvitationLanguages(codes: string[]): Promise<void>;
-  /** Personal patient invitations. Optional: only the backend has them; the mock uses the referral link alone. */
-  listInvitations?(): Promise<Invitation[]>;
-  createInvitation?(patientName: string, mobile: string): Promise<Invitation>;
-  revokeInvitation?(id: string): Promise<void>;
   /** One test per line. */
-  requestTests(consultationId: string, tests: string): Promise<void>;
+  requestTests(consultationId: string, order: TestOrder): Promise<void>;
+  searchTestCatalog(q: string): Promise<CatalogTest[]>;
+  /** Issued prescriptions of the signed-in doctor's own consultations. */
+  listPrescriptionHistory(query: HistoryQuery): Promise<HistoryPage>;
   /** Backend only: mark submitted results as reviewed, or cancel an open request. */
   reviewTestResults?(consultationId: string, testId: string): Promise<void>;
   cancelTestRequest?(consultationId: string, testId: string, reason: string): Promise<void>;
-  listTemplates(): Promise<LetterheadTemplate[]>;
-  /** Creates when `id` is empty. Returns the id. */
-  saveTemplate(template: LetterheadTemplate): Promise<string>;
-  setDefaultTemplate(id: string): Promise<void>;
-  deleteTemplate(id: string): Promise<void>;
   savePrescriptionDraft(consultationId: string, content: PrescriptionContent): Promise<void>;
   sendPrescription(consultationId: string, content: PrescriptionContent): Promise<void>;
   closeConsultation(consultationId: string, type: "END" | "NO_ACTION"): Promise<void>;
@@ -115,6 +109,9 @@ export interface Api {
   /** Backend staff (verifier / owner). Optional: the mock leaves staff screens open. */
   signInStaff?(email: string, password: string): Promise<void>;
   isStaffSignedIn?(): boolean;
+  signOutStaff?(): Promise<void>;
+  requestStaffReset?(email: string): Promise<void>;
+  confirmStaffReset?(token: string, password: string): Promise<void>;
   listNmcQueue(): Promise<Doctor[]>;
   recordNmcResult(doctorId: string, result: "VERIFIED" | "REJECTED", reason?: string): Promise<void>;
   listPaymentsUnderVerification(): Promise<ConsultationView[]>;
@@ -127,3 +124,12 @@ export interface Api {
 export const usingBackend = !!process.env.NEXT_PUBLIC_API_URL;
 
 export const api: Api = usingBackend ? httpApi : mockApi;
+
+/** The signature on file as an image for on-screen previews; a failed fetch only leaves it blank there. */
+export async function signatureDataUrl(doctor: { signatureName?: string }) {
+  const file = doctor.signatureName ? await api.fetchDoctorFile?.("signature").catch(() => undefined) : undefined;
+  if (!file) return undefined;
+  const data = await fetch(file.url).then((r) => r.blob()).then(toDataUrl);
+  URL.revokeObjectURL(file.url);
+  return data;
+}

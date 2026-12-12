@@ -142,17 +142,29 @@ export class ConsultationQueriesService {
     return { active, awaitingResults: awaiting, recentlyClosed: closed, needsReview };
   }
 
-  async doctorList(doctorId: string, opts: { state?: DoctorListState; page: number; pageSize: number }) {
-    const where = this.doctorWhere(doctorId, opts.state);
+  /** Name or mobile search inside the doctor's own visible consultations only (the doctorId filter is never optional). */
+  private searchWhere(q: string | undefined): Prisma.ConsultationWhereInput {
+    if (!q) return {};
+    const digits = q.replace(/\D/g, '');
+    const or: Prisma.ConsultationWhereInput[] = [
+      { patient: { name: { contains: q, mode: 'insensitive' } } },
+      { familyMember: { name: { contains: q, mode: 'insensitive' } } },
+    ];
+    if (digits.length >= 3) or.push({ patient: { mobile: { contains: digits } } });
+    return { OR: or };
+  }
+
+  async doctorList(doctorId: string, opts: { state?: DoctorListState; q?: string; sort?: 'newest' | 'oldest'; page: number; pageSize: number }) {
+    const where: Prisma.ConsultationWhereInput = { AND: [this.doctorWhere(doctorId, opts.state), this.searchWhere(opts.q)] };
     const [rows, total] = await Promise.all([
       this.prisma.consultation.findMany({
         where,
         include: {
-          patient: { select: { name: true } },
+          patient: { select: { name: true, mobile: true } },
           familyMember: true,
           testRequests: { select: { status: true } },
         },
-        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        orderBy: [{ createdAt: opts.sort === 'oldest' ? 'asc' : 'desc' }, { id: 'asc' }],
         skip: (opts.page - 1) * opts.pageSize,
         take: opts.pageSize,
       }),
@@ -164,6 +176,8 @@ export class ConsultationQueriesService {
         consultationId: c.publicId,
         status: c.status,
         person: personView(c),
+        // The doctor's own patient (the query is always scoped to them): the Phase 2 screens show the number.
+        patientMobile: c.patient.mobile,
         problemSummary: c.problem ? c.problem.slice(0, 140) : null,
         submitted: !!c.submittedAt,
         resultsToReview: c.testRequests.filter((t) => t.status === TestRequestStatus.RESULTS_SUBMITTED).length,

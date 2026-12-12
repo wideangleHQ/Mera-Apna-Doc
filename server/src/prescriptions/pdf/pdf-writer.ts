@@ -226,6 +226,8 @@ function loadPng(b: Buffer): PdfImage | null {
 export interface TextStyle {
   size?: number;
   bold?: boolean;
+  /** Times-Italic, used for the typed signature line. */
+  script?: boolean;
   gray?: number; // 0 = black, 1 = white
 }
 
@@ -257,7 +259,7 @@ export class PdfDocument {
     this.unsupportedChars += enc.unsupported;
     const target = page === undefined ? this.ops : this.pages[page];
     target.push(
-      `BT ${fmt(style.gray ?? 0)} g /${style.bold ? 'F2' : 'F1'} ${fmt(style.size ?? 10)} Tf ${fmt(x)} ${fmt(PAGE_H - y)} Td ${pdfString(enc.bytes)} Tj ET`,
+      `BT ${fmt(style.gray ?? 0)} g /${style.script ? 'F3' : style.bold ? 'F2' : 'F1'} ${fmt(style.size ?? 10)} Tf ${fmt(x)} ${fmt(PAGE_H - y)} Td ${pdfString(enc.bytes)} Tj ET`,
     );
   }
 
@@ -289,12 +291,13 @@ export class PdfDocument {
     const pagesId = add('');
     const font1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     const font2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const font3 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>');
     const imageIds = this.images.map((img) => {
       const smaskId = img.smask ? add(stream(img.smask.dict, img.smask.data)) : null;
       return add(stream(img.dict + (smaskId ? ` /SMask ${smaskId} 0 R` : ''), img.data));
     });
     const xobjects = imageIds.length ? `/XObject << ${imageIds.map((id, i) => `/Im${i} ${id} 0 R`).join(' ')} >>` : '';
-    const resources = `<< /Font << /F1 ${font1} 0 R /F2 ${font2} 0 R >> ${xobjects} >>`;
+    const resources = `<< /Font << /F1 ${font1} 0 R /F2 ${font2} 0 R /F3 ${font3} 0 R >> ${xobjects} >>`;
     const pageIds = this.pages.map((ops) => {
       const content = add(stream('/Filter /FlateDecode', deflateSync(Buffer.from(ops.join('\n'), 'latin1'))));
       return add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${fmt(PAGE_W)} ${fmt(PAGE_H)}] /Resources ${resources} /Contents ${content} 0 R >>`);

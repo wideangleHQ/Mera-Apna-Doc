@@ -8,6 +8,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -50,6 +51,20 @@ export class TestItemDto {
   @IsString()
   @MaxLength(500)
   notes?: string | null;
+
+  @ApiPropertyOptional({ description: 'Catalogue test this item was picked from. Omit for a custom test the doctor typed.' })
+  @IsOptional()
+  @IsUUID()
+  catalogItemId?: string;
+}
+
+export class TestCatalogQuery {
+  @ApiPropertyOptional({ maxLength: 60 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(60)
+  q?: string;
 }
 
 export class CreateTestRequestDto {
@@ -96,6 +111,19 @@ export class DoctorConsultationsQuery {
   @IsOptional()
   @IsIn(['open', 'active', 'awaiting_results', 'closed'])
   state?: DoctorListState;
+
+  @ApiPropertyOptional({ description: 'Search my consultations by patient name or mobile number (min 2 characters)', maxLength: 60 })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(2)
+  @MaxLength(60)
+  q?: string;
+
+  @ApiPropertyOptional({ enum: ['newest', 'oldest'], default: 'newest', description: 'By consultation creation date' })
+  @IsOptional()
+  @IsIn(['newest', 'oldest'])
+  sort: 'newest' | 'oldest' = 'newest';
 
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()

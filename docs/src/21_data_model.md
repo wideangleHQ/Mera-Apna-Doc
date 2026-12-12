@@ -65,9 +65,14 @@
 | email | Not specified | Not specified | — | Monthly ZIP recipient |
 | registration number | Not specified | **Yes** (`REG-02`) | — | Medical registration number |
 | state / authority | Not specified | **Yes** (`REG-02`) | — | Registration authority |
-| signature | Not specified | Not specified | — | |
-| photo | Not specified | Not specified | — | Shown in patient history (`PRO-04`) |
-| bank details | Not specified | No — reminders (`REG-04`) | — | Sub-fields not specified |
+| signature | File pointer | No | Private stored file (`DOCTOR_SIGNATURE`) | Uploaded image; printed on new prescriptions |
+| photo | File pointer | No | Private stored file (`DOCTOR_PHOTO`) | Shown in patient history (`PRO-04`) |
+| registration certificate | File pointer | No | Private stored file (`DOCTOR_REGISTRATION_CERTIFICATE`), unique per doctor | Image or PDF; visible to the doctor and, audited, the backend team |
+| date of birth, gender | Date, enum | No | — | Doctor-maintained profile (Phase 3) |
+| qualifications, clinic name, clinic address, clinic phone | Text | No | — | Doctor-maintained; copied into each new prescription's header. Clinic name and address, or date of birth and gender, must be present after a profile update |
+| additional language | Language code | No | — | Doctor's one extra language besides English (`doctors.additional_language`) |
+| letterhead draft, letterhead | JSON | No | — | Saved and published [letterhead](14_prescriptions_and_clinical_documents.md) (`doctors.letterhead_draft`, `doctors.letterhead`); the published one is copied into each issued version header |
+| bank details | Holder, encrypted account number, IFSC, bank name, UPI ID (`upi_id`, optional, plain text) | No — reminders (`REG-04`) | — | Editable in the profile; only the last four digits are ever returned |
 | password hash | Not specified | Implied | Salted hash `[R]` (`NFR-03`) | |
 | status | Not specified | Implied | Values not enumerated; see S1 §8.3 `TRIAL/ACTIVE/BUFFER/HARD_PAUSED/DELETED` | Account state |
 | trial and plan dates | Not specified | Implied | — | |
@@ -127,10 +132,20 @@ S1 says the unique ID is generated on verified success (`PAY-03`), but the payme
 | Field | Type | Required | Description |
 |---|---|---|---|
 | consultation ID | Not specified | Yes | References `CONSULTATION` |
-| requested tests | Not specified | Yes | Format not specified |
+| requested tests | `TEST_REQUEST_ITEM` list | Yes | Name, optional note, position, and an optional link to the catalogue (`TEST_CATALOG_ITEM`); no link means a custom test |
+| instructions | Text | No | Up to 1,000 characters |
 | requested date | Not specified | Yes | |
-| due date | Not specified | Yes | 7 days from a start point pending `OI-06` |
+| due date | Date | Yes | Stored but not enforced unless the optional timeout is on |
 | result files | Not specified | No | Patient uploads |
+
+### TEST_CATALOG_ITEM
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| name | Text | Yes | Unique ignoring case; seeded by migration `20261214090000_test_catalog` with common investigations |
+| active | Boolean | Yes | Inactive rows are not offered and are refused on submission |
+
+Each `TEST_REQUEST_ITEM` may point at one catalogue row; deleting catalogue rows is blocked while items reference them.
 
 ### PRESCRIPTION
 

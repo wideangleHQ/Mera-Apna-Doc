@@ -333,7 +333,7 @@ describe('Doctor photo & signature (e2e)', () => {
     beforeAll(async () => {
       const owner = await prisma.staffUser.create({
         data: {
-          role: 'OWNER',
+          role: 'ADMIN',
           name: 'Files Owner',
           email: `files-owner-${run}@test.local`,
           passwordHash: await new PasswordService().hash('Staff-Passw0rd-123'),
@@ -365,7 +365,7 @@ describe('Doctor photo & signature (e2e)', () => {
       });
       expect(views.map((v) => [v.action, v.actorRole])).toEqual([
         ['DOCTOR_PHOTO_VIEWED_BY_STAFF', 'VERIFIER'],
-        ['DOCTOR_SIGNATURE_VIEWED_BY_STAFF', 'OWNER'],
+        ['DOCTOR_SIGNATURE_VIEWED_BY_STAFF', 'ADMIN'],
       ]);
       expect(views[1].actorId).toBe(ownerId);
     });

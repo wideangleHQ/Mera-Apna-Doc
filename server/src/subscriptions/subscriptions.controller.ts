@@ -219,7 +219,7 @@ export class OwnerPaymentsQuery extends PageQuery {
  */
 @ApiTags('Backend: subscriptions')
 @ApiBearerAuth()
-@Roles(UserRole.OWNER)
+@Roles(UserRole.ADMIN)
 @Controller('admin/subscriptions')
 export class OwnerSubscriptionsController {
   constructor(private readonly reports: SubscriptionReportsService) {}

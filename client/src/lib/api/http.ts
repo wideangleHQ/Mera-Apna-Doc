@@ -1,16 +1,15 @@
 // HTTP implementation of `Api` over the MeraApnaDoc backend (server/, /api/v1).
 // Used when NEXT_PUBLIC_API_URL is set; otherwise the in-browser mock is used (see index.ts).
 // Where the backend and the screens disagree, this file says so next to the method (search "GAP").
+import type { Letterhead } from "../rx/types";
 import { date, doctorName, normaliseMobile } from "../rules";
 import { emptyRx, findLanguage, label } from "../rx/format";
 import { INSTRUCTION_MASTER, MEDICINE_MASTER } from "../rx/masters";
-import type { LetterheadTemplate } from "../rx/types";
-import { REQUIRED_FIELDS } from "../rx/template";
 import type {
-  Audience, CaseFile, ConsultationStatus, ConsultationView, Doctor, FamilyMember, Notice, Patient,
-  PaymentState, PlanId, PrescriptionContent, PrescriptionVersion, ServiceStatus, TestRequest,
+  Audience, CaseFile, ConsultationStatus, ConsultationView, Doctor, FamilyMember, HistoryItem, Notice, Patient, PatientHit,
+  PaymentState, PendingCharge, PlanId, PrescriptionContent, PrescriptionVersion, ServiceStatus, SubscriptionCard, TestRequest,
 } from "../types";
-import type { Api, Invitation } from "./index";
+import type { Api } from "./index";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
 
@@ -82,6 +81,7 @@ async function doRefresh(role: Role): Promise<boolean> {
   }).catch(() => undefined);
   if (!res?.ok) {
     clearAuth(role);
+    changed(); // screens that need this sign-in (the Backend Team gate) fall back to the sign-in page
     return false;
   }
   const t = (await res.json()) as { accessToken: string; refreshToken: string };
@@ -162,7 +162,19 @@ interface ApiDoctor {
   registrationNumber: string; registrationAuthority: string; nmcStatus: Doctor["nmc"]; nmcRejectionReason: string | null;
   trialEndsAt: string; bankDetailsProvided: boolean;
   photo: { uploadedAt: string } | null; signature: { uploadedAt: string } | null;
+  registrationCertificate: { uploadedAt: string } | null;
+  dateOfBirth: string | null; gender: Doctor["gender"] | null; qualifications: string | null;
+  clinicName: string | null; clinicAddress: string | null; clinicPhone: string | null; additionalLanguage: string | null;
+  bankDetails: { accountHolderName: string; accountNumberLast4: string; ifsc: string; bankName: string | null; upiId: string | null } | null;
 }
+interface ApiCharge {
+  feeType: "ONBOARDING" | "PLAN"; paymentReference: string; planName: string | null; durationMonths: number | null;
+  amountPaise: number; paidAt: string; periodStart: string | null; periodEnd: string | null; status: SubscriptionCard["status"];
+}
+interface ApiPendingCharge {
+  paymentReference: string; feeType: "ONBOARDING" | "PLAN"; planName: string | null; amountPaise: number; status: string; createdAt: string;
+}
+const FILE_PATH = { photo: "photo", signature: "signature", certificate: "registration-certificate" } as const;
 interface ApiSubscription {
   status: ServiceStatus;
   onboarding: { paid: boolean; dueAt: string | null };
@@ -175,13 +187,13 @@ interface ApiDocument {
 }
 interface ApiTestRequest {
   id: string; status: "REQUESTED" | "RESULTS_SUBMITTED" | "REVIEWED" | "CANCELLED"; instructions: string | null;
-  items: { name: string; notes: string | null }[]; dueAt: string; createdAt: string; submittedAt: string | null;
+  items: { name: string; notes: string | null; custom?: boolean }[]; dueAt: string; createdAt: string; submittedAt: string | null;
   documents?: ApiDocument[];
 }
 interface Submission { problem: string | null; symptoms: string | null; submittedAt: string | null }
 interface DoctorDetail {
   id: string; consultationId: string | null; status: ConsultationStatus; activatedAt: string | null;
-  person: { type: "SELF" | "FAMILY_MEMBER"; name: string | null; bookedBy: string | null };
+  person: { type: "SELF" | "FAMILY_MEMBER"; name: string | null; bookedBy: string | null; age?: number | null; gender?: string | null; relationship?: string | null };
   submission: Submission; testRequests: ApiTestRequest[]; documents: ApiDocument[];
   closure: { closedAt: string | null } | null;
 }
@@ -205,7 +217,7 @@ interface Checkout {
 }
 interface ApiContent {
   diagnosis: string | null; advice: string | null; followUp: string | null; investigations: string[];
-  medicines: { name: string; strength: string | null; dose: string | null; frequency: string; duration: string; route: string | null; instructions: string | null }[];
+  medicines: { name: string; strength: string | null; dose: string | null; frequency: string; duration: string; route: string | null; timing?: string | null; instructions: string | null }[];
 }
 interface ApiVersion { versionNo: number; issuedAt: string }
 
@@ -236,7 +248,8 @@ function filesAndTests(documents: ApiDocument[], requests: ApiTestRequest[]) {
     if (t.status === "CANCELLED") continue;
     const names = t.items.map((i) => (i.notes ? `${i.name} (${i.notes})` : i.name)).join("\n");
     tests.push({
-      id: t.id, status: t.status, tests: t.instructions ? `${names}\n${t.instructions}` : names,
+      id: t.id, status: t.status, tests: names, instructions: t.instructions ?? undefined,
+      items: t.items.map((i) => ({ name: i.name, notes: i.notes ?? undefined, custom: i.custom ?? true })),
       requestedAt: t.createdAt, dueAt: t.dueAt, resultsAt: t.submittedAt ?? undefined,
     });
   }
@@ -261,7 +274,8 @@ function toApiContent(c: PrescriptionContent) {
         frequency: unit(m.frequency) || "As directed",
         duration: m.duration ? `${m.duration} ${unit(m.durationUnit)}`.trim() : "As directed",
         route: unit(m.route) || null,
-        instructions: [unit(m.food), ...m.instructions.map(unit), m.remarks].filter(Boolean).join("; ") || null,
+        timing: unit(m.food) || null,
+        instructions: [...m.instructions.map(unit), m.remarks].filter(Boolean).join("; ") || null,
       };
     }),
     investigations: (rx?.investigations ?? "").split("\n").map((s) => s.trim()).filter(Boolean),
@@ -273,7 +287,7 @@ function toApiContent(c: PrescriptionContent) {
 function fromApiContent(c: ApiContent | null | undefined): PrescriptionContent {
   if (!c) return { prescription: "", advice: "", followUp: "" };
   const meds = c.medicines.map((m) =>
-    [m.name, m.strength, m.dose, m.frequency, m.duration, m.route, m.instructions].filter(Boolean).join(" · "));
+    [m.name, m.strength, m.dose, m.frequency, m.timing, m.duration, m.route, m.instructions].filter(Boolean).join(" · "));
   return {
     prescription: [c.diagnosis, ...meds, ...c.investigations.map((i) => `Test: ${i}`)].filter(Boolean).join("\n"),
     advice: c.advice ?? "",
@@ -320,23 +334,6 @@ const verifyBody = (r: RazorpaySuccess) => ({
   gatewayOrderId: r.razorpay_order_id, gatewayPaymentId: r.razorpay_payment_id, signature: r.razorpay_signature,
 });
 
-// ------------------------------------------------------------------------------------------------ letterheads
-// GAP: the backend has no letterhead-template routes yet, so templates stay in this browser, per doctor.
-
-const templateKey = (doctorId: string) => `meraapnadoc-templates-${doctorId}`;
-const readTemplates = (doctorId: string): LetterheadTemplate[] => {
-  try {
-    return JSON.parse(localStorage.getItem(templateKey(doctorId)) ?? "[]");
-  } catch {
-    return [];
-  }
-};
-function writeTemplates(doctorId: string, list: LetterheadTemplate[]) {
-  localStorage.setItem(templateKey(doctorId), JSON.stringify(list));
-  changed();
-}
-const doctorId = () => loadAuth("doctor")?.userId ?? (() => { throw new ApiError(SIGN_IN_AGAIN.doctor, 401); })();
-
 // ------------------------------------------------------------------------------------------------ helpers
 
 /** Which kind of link a code came from: a doctor's referral link (/r/…) or a personal invitation (/i/…). */
@@ -364,6 +361,7 @@ async function doctorView(id: string, me?: ApiDoctor, code = ""): Promise<Consul
     doctorName: me ? doctorName(me.name) : "", doctorCode: code,
     forName: self ? "Self" : d.person.name ?? "", patientLanguage: "en",
     patientName: (self ? d.person.name : d.person.bookedBy) ?? undefined,
+    patientInfo: { age: d.person.age, gender: d.person.gender, relationship: d.person.relationship },
   };
 }
 
@@ -374,13 +372,17 @@ async function patientView(id: string): Promise<ConsultationView> {
   ]);
   let payment: PaymentState | undefined = c.payment.status === "PAID" ? "SUCCESSFUL" : undefined;
   let versions: PrescriptionVersion[] = [];
+  let prescriptionExpired = false;
   if (c.status === "NOT_ACTIVATED") {
     const attempts = await get<ApiPayment[]>("patient", `/payments/consultations/${id}`);
     const last = [...attempts].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     if (last) payment = PAYMENT_STATE[last.status];
   } else {
     const rx = await get<{ latest: ApiVersion & { content: ApiContent }; versions: ApiVersion[] } | undefined>(
-      "patient", `/patients/me/consultations/${id}/prescription`, true);
+      "patient", `/patients/me/consultations/${id}/prescription`, true).catch((e) => {
+      if (e instanceof ApiError && e.code === "DOCUMENT_ACCESS_EXPIRED") { prescriptionExpired = true; return undefined; }
+      throw e;
+    });
     if (rx) {
       versions = rx.versions.slice().reverse().map((v) => ({
         ...(v.versionNo === rx.latest.versionNo ? fromApiContent(rx.latest.content) : fromApiContent(null)),
@@ -397,7 +399,7 @@ async function patientView(id: string): Promise<ConsultationView> {
     submittedAt: c.submission.submittedAt ?? undefined, files, tests, versions,
     doctorName: c.doctor.displayName, doctorCode: `${CONSULT_AGAIN}${c.id}`,
     forName: c.person.type === "SELF" ? "Self" : c.person.name ?? "",
-    patientLanguage: me.preferredLanguage.code, patientName: me.name ?? undefined,
+    patientLanguage: me.preferredLanguage.code, patientName: me.name ?? undefined, prescriptionExpired: prescriptionExpired || undefined,
   };
 }
 
@@ -442,7 +444,7 @@ export const httpApi: Api = {
       name: i.name, department: i.department, mobile: i.mobile, email: i.email,
       registrationNumber: i.registrationNumber, registrationAuthority: i.registrationAuthority,
       password: i.password, confirmPassword: i.password,
-      bankDetails: i.bank ? { accountHolderName: i.bank.holder, accountNumber: i.bank.account, ifsc: i.bank.ifsc } : undefined,
+      bankDetails: i.bank ? { accountHolderName: i.bank.holder, accountNumber: i.bank.account, ifsc: i.bank.ifsc, upiId: i.bank.upiId?.trim() || undefined } : undefined,
     }, (r: { doctor: { id: string } }) => r.doctor.id);
     // The account exists now; a failed image upload is reported, and can be retried from Account.
     const failed: string[] = [];
@@ -474,22 +476,101 @@ export const httpApi: Api = {
       planEndsAt: sub.plan.paidThrough ?? undefined, hasBank: d.bankDetailsProvided,
       photoName: d.photo ? `Added ${date(d.photo.uploadedAt)}` : undefined,
       signatureName: d.signature ? `Added ${date(d.signature.uploadedAt)}` : undefined,
+      certificateName: d.registrationCertificate ? `Added ${date(d.registrationCertificate.uploadedAt)}` : undefined,
+      dateOfBirth: d.dateOfBirth ?? undefined, gender: d.gender ?? undefined, qualifications: d.qualifications ?? undefined,
+      clinicName: d.clinicName ?? undefined, clinicAddress: d.clinicAddress ?? undefined, clinicPhone: d.clinicPhone ?? undefined,
+      additionalLanguage: d.additionalLanguage ?? undefined,
+      bank: d.bankDetails ? { holder: d.bankDetails.accountHolderName, last4: d.bankDetails.accountNumberLast4, ifsc: d.bankDetails.ifsc, bankName: d.bankDetails.bankName ?? "", upiId: d.bankDetails.upiId ?? "" } : undefined,
       code: ref.code, languages: ref.languages.map((l) => l.code),
     };
   },
 
   async listDoctorConsultations() {
-    const [me, page, ref] = await Promise.all([
+    const [me, first, ref] = await Promise.all([
       get<ApiDoctor>("doctor", "/auth/doctor/me"),
       get<Page<{ id: string }>>("doctor", "/doctors/me/consultations?pageSize=50"),
       get<ApiReferral | undefined>("doctor", "/doctors/me/referral", true),
     ]);
-    return Promise.all(page.items.map((c) => doctorView(c.id, me, ref?.code)));
+    // Every page, so that sorting and the tab counts cover all visible consultations, not only the first 50.
+    const items = [...first.items];
+    for (let n = 2; items.length < first.total; n++) {
+      const next = await get<Page<{ id: string }>>("doctor", `/doctors/me/consultations?pageSize=50&page=${n}`);
+      if (!next.items.length) break;
+      items.push(...next.items);
+    }
+    return Promise.all(items.map((c) => doctorView(c.id, me, ref?.code)));
+  },
+
+  async searchDoctorPatients(q, sort = "newest") {
+    const page = await get<Page<{
+      id: string; consultationId: string | null; status: ConsultationStatus; person: { name: string | null };
+      patientMobile: string; updatedAt: string; closedAt: string | null;
+    }>>("doctor", `/doctors/me/consultations?pageSize=10&sort=${sort}&q=${encodeURIComponent(q.trim())}`);
+    return page.items.map((i): PatientHit => ({
+      consultationId: i.id, publicId: i.consultationId ?? undefined, name: i.person.name ?? "Patient",
+      mobile: i.patientMobile, lastConsultedAt: i.closedAt ?? i.updatedAt, status: i.status,
+    }));
   },
 
   async uploadDoctorFile(kind, file) {
-    await upload("doctor", `/doctors/me/${kind}`, file, "PUT");
+    await upload("doctor", `/doctors/me/${FILE_PATH[kind]}`, file, "PUT");
     changed();
+  },
+
+  async removeDoctorFile(kind) {
+    await send("doctor", "DELETE", `/doctors/me/${FILE_PATH[kind]}`);
+  },
+
+  async fetchDoctorFile(kind) {
+    const auth = loadAuth("doctor");
+    if (!auth) throw new ApiError(SIGN_IN_AGAIN.doctor, 401);
+    const fetchIt = (token: string) => fetch(`${BASE}/doctors/me/${FILE_PATH[kind]}`, { headers: { Authorization: `Bearer ${token}` } });
+    let res = await fetchIt(auth.accessToken);
+    if (res.status === 401 && (await refresh("doctor"))) res = await fetchIt(loadAuth("doctor")!.accessToken);
+    if (res.status === 404) return undefined;
+    if (!res.ok) throw await errorFrom(res);
+    const blob = await res.blob();
+    return { url: URL.createObjectURL(blob), mimeType: blob.type };
+  },
+
+  async updateDoctorProfile(input) {
+    // Empty text clears an optional field; unchanged identity fields are never sent.
+    await send("doctor", "PATCH", "/doctors/me/profile", {
+      department: input.department.trim(), email: input.email.trim(),
+      dateOfBirth: input.dateOfBirth || null, gender: input.gender || null, qualifications: input.qualifications,
+      clinicName: input.clinicName, clinicAddress: input.clinicAddress, clinicPhone: input.clinicPhone,
+      additionalLanguage: input.additionalLanguage || null,
+    });
+  },
+
+  async getLetterhead() {
+    return await get<{ saved: Letterhead | null; published: Letterhead | null }>("doctor", "/doctors/me/profile/letterhead") ?? { saved: null, published: null };
+  },
+
+  async saveLetterhead(letterhead, publish) {
+    await send("doctor", "PUT", "/doctors/me/profile/letterhead", { letterhead, publish });
+  },
+
+  async saveBankDetails(bank) {
+    await send("doctor", "PUT", "/doctors/me/profile/bank-details", {
+      accountHolderName: bank.holder.trim(), accountNumber: bank.account.trim() || undefined,
+      ifsc: bank.ifsc.trim().toUpperCase(), bankName: bank.bankName?.trim() || undefined, upiId: bank.upiId?.trim() || undefined,
+    });
+  },
+
+  async getSubscriptionHistory() {
+    const h = await get<{ charges: ApiCharge[]; pending: ApiPendingCharge[] }>("doctor", "/doctors/me/subscription/history");
+    return {
+      cards: h.charges.map((c): SubscriptionCard => ({
+        reference: c.paymentReference, kind: c.feeType, name: c.feeType === "ONBOARDING" ? "Onboarding fee" : c.planName ?? "Plan",
+        durationMonths: c.durationMonths ?? undefined, amountPaise: c.amountPaise, paidAt: c.paidAt,
+        start: c.periodStart ?? undefined, end: c.periodEnd ?? undefined, status: c.status,
+      })),
+      pending: h.pending.map((p): PendingCharge => ({
+        reference: p.paymentReference, kind: p.feeType, name: p.feeType === "ONBOARDING" ? "Onboarding fee" : p.planName ?? "Plan",
+        amountPaise: p.amountPaise, status: p.status, createdAt: p.createdAt,
+      })),
+    };
   },
 
   async payDoctorDue(item) {
@@ -497,19 +578,6 @@ export const httpApi: Api = {
       item === "ONBOARDING" ? { kind: "ONBOARDING" } : { kind: "PLAN", planCode: PLAN_CODE[item] });
     const result = await razorpay(checkout);
     await send("doctor", "POST", `/doctors/me/subscription/payments/${checkout.paymentReference}/verify`, verifyBody(result));
-  },
-
-  async setInvitationLanguages(codes) {
-    await send("doctor", "PATCH", "/doctors/me/referral/languages", { languages: codes.filter((c) => c !== "en") });
-  },
-
-  listInvitations: () => get<Invitation[]>("doctor", "/doctors/me/invitations"),
-
-  createInvitation: (patientName, mobile) =>
-    send<Invitation>("doctor", "POST", "/doctors/me/invitations", { patientName: patientName.trim(), mobile }),
-
-  async revokeInvitation(id) {
-    await send("doctor", "DELETE", `/doctors/me/invitations/${id}`);
   },
 
   async reviewTestResults(id, testId) {
@@ -520,37 +588,18 @@ export const httpApi: Api = {
     await send("doctor", "POST", `/doctors/me/consultations/${id}/test-requests/${testId}/cancel`, { reason: reason.trim() || null });
   },
 
-  async requestTests(id, tests) {
-    const items = tests.split("\n").map((s) => s.trim()).filter(Boolean).map((name) => ({ name: name.slice(0, 200) }));
-    await send("doctor", "POST", `/doctors/me/consultations/${id}/test-requests`, { items });
+  async requestTests(id, order) {
+    const items = order.items.map((i) => ({ name: i.name.trim().slice(0, 200), catalogItemId: i.catalogItemId }));
+    await send("doctor", "POST", `/doctors/me/consultations/${id}/test-requests`, { items, instructions: order.instructions.trim() || null });
   },
 
-  async listTemplates() {
-    return readTemplates(doctorId());
-  },
-  async saveTemplate(template) {
-    const owner = doctorId();
-    if (REQUIRED_FIELDS.some((k) => !template[k].trim())) throw new Error("Fill in all the required professional details.");
-    const list = readTemplates(owner);
-    const existing = list.find((t) => t.id === template.id);
-    const id = existing?.id ?? crypto.randomUUID();
-    const next = existing
-      ? list.map((t) => (t.id === id ? { ...template, id, doctorId: owner, isDefault: t.isDefault } : t))
-      : [...list, { ...template, id, doctorId: owner, isDefault: list.length === 0 }];
-    writeTemplates(owner, next);
-    return id;
-  },
-  async setDefaultTemplate(id) {
-    const owner = doctorId();
-    writeTemplates(owner, readTemplates(owner).map((t) => ({ ...t, isDefault: t.id === id })));
-  },
-  async deleteTemplate(id) {
-    const owner = doctorId();
-    const list = readTemplates(owner);
-    const target = list.find((t) => t.id === id);
-    if (!target) throw new Error("Letterhead not found.");
-    if (target.isDefault) throw new Error("Choose another default letterhead before deleting this one.");
-    writeTemplates(owner, list.filter((t) => t.id !== id));
+  searchTestCatalog: (q) => get("doctor", `/doctors/me/consultations/test-catalog?q=${encodeURIComponent(q.trim())}`),
+
+  async listPrescriptionHistory(query) {
+    const p = new URLSearchParams({ range: query.range, sort: query.sort, page: String(query.page), pageSize: "20" });
+    if (query.q?.trim()) p.set("q", query.q.trim());
+    if (query.range === "custom") { p.set("from", query.from ?? ""); p.set("to", query.to ?? ""); }
+    return get<Page<HistoryItem>>("doctor", `/doctors/me/prescriptions?${p}`);
   },
 
   async savePrescriptionDraft(id, content) {
@@ -746,6 +795,17 @@ export const httpApi: Api = {
     await signIn("staff", "/auth/staff/login", { email, password }, (r: { staff: { id: string } }) => r.staff.id);
   },
   isStaffSignedIn: () => !!loadAuth("staff"),
+  async signOutStaff() {
+    await call("/auth/logout", { role: "staff", method: "POST" }).catch(() => undefined);
+    clearAuth("staff");
+    changed();
+  },
+  async requestStaffReset(email) {
+    await call("/auth/staff/password-reset/request", { method: "POST", body: { email } });
+  },
+  async confirmStaffReset(token, password) {
+    await call("/auth/staff/password-reset/confirm", { method: "POST", body: { token, password } });
+  },
 
   async listNmcQueue() {
     const page = await get<Page<ApiDoctor & { displayName: string }>>("staff", "/admin/doctors?status=PENDING&pageSize=100");

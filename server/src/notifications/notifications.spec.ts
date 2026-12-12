@@ -19,7 +19,7 @@ describe('notification catalogue', () => {
   it('routes each type only to its specified audience', () => {
     expect(notificationSpec('CONSULTATION_ACTIVATED')!.audience).toEqual([UserRole.DOCTOR]);
     expect(notificationSpec('PAYMENT_FAILED')!.audience).toEqual([UserRole.PATIENT]);
-    expect(notificationSpec('DOCTOR_REGISTERED')!.audience).toEqual([UserRole.OWNER]);
+    expect(notificationSpec('DOCTOR_REGISTERED')!.audience).toEqual([UserRole.ADMIN]);
     expect(notificationSpec('NOPE')).toBeUndefined();
     // Verifiers have no notification types today; patients never see billing or operations.
     expect(typesFor(UserRole.VERIFIER)).toEqual([]);

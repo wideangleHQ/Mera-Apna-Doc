@@ -28,9 +28,9 @@
 | `NOT-02` | NMC verification rejected | Verifier records rejection | Doctor | In-software/browser; post-deletion delivery pending | Give specific reason | `[C]/[P]` (`OI-05`) |
 | `NOT-03` | Consultation activated | Payment verified `SUCCESSFUL` | Doctor | In-software/browser | New paid consultation to attend | `[C]` |
 | `NOT-04` | Payment failed | Payment `FAILED` | Patient | In-software/browser | Prebuilt clarification message + retry | `[C]` |
-| `NOT-05` | Test requested | Doctor requests tests | Patient | In-software/browser | Upload results within 7 days | `[C]` |
+| `NOT-05` | Test requested | Doctor requests tests | Patient | In-software/browser | Upload the requested results | `[C]` |
 | `NOT-06` | Prescription available | Doctor sends prescription | Patient | In-software/browser | View/download | `[C]` |
-| `NOT-07` | Auto-closed | 7 days with no upload | Patient | In-app | Explain closure | `[C]` |
+| `NOT-07` | Auto-closed | Only if the optional timeout is enabled | Patient | In-app | Explain closure | `[P]` |
 | `NOT-08` | Bank details / onboarding fee / renewal reminders | Scheduler | Doctor | In-software/browser | Prompt action | `[C]` (schedule partly pending) |
 | `NOT-09` | Monthly ZIP | 2nd of month, active doctor | Doctor + Deepak Sir | **Email** | Monthly archive | `[C]` |
 | `NOT-10` | Missed notifications list | Next login | All users | In-software | Catch up on missed browser notifications | `[R]` |
@@ -53,6 +53,8 @@
 **Technical recommendation — requires review/approval (`TR-09`).** Browser notifications are lost if the user is offline or has denied permission. Persist every notification (`NOTIFICATION`: recipient, event, channel, sent/read time — S1 §7) and show an in-app list (`NOT-10` `[R]`). Without this, `NOT-03` (new paid consultation) can be missed by the doctor.
 
 </div>
+
+**Doctor pop-ups.** The doctor app shows unread notifications as dismissible cards (see [Doctor Dashboard](13_doctor_dashboard.md#notifications)). Dismissing a card is a display choice kept in the browser; delivery and read state are unaffected.
 
 ## Data entities
 

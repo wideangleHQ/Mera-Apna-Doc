@@ -235,7 +235,7 @@ export class PatientDocumentsService {
   }
 
   /** Stream the current (or a given) version. Patient library access does not expire (document-access.policy). */
-  async openFile(patientId: string, documentId: string, versionNo?: number) {
+  async openFile(patientId: string, documentId: string, versionNo?: number, ctx?: RequestContext) {
     const doc = await this.prisma.patientDocument.findFirst({
       where: { id: documentId, patientId, status: DocumentStatus.ACTIVE },
       include: { consultation: { select: { status: true, closedAt: true } } },
@@ -262,7 +262,12 @@ export class PatientDocumentsService {
       include: { storedFile: true },
     });
     if (!version) throw new NotFoundException({ code: 'DOCUMENT_VERSION_NOT_FOUND', message: 'That version does not exist.' });
-    return this.open(version.storedFile, `${doc.id.slice(0, 8)}-v${version.versionNo}`);
+    const opened = await this.open(version.storedFile, `${doc.id.slice(0, 8)}-v${version.versionNo}`);
+    await this.audit.recordSafely({
+      action: AuditAction.DOCUMENT_VIEWED, actorRole: UserRole.PATIENT, actorId: patientId, targetType: 'PatientDocument',
+      targetId: doc.id, metadata: { versionNo: version.versionNo }, ipAddress: ctx?.ipAddress,
+    });
+    return opened;
   }
 
   private get generatedAccessDays(): number {

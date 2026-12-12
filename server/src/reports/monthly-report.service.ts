@@ -507,7 +507,7 @@ export class MonthlyReportService implements MonthlyReportGenerator, OnModuleIni
 
   // ===================================================================================== notification & delivery
   private async notifyReady(tx: Parameters<Parameters<PrismaService['$transaction']>[0]>[0], rep: MonthlyReport, label: string) {
-    const owners = await tx.staffUser.findMany({ where: { role: 'OWNER', active: true }, select: { id: true } });
+    const owners = await tx.staffUser.findMany({ where: { role: 'ADMIN', active: true }, select: { id: true } });
     const doctorNote = await this.notifications.create(tx, [{ role: UserRole.DOCTOR, id: rep.doctorId }], {
       type: NotificationType.MONTHLY_ZIP_READY,
       title: `Your MeraApnaDoc Monthly Report – ${label}`,
@@ -516,7 +516,7 @@ export class MonthlyReportService implements MonthlyReportGenerator, OnModuleIni
       dedupeKey: `monthly-report:${rep.id}`,
     });
     const ownerNotes = owners.length
-      ? await this.notifications.create(tx, owners.map((o) => ({ role: UserRole.OWNER, id: o.id })), {
+      ? await this.notifications.create(tx, owners.map((o) => ({ role: UserRole.ADMIN, id: o.id })), {
           type: NotificationType.MONTHLY_ZIP_READY,
           title: `Monthly report ready – doctor ${doctorReference(rep.doctorId)} – ${label}`,
           body: `The ${label} archive for doctor ${doctorReference(rep.doctorId)} is ready (${rep.consultationCount} consultation(s)). Download it from the owner console.`,

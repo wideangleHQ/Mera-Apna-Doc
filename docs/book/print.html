@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-834f5e53.js";
+            window.path_to_searchindex_js = "searchindex-21d62404.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -1688,7 +1688,7 @@
 <h2 id="open-questions"><a class="header" href="#open-questions">Open questions</a></h2>
 <ul>
 <li>Verifier and owner authentication and provisioning — not specified.</li>
-<li>Whether the doctor sees the patient’s mobile number — not specified.</li>
+<li>Doctor sees the mobile number of their own patients in search and prescription history (Phase 2 design); no other doctor can reach it.</li>
 <li>Whether a doctor can upload files into a consultation — not specified (S2 §11.1: “Doctors create clinical documents”).</li>
 <li>Whether the verifier/owner may view consultation content — not specified; <code>NFR-02</code> suggests not.</li>
 </ul>
@@ -1903,6 +1903,29 @@
 <li><code>BR-16</code> — Missing bank details → reminders only.</li>
 <li>Email is not used for registration alerts (S1 §2.4). See conflict <code>CF-05</code>.</li>
 </ul>
+<h2 id="profile-after-registration"><a class="header" href="#profile-after-registration">Profile after registration</a></h2>
+<p><code>/doctor/account</code> (sidebar: <strong>Profile</strong>). The doctor sees and manages:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Group</th><th>Fields</th><th>Editable</th></tr>
+</thead>
+<tbody>
+<tr><td>Identity</td><td>Referral ID, registered mobile number, name, registration number, state / authority, NMC status</td><td><strong>No.</strong> They are tied to the NMC check and the sign-in. A wrong value goes to support; the API refuses them (<code>PATCH /doctors/me/profile</code> answers 400).</td></tr>
+<tr><td>Professional details</td><td>Department / specialization (required), medical qualifications</td><td>Yes, <code>PATCH /doctors/me/profile</code>.</td></tr>
+<tr><td>Clinic / practice details</td><td>Clinic or hospital name, clinic address, clinic phone</td><td>Yes, same call.</td></tr>
+<tr><td>Contact and personal details</td><td>Email (required), date of birth, gender</td><td>Yes, same call. Date of birth cannot be in the future.</td></tr>
+<tr><td>Language preference</td><td>English (always on) and at most one additional language</td><td>Yes, same call (<code>additionalLanguage</code>).</td></tr>
+<tr><td>Bank details</td><td>Account holder name, account number, IFSC, bank name, UPI ID (optional)</td><td>Yes, <code>PUT /doctors/me/profile/bank-details</code>.</td></tr>
+<tr><td>Files</td><td>Profile photo, signature, registration certificate</td><td>Upload, preview, replace and remove. Files go to the private store (S3) and are streamed back only to their owner (<code>GET/PUT/DELETE /doctors/me/photo</code>, <code>/signature</code>, <code>/registration-certificate</code>). No file has a public URL. Type is detected from the content; size limits come from the server settings (<code>DOCTOR_*_MAX_BYTES</code>). The certificate may be an image or a PDF. The backend team can view a doctor’s files read-only; every view is audited.</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Clinic or personal details.</strong> A profile update must leave at least one of these complete: clinic details (<strong>name and address</strong>) or personal details (<strong>date of birth and gender</strong>). Blank or space-only values do not count. The server refuses the whole update otherwise (400 <code>CLINIC_OR_PERSONAL_REQUIRED</code>) and nothing is saved. Email and mobile number do not count, since every account has them. This rule applies to profile updates, not to registration. <em>This reading of “clinic or personal practice details” is an implementation assumption, pending confirmation: the data model has no separate personal-practice fields.</em></p>
+<p><strong>Bank details.</strong> Stored encrypted. The screen and API show only the last four digits of the account number; leaving the number blank on an edit keeps the stored one. The audit entry records that bank details changed, never their values. The optional UPI ID (<code>name@bank</code>) is saved in lower case, can also be given at registration, and is shown in full to its owner only; leaving it blank on an edit removes it. Only its format is checked, not whether it exists.</p>
+<p><strong>Language preference.</strong> English cannot be switched off. The one additional language is stored on the doctor’s profile. No doctor screen is translated yet, so it has no visible effect beyond the profile; it does not change any patient’s saved language, prescription language or issued prescriptions.</p>
+<p>The profile shows its sections side by side on wide screens and in one column on phones, with Save and Cancel kept in view. Each update is audited with the <strong>names</strong> of the changed fields, never the values.</p>
+<p><strong>Effect on prescriptions.</strong> A prescription frozen after a profile change carries the new qualifications, clinic name, address, phone and email on its PDF header. Prescriptions already issued keep the header saved with them; editing the profile or replacing the signature never changes or regenerates them.</p>
 <h2 id="inputs"><a class="header" href="#inputs">Inputs</a></h2>
 <div class="table-wrapper">
 <table>
@@ -2129,6 +2152,8 @@
 </tbody>
 </table>
 </div>
+<h2 id="subscription-history"><a class="header" href="#subscription-history">Subscription history</a></h2>
+<p>The Subscription page ends with a <strong>Subscription history</strong> list, one card per paid charge: name, duration, amount, paid-on date, start, valid-until and payment reference. The server decides the status from the stored period, never the browser’s clock: <strong>Active</strong> (running now, shown first and highlighted), <strong>Starts later</strong>, <strong>Expired</strong>, and <strong>Paid</strong> for the one-time ₹2,000 onboarding fee, which is labelled “not a subscription” and never gets a period. Checkouts still waiting for the gateway show as <strong>Pending</strong> and count only once Razorpay confirms them. The doctor can search by plan or reference and filter by All, Active, Expired or Onboarding. Data comes from <code>GET /doctors/me/subscription/history</code> (<code>charges</code> with <code>status</code>, and <code>pending</code>); <code>GET /doctors/me/subscription/payments</code> still lists every payment attempt. The page only reads: it cannot activate, extend or alter anything, and past payment records are never edited. A cancelled state does not exist in the data, so none is shown.</p>
 <h2 id="error-handling-1"><a class="header" href="#error-handling-1">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
@@ -2205,7 +2230,7 @@
 
 <ol>
 <li>Doctor generates a referral link containing the doctor code (<code>REF-01</code>).</li>
-<li>Doctor shares it, usually with a prewritten WhatsApp message in English plus any extra languages the doctor selects (<code>REF-01</code>, <code>REF-06</code>).</li>
+<li>Doctor shares it from <strong>Referral link</strong> (<code>/doctor/referral</code>), which offers only the link, <strong>Copy link</strong> and <strong>Share on WhatsApp</strong> with a prewritten English message (<code>REF-01</code>).</li>
 <li>Patient opens the link.</li>
 <li>The doctor code is autofilled from the link and <strong>cannot be edited</strong> (<code>REF-02</code>).</li>
 <li>Patient enters their mobile number (<code>REF-03</code>).</li>
@@ -2244,6 +2269,11 @@
     BE--&gt;&gt;UI: Proceed to ₹101 payment
   end
 </pre>
+
+<p><strong>Implementation status (12 Dec 2026).</strong> The “invite a patient by name and mobile number” form and the invitation-language selector were removed from the doctor app. <code>REF-06</code> (extra invitation languages) therefore has no screen; the server still stores the setting. A patient’s own language choice and its lock are unchanged.</p>
+<div class="warning">
+<p><strong>Open blocker.</strong> The server currently signs a patient in only through a personal invitation (code and passcode). A general referral link cannot complete sign-in against it, so with the invitation form removed there is no way to onboard a new patient on the live backend until referral-link sign-in is built. How the patient proves ownership of the mobile number is still undecided (<code>REF-07</code>, <code>OI-10</code>).</p>
+</div>
 
 <h2 id="alternate-workflows-2"><a class="header" href="#alternate-workflows-2">Alternate workflows</a></h2>
 <div class="table-wrapper">
@@ -2608,13 +2638,13 @@
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="consultation-lifecycle"><a class="header" href="#consultation-lifecycle">Consultation Lifecycle</a></h1>
 <blockquote>
-<p><strong>Summary.</strong> A consultation is created when a patient starts one from a referral link, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses “No action needed – Close consult”, or it auto-closes 7 days after a test request with no upload. A paid consultation can never be rejected or cancelled. There is no closure confirmation.</p>
+<p><strong>Summary.</strong> A consultation is created when a patient starts one from a referral link, activates on verified payment, and then moves between review, test requests and prescription until it closes. It closes in exactly one of three ways: the doctor ends it, the doctor chooses “No action needed – Close consult”, or (only if the optional timeout is switched on) it auto-closes after a test request with no upload. By default a consultation waiting for test results stays open until the patient uploads them. A paid consultation can never be rejected or cancelled. There is no closure confirmation.</p>
 </blockquote>
 <p><strong>Requirements:</strong> <code>CON-01</code>–<code>CON-13</code>, <code>BR-02</code>, <code>BR-19</code>, <code>BR-20</code> · <strong>Sources:</strong> S1 §4.5 (pp. 8–9), S1 §8.2 (p. 15), S2 F03 (pp. 4–5) · <strong>Implementation not verified.</strong></p>
 <div class="callout conflict">
 <p>Two brief rules are superseded by S1/S2 (25 Nov 2026):</p>
 <ul>
-<li><strong><code>CF-02</code></strong> — brief: consultation waits <em>indefinitely</em> for test results. S1 <code>BR-19</code>: <strong>7-day</strong> window, then auto-close.</li>
+<li><strong><code>CF-02</code></strong> — resolved: a consultation waiting for test results stays open <strong>indefinitely</strong>; there is no automatic timeout. The server’s 7-day auto-close is off by default (<code>TEST_RESULTS_TIMEOUT_ENABLED=false</code>). It replaces S1 <code>BR-19</code>.</li>
 <li><strong><code>CF-03</code></strong> — brief: final closure-confirmation sequence pending. S1 <code>BR-20</code>: <strong>no confirmation step</strong>.</li>
 </ul>
 <p>The S1 rules are applied. Resolved 26 Nov 2026: project owner confirmed the SRS is current (<code>DL-35</code>). See <a href="#decision-log">Decision Log</a> <code>DL-02</code>→<code>DL-15</code>, <code>DL-03</code>→<code>DL-16</code>.</p>
@@ -2653,7 +2683,7 @@
 <tr><td><code>AWAITING_RESULTS</code></td><td>Tests requested; 7-day window running</td><td>Patient (upload), scheduler</td></tr>
 <tr><td><code>CLOSED_DOCTOR</code></td><td>Doctor ended it</td><td>—</td></tr>
 <tr><td><code>CLOSED_NO_ACTION</code></td><td>Doctor chose “No action needed – Close consult”</td><td>—</td></tr>
-<tr><td><code>CLOSED_AUTO</code></td><td>No upload within 7 days</td><td>—</td></tr>
+<tr><td><code>CLOSED_AUTO</code></td><td>Only when the optional timeout is enabled; off by default</td><td>—</td></tr>
 </tbody>
 </table>
 </div>
@@ -2739,7 +2769,7 @@
 <tbody>
 <tr><td>Doctor ends</td><td>“End Consultation”</td><td>None</td><td>Not specified</td><td><code>CLOSED_DOCTOR</code></td></tr>
 <tr><td>No action needed</td><td>“No action needed – Close consult”</td><td>None</td><td>Not specified</td><td><code>CLOSED_NO_ACTION</code></td></tr>
-<tr><td>Auto-close</td><td>7 days after test request, no upload</td><td>—</td><td>Yes, in-app (<code>NOT-07</code>)</td><td><code>CLOSED_AUTO</code></td></tr>
+<tr><td>Auto-close</td><td>Off by default; no timeout while awaiting results</td><td>—</td><td>—</td><td><code>CLOSED_AUTO</code> (only if enabled)</td></tr>
 </tbody>
 </table>
 </div>
@@ -2760,7 +2790,7 @@
 <h2 id="business-rules-6"><a class="header" href="#business-rules-6">Business rules</a></h2>
 <ul>
 <li><code>BR-02</code> — doctor must attend; no reject/cancel after payment.</li>
-<li><code>BR-19</code> — 7-day upload window; auto-close.</li>
+<li><code>BR-19</code> — superseded: no upload deadline by default.</li>
 <li><code>BR-20</code> — no closure confirmation; three closure paths.</li>
 <li>Each consultation has its own ID, record and status (S2 <code>BR-CON-003</code>).</li>
 </ul>
@@ -2791,7 +2821,7 @@
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="doctor-dashboard"><a class="header" href="#doctor-dashboard">Doctor Dashboard</a></h1>
 <blockquote>
-<p><strong>Summary.</strong> The dashboard is the doctor’s workspace. Paid consultations appear on it directly as active; the doctor works many at once, each with its own record. Closed consultations stay visible for 7 days. The doctor’s subscription state decides whether new consultations can arrive.</p>
+<p><strong>Summary.</strong> The dashboard is the doctor’s workspace. Paid consultations appear on it directly as active; the doctor works many at once, each with its own record. The dashboard shows three tabs: <strong>New / Action Required</strong>, <strong>Open / In Progress</strong> and <strong>History / Completed</strong> (closed, visible for 7 days). Each card shows patient, date and time, status, the pending action and a Review, Continue or View Details button. A search box finds the doctor’s own patients by name or mobile number (debounced; minimum 2 characters; at most 10 results; the number is shown) and opens a past consultation read-only. Searching only ever looks at the signed-in doctor’s own consultations. Closed consultations stay visible for 7 days. The doctor’s subscription state decides whether new consultations can arrive.</p>
 </blockquote>
 <p><strong>Requirements:</strong> <code>CON-03</code>, <code>CON-12</code>, <code>RET-02</code>, <code>SUB-05</code>, <code>SUB-06</code>, <code>REG-04</code>, <code>REG-10</code> · <strong>Sources:</strong> S2 F04 (p. 6), S1 §4.5 · <strong>Implementation not verified.</strong></p>
 <h2 id="module-purpose-6"><a class="header" href="#module-purpose-6">Module purpose</a></h2>
@@ -2841,7 +2871,7 @@
 </tbody>
 </table>
 </div>
-<p>Layout, sorting and filtering are not specified in the available source documents.</p>
+<p><strong>Sorting.</strong> A <strong>Sort</strong> selector above the three tabs offers <strong>Newest first</strong> (default) and <strong>Oldest first</strong>, by the date the consultation was created. The choice applies to every tab and to patient search results and is kept while moving between tabs. The server orders the whole list before splitting it into pages (<code>GET /doctors/me/consultations?sort=newest|oldest</code>), so the order holds across pages. Sorting changes no status or workflow.</p>
 <h2 id="alternate-workflows-5"><a class="header" href="#alternate-workflows-5">Alternate workflows</a></h2>
 <div class="table-wrapper">
 <table>
@@ -2864,6 +2894,7 @@
 <p>Reads consultations, subscription state, notifications. Writes clinical actions via the <a href="#consultation-lifecycle">consultation engine</a>.</p>
 <h2 id="notifications-6"><a class="header" href="#notifications-6">Notifications</a></h2>
 <p><code>NOT-03</code> new paid consultation · <code>NOT-08</code> reminders.</p>
+<p><strong>Pop-ups.</strong> Unread notifications (new paid consultation, payment events and other doctor notices) also appear as a small card, at most the two newest at a time, except on the Notifications page. Each has a close button reachable by keyboard. Closing hides that one card for the browser session; it does <strong>not</strong> mark the notification as read, and it stays in the Notifications list. Cards appear when the app loads or refreshes notifications; there is no live push.</p>
 <h2 id="error-handling-6"><a class="header" href="#error-handling-6">Error handling</a></h2>
 <div class="table-wrapper">
 <table>
@@ -2879,9 +2910,13 @@
 <h2 id="data-entities-6"><a class="header" href="#data-entities-6">Data entities</a></h2>
 <p><code>CONSULTATION</code>, <code>SUBSCRIPTION</code>, <code>NOTIFICATION</code>.</p>
 <h2 id="api-interactions-6"><a class="header" href="#api-interactions-6">API interactions</a></h2>
-<p><code>OP-18</code> list consultations · <code>OP-19</code> consultation detail · <code>OP-28</code> subscription status.</p>
+<p><code>OP-18</code> list consultations (also serves the dashboard search through <code>q</code>) · <code>OP-18a</code> prescription history · <code>OP-19</code> consultation detail · <code>OP-28</code> subscription status.</p>
 <h2 id="permissions-6"><a class="header" href="#permissions-6">Permissions</a></h2>
 <p>Own consultations only.</p>
+<h2 id="prescription-history"><a class="header" href="#prescription-history">Prescription history</a></h2>
+<p><code>/doctor/prescriptions</code> (sidebar: Prescriptions). Cards show patient name, mobile number, issue date and <strong>View Prescription</strong>. Search takes a phone number (or name), filters are All Time, Last 3 Months, Last 6 Months and a custom date range, and sorting is Newest First or Oldest First. Every issued version is listed. <strong>View Prescription</strong> opens <code>/doctor/prescriptions/{consultationId}/{version}</code>, which shows the stored version (its saved content and the PDF made at issue) and never rebuilds it from the current profile, letterhead, catalogue or translations. Only consultations still visible to the doctor appear (open, or closed within 7 days), so older prescriptions leave this list with the 7-day window.</p>
+<h2 id="navigation"><a class="header" href="#navigation">Navigation</a></h2>
+<p>Each destination appears once: <strong>Dashboard</strong>, <strong>Prescriptions</strong> (history), <strong>Referral link</strong>, <strong>Subscription</strong> (with its history), <strong>Notifications</strong> and <strong>Profile</strong> (identity, professional, clinic and personal details, language, files, bank details, <a href="#prescriptions-and-clinical-documents">prescription letterhead</a>, theme, sign out). From 1024 px they are in a collapsible sidebar. Below that, a fixed bottom bar holds <strong>Home</strong> (the dashboard with the consultation tabs), <strong>Prescriptions</strong>, <strong>Subscription</strong> and <strong>Profile</strong>, and the top menu holds <strong>Referral link</strong> and <strong>Notifications</strong>. Consultation pages sit under Dashboard. The active item is marked.</p>
 <h2 id="open-questions-7"><a class="header" href="#open-questions-7">Open questions</a></h2>
 <ul>
 <li>Does the dashboard show NMC verification status to the doctor? Not specified.</li>
@@ -2949,6 +2984,39 @@
 <li>Patient is notified in-software (<code>NOT-06</code>).</li>
 <li>Patient views, downloads or shares the PDF; cannot edit (<code>CON-10</code>).</li>
 </ol>
+<p><strong>Letterhead.</strong> There is one MeraApnaDoc prescription layout. Each doctor edits their own letterhead for it at <code>/doctor/account/letterhead</code> (<strong>Profile → Create / Edit Prescription Letterhead</strong>). There are no selectable templates.</p>
+<h3 id="editor"><a class="header" href="#editor">Editor</a></h3>
+<p>Three steps beside a live A4 portrait preview (below the editor on phones; <strong>Preview</strong> jumps to it). The preview uses a sample patient and medicine.</p>
+<ol>
+<li><strong>Your Details</strong>, in this order: Name, Specialization, Qualification, Position, Fellowship, Award, Registration Number, Email, Location, Contact Number 1, Contact Number 2, Signature Text. Qualification, Position, Fellowship and Award repeat (up to 10 each, 150 characters), with Add and Remove, and print in the order entered.</li>
+<li><strong>Standard Text</strong>: Advice, Investigations (one per line), Follow-up.</li>
+<li><strong>Preview</strong>: show or hide fields, doctor-details alignment, section spacing and dividers, logo position and size, signature placement, footer text. <strong>Name and registration number are always printed.</strong></li>
+</ol>
+<p><strong>Save</strong> keeps a working copy. <strong>Publish / Update</strong> makes it the letterhead for new prescriptions. <strong>Reset</strong> returns to the last saved copy. Leaving with unsaved changes asks first. A new letterhead starts from the <a href="#doctor-registration-and-nmc-verification">profile</a>; later profile edits do not change a saved letterhead. With nothing published, prescriptions print the profile details.</p>
+<p>The letterhead name and registration number are editable and can differ from the NMC-verified values, which stay unchanged on the profile. <em>Whether this should be restricted is pending confirmation.</em></p>
+<h3 id="standard-text"><a class="header" href="#standard-text">Standard text</a></h3>
+<p>A new prescription (no draft, nothing issued) starts with the published Advice, Investigations and Follow-up. The doctor changes them per patient. Changing the defaults never changes a saved or issued prescription, and editing a prescription never changes the defaults.</p>
+<h3 id="a4-placement"><a class="header" href="#a4-placement">A4 placement</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Order</th><th>Block</th><th>Content</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>Identity</td><td>Name (largest), specialization, qualifications, positions, fellowships, awards, registration number; logo at the side</td></tr>
+<tr><td>2</td><td>Contact</td><td>Email, location, contact numbers</td></tr>
+<tr><td>3</td><td>Patient</td><td>Patient name, age, sex, patient ID, consultation date, consultation ID. From the records; the letterhead cannot change them; missing values are left out</td></tr>
+<tr><td>4</td><td>Clinical impression</td><td>Always shown, with writing space</td></tr>
+<tr><td>5</td><td>Rx</td><td>Numbered medicines: name, strength, dosage, frequency, timing, route, duration, instructions</td></tr>
+<tr><td>6</td><td>Advice, Investigations, Follow-up</td><td>Consultation’s own text</td></tr>
+<tr><td>7</td><td>Signature</td><td>Signature image, signature text, name, first position, registration number; bottom right by default</td></tr>
+<tr><td>8</td><td>Footer</td><td>Optional doctor text, MeraApnaDoc branding, issue record, page number</td></tr>
+</tbody>
+</table>
+</div>
+<p>Patient ID is <code>PT-</code> plus the first eight characters of the patient’s internal identifier. Long prescriptions continue on further pages, each identifying doctor, patient and consultation.</p>
+<h3 id="snapshot-and-limits"><a class="header" href="#snapshot-and-limits">Snapshot and limits</a></h3>
+<p>The published letterhead is copied into the version’s header when it is issued, with the patient ID and consultation date. Issued versions and their PDFs never change. The server PDF is the authoritative copy: English, Latin characters only, signature text in Times Italic (the on-screen preview uses a device cursive font), footer text limited to two lines. Self-consultation age and sex are not collected, so they are omitted. Saves are audited without values; only the signed-in doctor can read or change their letterhead.</p>
 <h2 id="alternate-workflows-6"><a class="header" href="#alternate-workflows-6">Alternate workflows</a></h2>
 <div class="table-wrapper">
 <table>
@@ -2995,7 +3063,7 @@
 <p>Doctor: create/edit own. Patient: read, download, share (90 days). Doctor read after closure: 7 days.</p>
 <h2 id="open-questions-8"><a class="header" href="#open-questions-8">Open questions</a></h2>
 <ul>
-<li>PDF layout, mandatory fields (doctor name, registration number, signature), letterhead — not specified. The Telemedicine Practice Guidelines (<code>NFR-06</code>) may impose content; <strong>requires legal review</strong>.</li>
+<li>PDF layout, mandatory fields (doctor name, registration number, signature) — not specified (the app uses the layout above). The Telemedicine Practice Guidelines (<code>NFR-06</code>) may impose content; <strong>requires legal review</strong>.</li>
 <li>Does each edited version get re-sent and re-notified? Not specified.</li>
 <li>“Share” — native share sheet, link, or file? Not specified.</li>
 </ul>
@@ -3004,11 +3072,11 @@
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="test-requests-and-follow-ups"><a class="header" href="#test-requests-and-follow-ups">Test Requests and Follow-ups</a></h1>
 <blockquote>
-<p><strong>Summary.</strong> A doctor can request tests with or without a prescription. The patient is notified and has <strong>7 days</strong> to upload results. If results arrive, the doctor reviews them and may ask for more tests in the same consultation. If nothing arrives in 7 days, the consultation closes automatically and the patient is told in-app. When the 7 days start, and whether they restart for additional tests, is undecided.</p>
+<p><strong>Summary.</strong> A doctor can request tests with or without a prescription. The patient is notified and the consultation <strong>stays open until the patient uploads the results</strong>. There is no automatic timeout. If results arrive, the doctor reviews them and may ask for more tests in the same consultation.</p>
 </blockquote>
 <p><strong>Requirements:</strong> <code>CON-05</code>, <code>CON-06</code>, <code>CON-07</code>, <code>CON-13</code>, <code>BR-19</code>, <code>NOT-05</code>, <code>NOT-07</code> · <strong>Sources:</strong> S1 §4.5 (pp. 8–9), S2 F03 Part 1 (p. 4) · <strong>Implementation not verified.</strong></p>
 <div class="callout conflict">
-<p><strong><code>CF-02</code>.</strong> The brief says a test-requested consultation stays open <em>indefinitely</em>. S1 <code>BR-19</code>/<code>CON-07</code> and S2 F03 (25 Nov 2026) confirm a <strong>7-day</strong> window with auto-close. The 7-day rule is applied. Resolved 26 Nov 2026: project owner confirmed the SRS is current (<code>DL-35</code>).</p>
+<p><strong><code>CF-02</code>.</strong> Resolved by the Phase 1 brief (Dec 2026): a test-requested consultation stays open <em>indefinitely</em>. This replaces the 7-day window of S1 <code>BR-19</code>/<code>CON-07</code>. The server keeps the old auto-close behind <code>TEST_RESULTS_TIMEOUT_ENABLED</code> (default <code>false</code>).</p>
 </div>
 
 <h2 id="module-purpose-8"><a class="header" href="#module-purpose-8">Module purpose</a></h2>
@@ -3034,15 +3102,15 @@
 </pre>
 
 <ol>
-<li>Doctor requests tests, with or without a prescription (<code>CON-04</code>).</li>
+<li>Doctor opens <strong>New Test Order</strong> (<code>/doctor/consultations/{id}/tests</code>), picks tests from the investigation catalogue or types a custom test, adds clinical notes and submits (<code>CON-04</code>). The screen shows the patient’s name, age and gender. Catalogue tests and custom tests are marked differently; the same test cannot be added twice (checked on screen and on the server, ignoring case); an order holds 1 to 20 tests.</li>
 <li>Consultation enters <code>AWAITING_RESULTS</code>.</li>
 <li>Patient receives an in-software notification (<code>CON-05</code>, <code>NOT-05</code>).</li>
-<li>A 7-day upload window opens (start point pending).</li>
+<li>No upload deadline starts.</li>
 <li>Patient uploads results; each file passes upload validation.</li>
 <li>Doctor reviews the results (<code>CON-06</code>).</li>
 <li>More tests needed → doctor requests them in the <strong>same consultation and file</strong>; back to step 3.</li>
 <li>No more tests → doctor prepares the final prescription.</li>
-<li><strong>No upload within 7 days</strong> → consultation auto-closes (<code>CLOSED_AUTO</code>); patient notified in-app (<code>CON-07</code>, <code>NOT-07</code>).</li>
+<li><strong>No upload</strong> → the consultation stays open; nothing closes it automatically.</li>
 </ol>
 <h3 id="sequence-2"><a class="header" href="#sequence-2">Sequence</a></h3>
 <pre class="mermaid">sequenceDiagram
@@ -3073,16 +3141,15 @@
   end
 </pre>
 
-<h2 id="the-7-day-window"><a class="header" href="#the-7-day-window">The 7-day window</a></h2>
+<h2 id="no-upload-deadline"><a class="header" href="#no-upload-deadline">No upload deadline</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Question</th><th>Answer</th><th>Status</th></tr>
 </thead>
 <tbody>
-<tr><td>Duration</td><td>7 days</td><td><code>[C]</code> <code>BR-19</code></td></tr>
-<tr><td>Starts at</td><td>Not specified — test-request time? notification time?</td><td><strong>Pending</strong> <code>OI-06</code> / <code>CON-13</code></td></tr>
-<tr><td>Restarts on additional test request?</td><td>S2 diagram shows “restart: pending”</td><td><strong>Pending</strong> <code>OI-06</code> / <code>CON-13</code></td></tr>
+<tr><td>Duration</td><td>None: open until the patient uploads</td><td>Phase 1 decision</td></tr>
+<tr><td>Starts at / restarts</td><td>Not applicable</td><td><code>OI-06</code> / <code>CON-13</code> closed</td></tr>
 <tr><td>Partial upload stops the clock?</td><td>Not specified</td><td>—</td></tr>
 <tr><td>Timezone / day boundary</td><td>Not specified</td><td>—</td></tr>
 <tr><td>What happens at expiry</td><td>Auto-close + in-app notice</td><td><code>[C]</code></td></tr>
@@ -3093,11 +3160,13 @@
 <h2 id="business-rules-9"><a class="header" href="#business-rules-9">Business rules</a></h2>
 <ul>
 <li>Additional tests stay in the same consultation/file (<code>CON-06</code>).</li>
-<li>No separate closure confirmation for auto-close (<code>BR-20</code>).</li>
-<li>Auto-close is a closure: retention starts (see <a href="#document-retention-and-deletion">18</a>).</li>
+<li>Only the consulting doctor can order tests, and only while the consultation is open (another doctor gets 404).</li>
+<li>A test order never closes or completes a consultation; it moves <code>ACTIVE</code> to <code>AWAITING_RESULTS</code> and leaves it there.</li>
+<li>Catalogue tests take the catalogue’s name on the server; a custom name is stored as typed and marked custom.</li>
+<li>Optional auto-close (<code>TEST_RESULTS_TIMEOUT_ENABLED</code>, off by default) is a closure: retention starts (see <a href="#document-retention-and-deletion">18</a>).</li>
 </ul>
 <h2 id="inputs-7"><a class="header" href="#inputs-7">Inputs</a></h2>
-<p>Requested tests (free text or list — not specified); result files.</p>
+<p>Requested tests: a list of 1–20 items, each a catalogue test (<code>catalogItemId</code>) or a custom name (up to 200 characters, optional note), plus optional instructions (up to 1,000 characters); result files.</p>
 <h2 id="outputs-7"><a class="header" href="#outputs-7">Outputs</a></h2>
 <p><code>TEST_REQUEST</code> (consultation ID, requested tests, requested date, due date, result files); state changes; notifications.</p>
 <h2 id="notifications-8"><a class="header" href="#notifications-8">Notifications</a></h2>
@@ -3119,7 +3188,7 @@
 <h2 id="data-entities-8"><a class="header" href="#data-entities-8">Data entities</a></h2>
 <p><code>TEST_REQUEST</code>, <code>CONSULTATION</code>, <code>SUBMISSION_AND_FILES</code>, <code>NOTIFICATION</code>.</p>
 <h2 id="api-interactions-8"><a class="header" href="#api-interactions-8">API interactions</a></h2>
-<p><code>OP-20</code> request tests · <code>OP-16</code> upload results · <code>JOB-01</code> window expiry.</p>
+<p><code>OP-20</code> request tests (<code>POST /doctors/me/consultations/{id}/test-requests</code>) · <code>OP-20a</code> search the catalogue (<code>GET /doctors/me/consultations/test-catalog?q=</code>, at most 20 results) · <code>OP-16</code> upload results · <code>JOB-01</code> window expiry (off by default).</p>
 <h2 id="permissions-8"><a class="header" href="#permissions-8">Permissions</a></h2>
 <p>Doctor: request tests on own consultations. Patient: upload results to own consultations while <code>AWAITING_RESULTS</code>.</p>
 <h2 id="open-questions-9"><a class="header" href="#open-questions-9">Open questions</a></h2>
@@ -3633,9 +3702,9 @@
 <tr><td><code>NOT-02</code></td><td>NMC verification rejected</td><td>Verifier records rejection</td><td>Doctor</td><td>In-software/browser; post-deletion delivery pending</td><td>Give specific reason</td><td><code>[C]/[P]</code> (<code>OI-05</code>)</td></tr>
 <tr><td><code>NOT-03</code></td><td>Consultation activated</td><td>Payment verified <code>SUCCESSFUL</code></td><td>Doctor</td><td>In-software/browser</td><td>New paid consultation to attend</td><td><code>[C]</code></td></tr>
 <tr><td><code>NOT-04</code></td><td>Payment failed</td><td>Payment <code>FAILED</code></td><td>Patient</td><td>In-software/browser</td><td>Prebuilt clarification message + retry</td><td><code>[C]</code></td></tr>
-<tr><td><code>NOT-05</code></td><td>Test requested</td><td>Doctor requests tests</td><td>Patient</td><td>In-software/browser</td><td>Upload results within 7 days</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-05</code></td><td>Test requested</td><td>Doctor requests tests</td><td>Patient</td><td>In-software/browser</td><td>Upload the requested results</td><td><code>[C]</code></td></tr>
 <tr><td><code>NOT-06</code></td><td>Prescription available</td><td>Doctor sends prescription</td><td>Patient</td><td>In-software/browser</td><td>View/download</td><td><code>[C]</code></td></tr>
-<tr><td><code>NOT-07</code></td><td>Auto-closed</td><td>7 days with no upload</td><td>Patient</td><td>In-app</td><td>Explain closure</td><td><code>[C]</code></td></tr>
+<tr><td><code>NOT-07</code></td><td>Auto-closed</td><td>Only if the optional timeout is enabled</td><td>Patient</td><td>In-app</td><td>Explain closure</td><td><code>[P]</code></td></tr>
 <tr><td><code>NOT-08</code></td><td>Bank details / onboarding fee / renewal reminders</td><td>Scheduler</td><td>Doctor</td><td>In-software/browser</td><td>Prompt action</td><td><code>[C]</code> (schedule partly pending)</td></tr>
 <tr><td><code>NOT-09</code></td><td>Monthly ZIP</td><td>2nd of month, active doctor</td><td>Doctor + Deepak Sir</td><td><strong>Email</strong></td><td>Monthly archive</td><td><code>[C]</code></td></tr>
 <tr><td><code>NOT-10</code></td><td>Missed notifications list</td><td>Next login</td><td>All users</td><td>In-software</td><td>Catch up on missed browser notifications</td><td><code>[R]</code></td></tr>
@@ -3663,6 +3732,7 @@
 <p><strong>Technical recommendation — requires review/approval (<code>TR-09</code>).</strong> Browser notifications are lost if the user is offline or has denied permission. Persist every notification (<code>NOTIFICATION</code>: recipient, event, channel, sent/read time — S1 §7) and show an in-app list (<code>NOT-10</code> <code>[R]</code>). Without this, <code>NOT-03</code> (new paid consultation) can be missed by the doctor.</p>
 </div>
 
+<p><strong>Doctor pop-ups.</strong> The doctor app shows unread notifications as dismissible cards (see <a href="#notifications-6">Doctor Dashboard</a>). Dismissing a card is a display choice kept in the browser; delivery and read state are unaffected.</p>
 <h2 id="data-entities-13"><a class="header" href="#data-entities-13">Data entities</a></h2>
 <p><code>NOTIFICATION</code> (recipient, event, channel, sent time, read time).</p>
 <h2 id="api-interactions-13"><a class="header" href="#api-interactions-13">API interactions</a></h2>
@@ -4013,9 +4083,14 @@
 <tr><td>email</td><td>Not specified</td><td>Not specified</td><td>—</td><td>Monthly ZIP recipient</td></tr>
 <tr><td>registration number</td><td>Not specified</td><td><strong>Yes</strong> (<code>REG-02</code>)</td><td>—</td><td>Medical registration number</td></tr>
 <tr><td>state / authority</td><td>Not specified</td><td><strong>Yes</strong> (<code>REG-02</code>)</td><td>—</td><td>Registration authority</td></tr>
-<tr><td>signature</td><td>Not specified</td><td>Not specified</td><td>—</td><td></td></tr>
-<tr><td>photo</td><td>Not specified</td><td>Not specified</td><td>—</td><td>Shown in patient history (<code>PRO-04</code>)</td></tr>
-<tr><td>bank details</td><td>Not specified</td><td>No — reminders (<code>REG-04</code>)</td><td>—</td><td>Sub-fields not specified</td></tr>
+<tr><td>signature</td><td>File pointer</td><td>No</td><td>Private stored file (<code>DOCTOR_SIGNATURE</code>)</td><td>Uploaded image; printed on new prescriptions</td></tr>
+<tr><td>photo</td><td>File pointer</td><td>No</td><td>Private stored file (<code>DOCTOR_PHOTO</code>)</td><td>Shown in patient history (<code>PRO-04</code>)</td></tr>
+<tr><td>registration certificate</td><td>File pointer</td><td>No</td><td>Private stored file (<code>DOCTOR_REGISTRATION_CERTIFICATE</code>), unique per doctor</td><td>Image or PDF; visible to the doctor and, audited, the backend team</td></tr>
+<tr><td>date of birth, gender</td><td>Date, enum</td><td>No</td><td>—</td><td>Doctor-maintained profile (Phase 3)</td></tr>
+<tr><td>qualifications, clinic name, clinic address, clinic phone</td><td>Text</td><td>No</td><td>—</td><td>Doctor-maintained; copied into each new prescription’s header. Clinic name and address, or date of birth and gender, must be present after a profile update</td></tr>
+<tr><td>additional language</td><td>Language code</td><td>No</td><td>—</td><td>Doctor’s one extra language besides English (<code>doctors.additional_language</code>)</td></tr>
+<tr><td>letterhead draft, letterhead</td><td>JSON</td><td>No</td><td>—</td><td>Saved and published <a href="#prescriptions-and-clinical-documents">letterhead</a> (<code>doctors.letterhead_draft</code>, <code>doctors.letterhead</code>); the published one is copied into each issued version header</td></tr>
+<tr><td>bank details</td><td>Holder, encrypted account number, IFSC, bank name, UPI ID (<code>upi_id</code>, optional, plain text)</td><td>No — reminders (<code>REG-04</code>)</td><td>—</td><td>Editable in the profile; only the last four digits are ever returned</td></tr>
 <tr><td>password hash</td><td>Not specified</td><td>Implied</td><td>Salted hash <code>[R]</code> (<code>NFR-03</code>)</td><td></td></tr>
 <tr><td>status</td><td>Not specified</td><td>Implied</td><td>Values not enumerated; see S1 §8.3 <code>TRIAL/ACTIVE/BUFFER/HARD_PAUSED/DELETED</code></td><td>Account state</td></tr>
 <tr><td>trial and plan dates</td><td>Not specified</td><td>Implied</td><td>—</td><td></td></tr>
@@ -4097,13 +4172,27 @@
 </thead>
 <tbody>
 <tr><td>consultation ID</td><td>Not specified</td><td>Yes</td><td>References <code>CONSULTATION</code></td></tr>
-<tr><td>requested tests</td><td>Not specified</td><td>Yes</td><td>Format not specified</td></tr>
+<tr><td>requested tests</td><td><code>TEST_REQUEST_ITEM</code> list</td><td>Yes</td><td>Name, optional note, position, and an optional link to the catalogue (<code>TEST_CATALOG_ITEM</code>); no link means a custom test</td></tr>
+<tr><td>instructions</td><td>Text</td><td>No</td><td>Up to 1,000 characters</td></tr>
 <tr><td>requested date</td><td>Not specified</td><td>Yes</td><td></td></tr>
-<tr><td>due date</td><td>Not specified</td><td>Yes</td><td>7 days from a start point pending <code>OI-06</code></td></tr>
+<tr><td>due date</td><td>Date</td><td>Yes</td><td>Stored but not enforced unless the optional timeout is on</td></tr>
 <tr><td>result files</td><td>Not specified</td><td>No</td><td>Patient uploads</td></tr>
 </tbody>
 </table>
 </div>
+<h3 id="test_catalog_item"><a class="header" href="#test_catalog_item">TEST_CATALOG_ITEM</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td>name</td><td>Text</td><td>Yes</td><td>Unique ignoring case; seeded by migration <code>20261214090000_test_catalog</code> with common investigations</td></tr>
+<tr><td>active</td><td>Boolean</td><td>Yes</td><td>Inactive rows are not offered and are refused on submission</td></tr>
+</tbody>
+</table>
+</div>
+<p>Each <code>TEST_REQUEST_ITEM</code> may point at one catalogue row; deleting catalogue rows is blocked while items reference them.</p>
 <h3 id="prescription"><a class="header" href="#prescription">PRESCRIPTION</a></h3>
 <div class="table-wrapper">
 <table>
@@ -4285,7 +4374,10 @@
 <tr><td><code>OP-01</code></td><td>Register doctor</td><td>Public</td><td>Registration fields (see <a href="#inputs">07</a>)</td><td>Create doctor; prefix “Dr.”; start trial; usable immediately</td><td><code>NOT-01</code></td><td><code>DOCTOR</code>, <code>SUBSCRIPTION</code></td><td><code>REG-01</code>–<code>REG-06</code>, <code>SUB-01</code></td></tr>
 <tr><td><code>OP-02</code></td><td>Doctor login</td><td>Public</td><td>Mobile number, password</td><td>Session (mechanism TBD)</td><td>—</td><td><code>DOCTOR</code></td><td><code>REG-10</code></td></tr>
 <tr><td><code>OP-03</code></td><td>Doctor password reset</td><td>Public</td><td>Not specified</td><td>Not specified (<code>HOI-08</code>)</td><td>—</td><td><code>DOCTOR</code></td><td><code>REG-10</code></td></tr>
-<tr><td><code>OP-04</code></td><td>Update bank details</td><td>Doctor (own)</td><td>Bank details</td><td>Stop reminders</td><td>—</td><td><code>DOCTOR</code></td><td><code>REG-04</code></td></tr>
+<tr><td><code>OP-04a</code></td><td>View / update my profile</td><td>Doctor (own)</td><td>Department, email, date of birth, gender, qualifications, clinic name / address / phone, <code>additionalLanguage</code> (one code other than <code>en</code>, or null) (<code>GET</code> and <code>PATCH /doctors/me/profile</code>)</td><td>Clinic (name and address) or personal (date of birth and gender) details required, else 400 <code>CLINIC_OR_PERSONAL_REQUIRED</code>. Update only the fields sent; name, mobile, registration and referral code are refused; audit lists field names</td><td>—</td><td><code>DOCTOR</code>, <code>AUDIT_LOG</code></td><td>Phase 3</td></tr>
+<tr><td><code>OP-04b</code></td><td>Profile files</td><td>Doctor (own)</td><td>Photo, signature, registration certificate (<code>PUT/GET/DELETE /doctors/me/{photo,signature,registration-certificate}</code>)</td><td>Validate by content and size; store privately; replace removes the old file; streamed only to the owner</td><td>—</td><td><code>DOCTOR</code>, <code>STORED_FILE</code>, <code>AUDIT_LOG</code></td><td>Phase 3</td></tr>
+<tr><td><code>OP-04c</code></td><td>Read / save / publish letterhead</td><td>Doctor (own)</td><td><code>GET /doctors/me/profile/letterhead</code> returns <code>{ saved, published }</code>; <code>PUT</code> takes <code>{ letterhead, publish? }</code></td><td>Publish affects new prescriptions only; audited without values</td><td>400 on validation</td><td><code>DOCTOR</code></td><td>—</td></tr>
+<tr><td><code>OP-04</code></td><td>Update bank details</td><td>Doctor (own)</td><td><code>PUT /doctors/me/profile/bank-details</code>: holder name, account number (9–18 digits, optional when one is stored), IFSC, bank name, UPI ID (optional <code>name@bank</code>; blank removes it)</td><td>Stored encrypted; returns the profile with the last four digits only; stops reminders</td><td><code>ACCOUNT_NUMBER_REQUIRED</code></td><td><code>DOCTOR</code></td><td><code>REG-04</code></td></tr>
 <tr><td><code>OP-05</code></td><td>Record NMC result</td><td>Verifier</td><td>Doctor, result, reason (if rejected)</td><td>Verified: no change; Rejected: notify then delete account; audit</td><td><code>NOT-02</code></td><td><code>DOCTOR</code>, <code>AUDIT_LOG</code></td><td><code>REG-07</code>, <code>REG-08</code>, <code>OPS-01</code></td></tr>
 </tbody>
 </table>
@@ -4297,7 +4389,7 @@
 <tr><th>OP</th><th>Operation</th><th>Caller</th><th>Inputs</th><th>Effects</th><th>Notifies</th><th>Entities</th><th>Reqs</th></tr>
 </thead>
 <tbody>
-<tr><td><code>OP-06</code></td><td>Generate referral link</td><td>Doctor (own)</td><td>Extra invitation languages</td><td>Link with embedded doctor code; prewritten message</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-01</code>, <code>REF-06</code></td></tr>
+<tr><td><code>OP-06</code></td><td>Generate referral link</td><td>Doctor (own)</td><td>—</td><td>Link with embedded doctor code; prewritten English message</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-01</code>, <code>REF-06</code> (no screen for extra languages)</td></tr>
 <tr><td><code>OP-07</code></td><td>Resolve doctor code</td><td>Public</td><td>Code from link</td><td>Returns doctor display data (name, image only)</td><td>—</td><td><code>DOCTOR</code></td><td><code>REF-02</code>, <code>PRO-05</code></td></tr>
 <tr><td><code>OP-08</code></td><td>Identify patient by mobile</td><td>Public → patient</td><td>Mobile number, auth factor (pending)</td><td>Create or open profile</td><td>—</td><td><code>PATIENT</code></td><td><code>REF-03</code>, <code>REF-07</code>, <code>PRO-01</code></td></tr>
 <tr><td><code>OP-09</code></td><td>Check doctor availability</td><td>Patient</td><td>Doctor</td><td>Accepting yes/no</td><td>—</td><td><code>SUBSCRIPTION</code></td><td><code>REF-05</code>, <code>SUB-06</code></td></tr>
@@ -4329,9 +4421,11 @@
 <tr><td><code>OP-15</code></td><td>Submit problem and symptoms</td><td>Patient (own)</td><td>Problem, symptoms</td><td>Store submission</td><td>—</td><td><code>SUBMISSION_AND_FILES</code></td><td><code>CON-02</code></td></tr>
 <tr><td><code>OP-16</code></td><td>Upload file</td><td>Patient (own)</td><td>File</td><td>Per-file validation; accept/reject this file only</td><td>—</td><td><code>SUBMISSION_AND_FILES</code>, <code>TEST_REQUEST</code></td><td><code>UPL-01</code>–<code>UPL-04</code>, <code>CON-06</code></td></tr>
 <tr><td><code>OP-17</code></td><td>Confirm medical relevance</td><td>Patient (own)</td><td>Flagged file, yes/no</td><td>Accept or reject that file</td><td>—</td><td><code>SUBMISSION_AND_FILES</code></td><td><code>UPL-03</code></td></tr>
-<tr><td><code>OP-18</code></td><td>List doctor’s consultations</td><td>Doctor (own)</td><td>Filters (not specified)</td><td>Active + closed ≤ 7 days</td><td>—</td><td><code>CONSULTATION</code></td><td><code>CON-03</code>, <code>CON-12</code>, <code>RET-02</code></td></tr>
+<tr><td><code>OP-18</code></td><td>List doctor’s consultations</td><td>Doctor (own)</td><td><code>state</code>, <code>q</code> (patient name or mobile, min 2 chars), <code>sort</code> (<code>newest</code> default, <code>oldest</code>, by creation date), <code>page</code>, <code>pageSize</code> (max 50)</td><td>Active + closed ≤ 7 days</td><td>—</td><td><code>CONSULTATION</code></td><td><code>CON-03</code>, <code>CON-12</code>, <code>RET-02</code></td></tr>
 <tr><td><code>OP-19</code></td><td>Get consultation detail</td><td>Doctor / patient (own)</td><td>Consultation</td><td>Applies time rules: patient no media after closure; doctor 7 days</td><td>—</td><td>all consultation entities</td><td><code>CON-04</code>, <code>RET-01</code>, <code>RET-02</code></td></tr>
-<tr><td><code>OP-20</code></td><td>Request tests</td><td>Doctor (own)</td><td>Tests</td><td><code>AWAITING_RESULTS</code>; open 7-day window</td><td><code>NOT-05</code></td><td><code>TEST_REQUEST</code></td><td><code>CON-05</code>, <code>CON-06</code></td></tr>
+<tr><td><code>OP-20</code></td><td>Request tests</td><td>Doctor (own)</td><td>1–20 items (<code>catalogItemId</code> or custom <code>name</code>, optional <code>notes</code>), <code>instructions</code></td><td><code>AWAITING_RESULTS</code>; no deadline; duplicates (<code>DUPLICATE_TEST</code>) and unknown catalogue ids (<code>TEST_NOT_IN_CATALOG</code>) refused</td><td><code>NOT-05</code></td><td><code>TEST_REQUEST</code>, <code>TEST_CATALOG_ITEM</code></td><td><code>CON-05</code>, <code>CON-06</code></td></tr>
+<tr><td><code>OP-20a</code></td><td>Search test catalogue</td><td>Doctor</td><td><code>q</code></td><td>Up to 20 active tests, by name</td><td>—</td><td><code>TEST_CATALOG_ITEM</code></td><td><code>CON-04</code></td></tr>
+<tr><td><code>OP-18a</code></td><td>Prescription history</td><td>Doctor (own)</td><td><code>q</code> (mobile or name, min 2), <code>range</code> (<code>all</code>, <code>3m</code>, <code>6m</code>, <code>custom</code> with <code>from</code>/<code>to</code>), <code>sort</code> (<code>newest</code>, <code>oldest</code>), <code>page</code>, <code>pageSize</code> (max 50)</td><td>Issued versions of the doctor’s own consultations that are still visible to them; shows patient name, mobile and issue date; read-only</td><td>—</td><td><code>PRESCRIPTION</code></td><td><code>CON-10</code>, <code>RET-02</code></td></tr>
 <tr><td><code>OP-21</code></td><td>Save / edit prescription, advice, follow-up</td><td>Doctor (own)</td><td>English text, advice, follow-up</td><td>New version in same file</td><td>—</td><td><code>PRESCRIPTION</code></td><td><code>CON-08</code>, <code>LANG-02</code></td></tr>
 <tr><td><code>OP-22</code></td><td>Send prescription</td><td>Doctor (own)</td><td>Prescription</td><td>Produce patient-language version; PDFs</td><td><code>NOT-06</code></td><td><code>PRESCRIPTION</code></td><td><code>CON-09</code>, <code>LANG-03</code></td></tr>
 <tr><td><code>OP-23</code></td><td>Close consultation</td><td>Doctor (own)</td><td>Close type: end / no action</td><td>Closed; no confirmation; audit; retention starts</td><td>—</td><td><code>CONSULTATION</code>, <code>AUDIT_LOG</code></td><td><code>CON-11</code>, <code>BR-20</code></td></tr>
@@ -4362,6 +4456,7 @@
 <tbody>
 <tr><td><code>OP-28</code></td><td>Subscription status and plan selection</td><td>Doctor (own)</td><td>Show state; select 3/6/12-month plan</td><td><code>SUBSCRIPTION</code></td><td><code>SUB-03</code></td></tr>
 <tr><td><code>OP-29</code></td><td>Pay onboarding fee / plan</td><td>Doctor (own)</td><td>Doctor payment (gateway <code>OI-07</code>); failure + safe retry; restore service</td><td><code>PAYMENT</code>, <code>SUBSCRIPTION</code></td><td><code>SUB-02</code>–<code>SUB-04</code>, <code>SUB-07</code></td></tr>
+<tr><td><code>OP-29a</code></td><td>Subscription history</td><td>Doctor (own)</td><td><code>GET /doctors/me/subscription/history</code>: paid charges with a server-decided status (Active, Starts later, Expired, Paid) and open checkouts</td><td>Read-only</td><td><code>SUBSCRIPTION</code>, <code>PAYMENT</code></td></tr>
 <tr><td><code>OP-30</code></td><td>List / mark notifications read</td><td>Any user (own)</td><td>—</td><td><code>NOTIFICATION</code></td><td><code>NOT-*</code>, <code>NOT-10</code> <code>[R]</code></td></tr>
 <tr><td><code>OP-31</code></td><td>Ledger read</td><td>Owner</td><td>Read-only</td><td><code>LEDGER_ENTRY</code></td><td><code>OPS-03</code> <code>[R]</code></td></tr>
 <tr><td><code>OP-32</code></td><td>Write audit entry</td><td>System (internal)</td><td>Append</td><td><code>AUDIT_LOG</code></td><td><code>NFR-07</code>, <code>OPS-04</code></td></tr>
@@ -4746,6 +4841,24 @@
 </ul>
 </div>
 
+<h2 id="interface-design-and-responsive-rules"><a class="header" href="#interface-design-and-responsive-rules">Interface design and responsive rules</a></h2>
+<p>Implemented in the web app; the values live in <code>client/src/app/globals.css</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Element</th><th>Rule</th></tr>
+</thead>
+<tbody>
+<tr><td>Colours</td><td>Teal <code>#33A8B0</code> (primary actions, active navigation), burgundy <code>#6C2539</code> (secondary accent, unread counts), soft neutral canvas with white surfaces; matching dark theme. Status is always written out, never colour alone</td></tr>
+<tr><td>Type</td><td>Manrope. Inputs use 16 px text</td></tr>
+<tr><td>Surfaces</td><td>One <code>card</code> utility (20 px radius, hairline border, soft shadow); two shadow levels</td></tr>
+<tr><td>Controls</td><td>Shared <code>Button</code>, <code>Input</code>, <code>Select</code>, <code>Textarea</code>, <code>Badge</code>, <code>Alert</code> in <code>components/ui.tsx</code>; touch targets at least 44 px; visible focus</td></tr>
+<tr><td>Phones</td><td>Single column, 320 px upwards, no horizontal page scrolling; bottom bar respects the safe area and sticky action bars sit above it</td></tr>
+<tr><td>Navigation</td><td>Doctor and backend team: sidebar from 1024 px, bottom bar below. Patient: top navigation from 768 px, bottom bar below. Each role sees only its own destinations</td></tr>
+<tr><td>Motion</td><td>Short colour and shadow transitions only; off when reduced motion is requested</td></tr>
+</tbody>
+</table>
+</div>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="security-and-privacy"><a class="header" href="#security-and-privacy">Security and Privacy</a></h1>
 <blockquote>
@@ -6162,22 +6275,6 @@
         <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
         <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
 
-        <!-- Livereload script (if served using the cli tool) -->
-        <script>
-            const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const wsAddress = wsProtocol + "//" + location.host + "/" + "__livereload";
-            const socket = new WebSocket(wsAddress);
-            socket.onmessage = function (event) {
-                if (event.data === "reload") {
-                    socket.close();
-                    location.reload();
-                }
-            };
-
-            window.onbeforeunload = function() {
-                socket.close();
-            }
-        </script>
 
 
         <script>
@@ -6194,8 +6291,8 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="mermaid-35374ef1.min.js"></script>
-        <script src="mermaid-init-864f47f6.js"></script>
+        <script src="mermaid-eefea253.min.js"></script>
+        <script src="mermaid-init-53b67c53.js"></script>
 
         <script>
         window.addEventListener('load', function() {

@@ -81,6 +81,7 @@ export class ConsultationWorkflowService {
   private readonly documentPolicy: UploadPolicy | null;
   private readonly maxDocuments: number;
   private readonly resultsWindowDays: number;
+  private readonly timeoutEnabled: boolean;
   private readonly closedVisibilityDays: number;
   readonly accessWindows: AccessWindows;
 
@@ -101,6 +102,7 @@ export class ConsultationWorkflowService {
     }
     this.maxDocuments = config.get('PATIENT_DOCUMENTS_PER_CONSULTATION', { infer: true });
     this.resultsWindowDays = config.get('TEST_RESULTS_WINDOW_DAYS', { infer: true });
+    this.timeoutEnabled = config.get('TEST_RESULTS_TIMEOUT_ENABLED', { infer: true });
     this.closedVisibilityDays = config.get('DOCTOR_CLOSED_VISIBILITY_DAYS', { infer: true });
     this.accessWindows = {
       doctorAfterClosureDays: this.closedVisibilityDays,
@@ -206,7 +208,7 @@ export class ConsultationWorkflowService {
         if (testRequestId) {
           const tr = await tx.testRequest.findFirst({ where: { id: testRequestId, consultationId } });
           if (!tr) throw testRequestNotFound();
-          assertRequestOpenForResults(tr);
+          assertRequestOpenForResults(tr, this.timeoutEnabled);
         }
         const count = await tx.consultationDocument.count({ where: { consultationId } });
         if (count >= this.maxDocuments) {
@@ -310,7 +312,7 @@ export class ConsultationWorkflowService {
       assertInProgress(c);
       const tr = await tx.testRequest.findFirst({ where: { id: testRequestId, consultationId } });
       if (!tr) throw testRequestNotFound();
-      assertRequestOpenForResults(tr);
+      assertRequestOpenForResults(tr, this.timeoutEnabled);
       const files = await tx.consultationDocument.count({ where: { testRequestId: tr.id, ...DOCTOR_VISIBLE_DOCUMENT } });
       if (files === 0) {
         throw new ConflictException({
@@ -361,7 +363,7 @@ export class ConsultationWorkflowService {
   }
 
   /** Stream a document of the patient's own consultation. Not available after closure (RET-01). */
-  async openDocumentForPatient(patientId: string, consultationId: string, documentId: string): Promise<OpenedDocument> {
+  async openDocumentForPatient(patientId: string, consultationId: string, documentId: string, ctx?: RequestContext): Promise<OpenedDocument> {
     const c = await this.ownedByPatient(patientId, consultationId);
     const doc = await this.prisma.consultationDocument.findFirst({ where: { id: documentId, consultationId }, include: { storedFile: true } });
     const decision = evaluateDocumentAccess(doc?.kind === 'TEST_RESULT' ? 'TEST_RESULT' : 'CONSULTATION_UPLOAD', 'PATIENT', c, this.accessWindows);
@@ -369,21 +371,58 @@ export class ConsultationWorkflowService {
       throw new ConflictException({ code: 'CONSULTATION_CLOSED', message: 'Files are not available after a consultation is closed.' });
     }
     if (!doc) throw documentNotFound();
-    return this.openStored(doc.storedFile, doc.id);
+    const opened = await this.openStored(doc.storedFile, doc.id);
+    await this.audit.recordSafely({
+      action: AuditAction.DOCUMENT_VIEWED, actorRole: UserRole.PATIENT, actorId: patientId, targetType: 'Consultation',
+      targetId: consultationId, metadata: { documentId: doc.id }, ipAddress: ctx?.ipAddress,
+    });
+    return opened;
   }
 
   // =====================================================================================================
   // Doctor actions
   // =====================================================================================================
 
+  /**
+   * Catalogue picks take the catalogue's name (the client cannot rename a catalogue test); typed names are kept as
+   * entered and stay custom. The same test twice in one order is refused.
+   */
+  private async resolveTestItems(items: { name: string; notes?: string | null; catalogItemId?: string }[]) {
+    const ids = [...new Set(items.flatMap((i) => (i.catalogItemId ? [i.catalogItemId] : [])))];
+    const known = ids.length ? await this.prisma.testCatalogItem.findMany({ where: { id: { in: ids }, active: true } }) : [];
+    const resolved = items.map((i) => {
+      if (!i.catalogItemId) return { name: i.name, notes: i.notes ?? null, catalogItemId: null };
+      const hit = known.find((k) => k.id === i.catalogItemId);
+      if (!hit) throw new BadRequestException({ code: 'TEST_NOT_IN_CATALOG', message: 'One of the selected tests is not available.' });
+      return { name: hit.name, notes: i.notes ?? null, catalogItemId: hit.id };
+    });
+    const seen = new Set<string>();
+    for (const r of resolved) {
+      const key = r.name.trim().toLowerCase();
+      if (seen.has(key)) throw new BadRequestException({ code: 'DUPLICATE_TEST', message: `"${r.name}" is selected more than once.` });
+      seen.add(key);
+    }
+    return resolved;
+  }
+
+  async searchTestCatalog(q: string | undefined) {
+    const rows = await this.prisma.testCatalogItem.findMany({
+      where: { active: true, ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}) },
+      orderBy: { name: 'asc' },
+      take: 20,
+    });
+    return rows.map((r) => ({ id: r.id, name: r.name }));
+  }
+
   /** Request one or more tests (CON-04). ACTIVE → AWAITING_RESULTS; a further request while waiting keeps the status. */
   async requestTests(
     doctorId: string,
     consultationId: string,
-    input: { items: { name: string; notes?: string | null }[]; instructions?: string | null },
+    input: { items: { name: string; notes?: string | null; catalogItemId?: string }[]; instructions?: string | null },
     ctx: RequestContext,
   ) {
     await this.ownedByDoctor(doctorId, consultationId);
+    const items = await this.resolveTestItems(input.items);
     const outbox: Notification[] = [];
     const result = await this.prisma.$transaction(async (tx) => {
       let c = await this.lifecycle.lock(tx, consultationId);
@@ -395,7 +434,7 @@ export class ConsultationWorkflowService {
           doctorId,
           instructions: input.instructions ?? null,
           dueAt: new Date(now.getTime() + this.resultsWindowDays * DAY_MS),
-          items: { create: input.items.map((it, i) => ({ name: it.name, notes: it.notes ?? null, position: i + 1 })) },
+          items: { create: items.map((it, i) => ({ name: it.name, notes: it.notes, catalogItemId: it.catalogItemId, position: i + 1 })) },
         },
         include: { items: { orderBy: { position: 'asc' } } },
       });
@@ -424,7 +463,9 @@ export class ConsultationWorkflowService {
           type: NotificationType.TESTS_REQUESTED,
           dedupeKey: `tests-requested:${tr.id}`,
           title: 'Your doctor has requested tests',
-          body: `Please upload the results for consultation ${c.publicId} by ${tr.dueAt.toISOString().slice(0, 10)}.`,
+          body: this.timeoutEnabled
+            ? `Please upload the results for consultation ${c.publicId} by ${tr.dueAt.toISOString().slice(0, 10)}.`
+            : `Please upload the results for consultation ${c.publicId}.`,
           data: { consultationId: c.id, publicId: c.publicId, testRequestId: tr.id, dueAt: tr.dueAt.toISOString() },
         })),
       );
@@ -592,6 +633,7 @@ export class ConsultationWorkflowService {
    * patient submitting at the last moment and the sweep cannot both win. Returns the ids closed.
    */
   async autoCloseExpired(now = new Date(), limit = 200): Promise<string[]> {
+    if (!this.timeoutEnabled) return []; // a consultation awaiting results stays open until the patient uploads them
     const candidates = await this.prisma.consultation.findMany({
       where: {
         status: ConsultationStatus.AWAITING_RESULTS,
@@ -751,9 +793,9 @@ function requestNotOpen() {
   return new ConflictException({ code: 'TEST_REQUEST_NOT_OPEN', message: 'This test request is no longer open.' });
 }
 
-function assertRequestOpenForResults(tr: { status: TestRequestStatus; dueAt: Date }): void {
+function assertRequestOpenForResults(tr: { status: TestRequestStatus; dueAt: Date }, timeoutEnabled: boolean): void {
   if (tr.status !== TestRequestStatus.REQUESTED) throw requestNotOpen();
-  if (tr.dueAt.getTime() <= Date.now()) {
+  if (timeoutEnabled && tr.dueAt.getTime() <= Date.now()) {
     throw new ConflictException({ code: 'RESULTS_WINDOW_EXPIRED', message: 'The time to submit results for this request has passed.' });
   }
 }
@@ -805,14 +847,14 @@ export function testRequestView(t: {
   cancelledAt: Date | null;
   cancelReason: string | null;
   createdAt: Date;
-  items: { name: string; notes: string | null; position: number }[];
+  items: { name: string; notes: string | null; position: number; catalogItemId?: string | null }[];
   documents: Parameters<typeof documentView>[0][];
 }) {
   return {
     id: t.id,
     status: t.status,
     instructions: t.instructions,
-    items: t.items.map((i) => ({ position: i.position, name: i.name, notes: i.notes })),
+    items: t.items.map((i) => ({ position: i.position, name: i.name, notes: i.notes, custom: !i.catalogItemId })),
     dueAt: t.dueAt.toISOString(),
     createdAt: t.createdAt.toISOString(),
     submittedAt: t.submittedAt?.toISOString() ?? null,

@@ -174,7 +174,7 @@ export class NotificationsService {
   /** Email address on file. Patients have none (mobile-only accounts). */
   private async addressOf(db: PrismaTx | PrismaService, r: Recipient): Promise<string | null> {
     if (r.role === UserRole.DOCTOR) return (await db.doctor.findUnique({ where: { id: r.id }, select: { email: true } }))?.email ?? null;
-    if (r.role === UserRole.OWNER || r.role === UserRole.VERIFIER) {
+    if (r.role === UserRole.ADMIN) {
       return (await db.staffUser.findUnique({ where: { id: r.id }, select: { email: true } }))?.email ?? null;
     }
     return null;
@@ -212,8 +212,8 @@ export class NotificationsService {
   /** Every active platform owner (Deepak Rohella) — recipients of NOT-01. */
   async owners(tx?: PrismaTx): Promise<Recipient[]> {
     const db = tx ?? this.prisma;
-    const owners = await db.staffUser.findMany({ where: { role: 'OWNER', active: true }, select: { id: true } });
-    return owners.map((o) => ({ role: UserRole.OWNER, id: o.id }));
+    const owners = await db.staffUser.findMany({ where: { role: 'ADMIN', active: true }, select: { id: true } });
+    return owners.map((o) => ({ role: UserRole.ADMIN, id: o.id }));
   }
 
   streamFor(recipient: Recipient): Observable<Notification> {

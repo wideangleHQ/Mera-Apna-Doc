@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-834f5e53.js";
+            window.path_to_searchindex_js = "searchindex-21d62404.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -292,6 +292,29 @@
 <li><code>BR-16</code> — Missing bank details → reminders only.</li>
 <li>Email is not used for registration alerts (S1 §2.4). See conflict <code>CF-05</code>.</li>
 </ul>
+<h2 id="profile-after-registration"><a class="header" href="#profile-after-registration">Profile after registration</a></h2>
+<p><code>/doctor/account</code> (sidebar: <strong>Profile</strong>). The doctor sees and manages:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Group</th><th>Fields</th><th>Editable</th></tr>
+</thead>
+<tbody>
+<tr><td>Identity</td><td>Referral ID, registered mobile number, name, registration number, state / authority, NMC status</td><td><strong>No.</strong> They are tied to the NMC check and the sign-in. A wrong value goes to support; the API refuses them (<code>PATCH /doctors/me/profile</code> answers 400).</td></tr>
+<tr><td>Professional details</td><td>Department / specialization (required), medical qualifications</td><td>Yes, <code>PATCH /doctors/me/profile</code>.</td></tr>
+<tr><td>Clinic / practice details</td><td>Clinic or hospital name, clinic address, clinic phone</td><td>Yes, same call.</td></tr>
+<tr><td>Contact and personal details</td><td>Email (required), date of birth, gender</td><td>Yes, same call. Date of birth cannot be in the future.</td></tr>
+<tr><td>Language preference</td><td>English (always on) and at most one additional language</td><td>Yes, same call (<code>additionalLanguage</code>).</td></tr>
+<tr><td>Bank details</td><td>Account holder name, account number, IFSC, bank name, UPI ID (optional)</td><td>Yes, <code>PUT /doctors/me/profile/bank-details</code>.</td></tr>
+<tr><td>Files</td><td>Profile photo, signature, registration certificate</td><td>Upload, preview, replace and remove. Files go to the private store (S3) and are streamed back only to their owner (<code>GET/PUT/DELETE /doctors/me/photo</code>, <code>/signature</code>, <code>/registration-certificate</code>). No file has a public URL. Type is detected from the content; size limits come from the server settings (<code>DOCTOR_*_MAX_BYTES</code>). The certificate may be an image or a PDF. The backend team can view a doctor’s files read-only; every view is audited.</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Clinic or personal details.</strong> A profile update must leave at least one of these complete: clinic details (<strong>name and address</strong>) or personal details (<strong>date of birth and gender</strong>). Blank or space-only values do not count. The server refuses the whole update otherwise (400 <code>CLINIC_OR_PERSONAL_REQUIRED</code>) and nothing is saved. Email and mobile number do not count, since every account has them. This rule applies to profile updates, not to registration. <em>This reading of “clinic or personal practice details” is an implementation assumption, pending confirmation: the data model has no separate personal-practice fields.</em></p>
+<p><strong>Bank details.</strong> Stored encrypted. The screen and API show only the last four digits of the account number; leaving the number blank on an edit keeps the stored one. The audit entry records that bank details changed, never their values. The optional UPI ID (<code>name@bank</code>) is saved in lower case, can also be given at registration, and is shown in full to its owner only; leaving it blank on an edit removes it. Only its format is checked, not whether it exists.</p>
+<p><strong>Language preference.</strong> English cannot be switched off. The one additional language is stored on the doctor’s profile. No doctor screen is translated yet, so it has no visible effect beyond the profile; it does not change any patient’s saved language, prescription language or issued prescriptions.</p>
+<p>The profile shows its sections side by side on wide screens and in one column on phones, with Save and Cancel kept in view. Each update is audited with the <strong>names</strong> of the changed fields, never the values.</p>
+<p><strong>Effect on prescriptions.</strong> A prescription frozen after a profile change carries the new qualifications, clinic name, address, phone and email on its PDF header. Prescriptions already issued keep the header saved with them; editing the profile or replacing the signature never changes or regenerates them.</p>
 <h2 id="inputs"><a class="header" href="#inputs">Inputs</a></h2>
 <div class="table-wrapper">
 <table>
@@ -409,22 +432,6 @@
         <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
         <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
 
-        <!-- Livereload script (if served using the cli tool) -->
-        <script>
-            const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const wsAddress = wsProtocol + "//" + location.host + "/" + "__livereload";
-            const socket = new WebSocket(wsAddress);
-            socket.onmessage = function (event) {
-                if (event.data === "reload") {
-                    socket.close();
-                    location.reload();
-                }
-            };
-
-            window.onbeforeunload = function() {
-                socket.close();
-            }
-        </script>
 
 
         <script>
@@ -441,8 +448,8 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="mermaid-35374ef1.min.js"></script>
-        <script src="mermaid-init-864f47f6.js"></script>
+        <script src="mermaid-eefea253.min.js"></script>
+        <script src="mermaid-init-53b67c53.js"></script>
 
 
 

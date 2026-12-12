@@ -5,6 +5,8 @@ import type { Env } from '../config/env';
 import { ABSOLUTE_MAX_UPLOAD_BYTES } from '../file-storage/file-types';
 import { AdminDoctorFilesController, DoctorFilesController } from './doctor-files.controller';
 import { DoctorFilesService } from './doctor-files.service';
+import { DoctorProfileController } from './doctor-profile.controller';
+import { DoctorProfileService } from './doctor-profile.service';
 
 @Module({
   imports: [
@@ -13,7 +15,7 @@ import { DoctorFilesService } from './doctor-files.service';
     MulterModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => {
-        const configured = [config.get('DOCTOR_PHOTO_MAX_BYTES', { infer: true }), config.get('DOCTOR_SIGNATURE_MAX_BYTES', { infer: true })]
+        const configured = [config.get('DOCTOR_PHOTO_MAX_BYTES', { infer: true }), config.get('DOCTOR_SIGNATURE_MAX_BYTES', { infer: true }), config.get('DOCTOR_CERTIFICATE_MAX_BYTES', { infer: true })]
           .filter((n): n is number => typeof n === 'number');
         return {
           limits: {
@@ -27,8 +29,8 @@ import { DoctorFilesService } from './doctor-files.service';
       },
     }),
   ],
-  controllers: [DoctorFilesController, AdminDoctorFilesController],
-  providers: [DoctorFilesService],
+  controllers: [DoctorFilesController, AdminDoctorFilesController, DoctorProfileController],
+  providers: [DoctorFilesService, DoctorProfileService],
   exports: [DoctorFilesService],
 })
 export class DoctorFilesModule {}

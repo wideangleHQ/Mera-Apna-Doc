@@ -1,7 +1,6 @@
 // Fictional demo data, dated relative to today so the time-based rules stay visible.
+import type { Letterhead } from "../rx/types";
 import { DAY } from "../rules";
-import { defaultTemplate } from "../rx/template";
-import type { LetterheadTemplate } from "../rx/types";
 import type { Consultation, Doctor, FamilyMember, Notice, Patient, PaymentState, Session } from "../types";
 
 export const DEMO = {
@@ -12,6 +11,8 @@ export const DEMO = {
 };
 
 export interface MockDb {
+  /** Absent in demo data saved before letterheads existed. */
+  letterheads?: Record<string, { saved: Letterhead | null; published: Letterhead | null }>;
   session: Session;
   doctors: Doctor[];
   passwords: Record<string, string>;
@@ -19,7 +20,6 @@ export interface MockDb {
   family: FamilyMember[];
   consultations: Consultation[];
   notices: Notice[];
-  templates: LetterheadTemplate[];
   demo: { payment: PaymentState; offline: boolean };
 }
 
@@ -35,7 +35,7 @@ export function seed(): MockDb {
         id: "d1", name: "Asha Verma", department: "General Medicine", mobile: DEMO.doctorMobile, email: "asha@example.com",
         registrationNumber: "DEMO-10234", registrationAuthority: "Demo State Medical Council", nmc: "VERIFIED",
         service: "TRIAL", trialEndsAt: at(12), onboardingPaid: false, hasBank: false, code: DEMO.doctorCode,
-        languages: ["en", "hi"],
+        languages: ["en", "hi"], qualifications: "Demo qualification", clinicName: "Demo Clinic", clinicAddress: "Demo address",
       },
       {
         id: "d2", name: "Imran Sheikh", department: "Dermatology", mobile: "9000000002", email: "imran@example.com",
@@ -44,14 +44,6 @@ export function seed(): MockDb {
       },
     ],
     patients: [{ id: "p1", mobile: DEMO.patientMobile, name: "Demo Patient", language: "or" }],
-    templates: [{
-      ...defaultTemplate({
-        id: "d1", name: "Asha Verma", department: "General Medicine", registrationNumber: "DEMO-10234",
-        registrationAuthority: "Demo State Medical Council",
-      }),
-      id: "tpl-demo", isDefault: true, name: "Demo clinic", qualifications: "Demo qualification", clinicName: "Demo Clinic",
-      address: "Demo address", footerText: "Demonstration data only",
-    }],
     family: [{ id: "f1", patientId: "p1", name: "Meena Kumar", relationship: "PARENT", dateOfBirth: "1964-03-02", gender: "FEMALE" }],
     consultations: [
       {
@@ -80,11 +72,11 @@ export function seed(): MockDb {
       },
       {
         id: "n2", audience: "patient", recipientId: "p1", title: "Tests requested",
-        body: "Upload the results within 7 days.", href: "/patient/consultations/c2", at: at(-2), read: false,
+        body: "Please upload the requested results.", href: "/patient/consultations/c2", at: at(-2), read: false,
       },
       {
         id: "n3", audience: "owner", recipientId: "owner", title: "New doctor registered",
-        body: "Dr. Imran Sheikh registered and awaits NMC verification.", href: "/staff", at: at(-2), read: false,
+        body: "Dr. Imran Sheikh registered and awaits NMC verification.", href: "/backend-team", at: at(-2), read: false,
       },
     ],
     demo: { payment: "SUCCESSFUL", offline: false },

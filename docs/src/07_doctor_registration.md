@@ -62,6 +62,30 @@ None. Anyone can open the doctor registration form. (Whether the registration pa
 - `BR-16` — Missing bank details → reminders only.
 - Email is not used for registration alerts (S1 §2.4). See conflict `CF-05`.
 
+## Profile after registration
+
+`/doctor/account` (sidebar: **Profile**). The doctor sees and manages:
+
+| Group | Fields | Editable |
+|---|---|---|
+| Identity | Referral ID, registered mobile number, name, registration number, state / authority, NMC status | **No.** They are tied to the NMC check and the sign-in. A wrong value goes to support; the API refuses them (`PATCH /doctors/me/profile` answers 400). |
+| Professional details | Department / specialization (required), medical qualifications | Yes, `PATCH /doctors/me/profile`. |
+| Clinic / practice details | Clinic or hospital name, clinic address, clinic phone | Yes, same call. |
+| Contact and personal details | Email (required), date of birth, gender | Yes, same call. Date of birth cannot be in the future. |
+| Language preference | English (always on) and at most one additional language | Yes, same call (`additionalLanguage`). |
+| Bank details | Account holder name, account number, IFSC, bank name, UPI ID (optional) | Yes, `PUT /doctors/me/profile/bank-details`. |
+| Files | Profile photo, signature, registration certificate | Upload, preview, replace and remove. Files go to the private store (S3) and are streamed back only to their owner (`GET/PUT/DELETE /doctors/me/photo`, `/signature`, `/registration-certificate`). No file has a public URL. Type is detected from the content; size limits come from the server settings (`DOCTOR_*_MAX_BYTES`). The certificate may be an image or a PDF. The backend team can view a doctor's files read-only; every view is audited. |
+
+**Clinic or personal details.** A profile update must leave at least one of these complete: clinic details (**name and address**) or personal details (**date of birth and gender**). Blank or space-only values do not count. The server refuses the whole update otherwise (400 `CLINIC_OR_PERSONAL_REQUIRED`) and nothing is saved. Email and mobile number do not count, since every account has them. This rule applies to profile updates, not to registration. *This reading of "clinic or personal practice details" is an implementation assumption, pending confirmation: the data model has no separate personal-practice fields.*
+
+**Bank details.** Stored encrypted. The screen and API show only the last four digits of the account number; leaving the number blank on an edit keeps the stored one. The audit entry records that bank details changed, never their values. The optional UPI ID (`name@bank`) is saved in lower case, can also be given at registration, and is shown in full to its owner only; leaving it blank on an edit removes it. Only its format is checked, not whether it exists.
+
+**Language preference.** English cannot be switched off. The one additional language is stored on the doctor's profile. No doctor screen is translated yet, so it has no visible effect beyond the profile; it does not change any patient's saved language, prescription language or issued prescriptions.
+
+The profile shows its sections side by side on wide screens and in one column on phones, with Save and Cancel kept in view. Each update is audited with the **names** of the changed fields, never the values.
+
+**Effect on prescriptions.** A prescription frozen after a profile change carries the new qualifications, clinic name, address, phone and email on its PDF header. Prescriptions already issued keep the header saved with them; editing the profile or replacing the signature never changes or regenerates them.
+
 ## Inputs
 
 | Field | Mandatory | Notes |

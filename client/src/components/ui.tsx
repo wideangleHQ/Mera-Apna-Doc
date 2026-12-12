@@ -4,9 +4,9 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 
 const buttonBase =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[background-color,border-color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-[background-color,border-color,box-shadow,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0";
 const variants = {
-  primary: "border-teal bg-teal text-on-teal hover:border-teal-hover hover:bg-teal-hover",
+  primary: "border-teal bg-teal text-on-teal shadow-card hover:border-teal-hover hover:bg-teal-hover hover:shadow-pop disabled:shadow-none",
   secondary: "border-line-strong bg-surface text-ink hover:bg-surface-2",
   ghost: "border-transparent text-accent hover:bg-surface-2",
   danger: "border-error bg-surface text-error hover:bg-error/10",
@@ -41,10 +41,10 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
 
 export function Card({ title, actions, children, className = "" }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6 ${className}`}>
+    <section className={`min-w-0 card p-4 sm:p-6 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="text-base font-semibold sm:text-lg">{title}</h2>}
+          {title && <h2 className="text-base font-bold tracking-tight sm:text-lg">{title}</h2>}
           {actions}
         </div>
       )}
@@ -79,21 +79,23 @@ export function Details({ items, className = "sm:grid-cols-2" }: { items: [strin
 }
 
 const control =
-  "mt-1.5 block w-full min-h-11 min-w-0 rounded-[10px] border border-line-strong bg-surface px-3 py-2 text-base text-ink aria-invalid:border-error disabled:bg-surface-2 read-only:bg-surface-2 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold file:text-ink";
+  "mt-1.5 block w-full min-h-11 min-w-0 rounded-xl border border-line-strong bg-surface px-3 py-2 text-base text-ink transition-[border-color,box-shadow] hover:border-teal/70 focus:border-teal focus:shadow-[0_0_0_3px_rgb(51_168_176/0.18)] aria-invalid:border-error disabled:bg-surface-2 read-only:bg-surface-2 file:mr-3 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-sm file:font-semibold file:text-ink";
 
 interface FieldProps {
   label: string;
   hint?: string;
   error?: string;
   optional?: boolean;
+  required?: boolean;
 }
 
-function Wrap({ id, label, hint, error, optional, children }: FieldProps & { id: string; children: ReactNode }) {
+function Wrap({ id, label, hint, error, optional, required, children }: FieldProps & { id: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
         {optional && <span className="font-normal text-muted"> (optional)</span>}
+        {required && <span aria-hidden className="text-error"> *</span>}
       </label>
       {children}
       {hint && !error && <p id={`${id}-note`} className="mt-1 text-xs text-muted">{hint}</p>}
@@ -115,7 +117,7 @@ const aria = (id: string, p: FieldProps) => ({
 
 export function Input({ label, hint, error, optional, ...props }: FieldProps & ComponentProps<"input">) {
   const id = useId();
-  const field = { label, hint, error, optional };
+  const field = { label, hint, error, optional, required: props.required };
   return (
     <Wrap id={id} {...field}>
       <input {...props} {...aria(id, field)} className={control} />
@@ -125,7 +127,7 @@ export function Input({ label, hint, error, optional, ...props }: FieldProps & C
 
 export function Textarea({ label, hint, error, optional, ...props }: FieldProps & ComponentProps<"textarea">) {
   const id = useId();
-  const field = { label, hint, error, optional };
+  const field = { label, hint, error, optional, required: props.required };
   return (
     <Wrap id={id} {...field}>
       <textarea rows={4} {...props} {...aria(id, field)} className={control} />
@@ -135,7 +137,7 @@ export function Textarea({ label, hint, error, optional, ...props }: FieldProps 
 
 export function Select({ label, hint, error, optional, children, ...props }: FieldProps & ComponentProps<"select">) {
   const id = useId();
-  const field = { label, hint, error, optional };
+  const field = { label, hint, error, optional, required: props.required };
   return (
     <Wrap id={id} {...field}>
       <select {...props} {...aria(id, field)} className={control}>{children}</select>
@@ -218,7 +220,7 @@ export function Loading() {
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-line-strong p-6 text-center">
+    <div className="rounded-2xl border border-dashed border-line-strong bg-surface/60 p-6 text-center">
       <p className="font-semibold">{title}</p>
       {children && <div className="mt-1 text-sm text-muted">{children}</div>}
     </div>

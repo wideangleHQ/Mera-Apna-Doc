@@ -206,6 +206,9 @@ describe('Storage and upload-policy configuration', () => {
     ['no storage provider', { STORAGE_PROVIDER: undefined }, /STORAGE_PROVIDER is required/],
     ['local storage without a directory', { STORAGE_LOCAL_DIR: undefined }, /STORAGE_LOCAL_DIR/],
     ['local storage in production', { NODE_ENV: 'production' }, /not allowed in production/],
+    ['S3 without a region', { STORAGE_PROVIDER: 's3', AWS_S3_BUCKET: 'meraapnadoc-documents-prod' }, /AWS_REGION/],
+    ['S3 without a bucket', { STORAGE_PROVIDER: 's3', AWS_REGION: 'ap-south-1' }, /AWS_S3_BUCKET/],
+    ['an invalid S3 bucket name', { STORAGE_PROVIDER: 's3', AWS_REGION: 'ap-south-1', AWS_S3_BUCKET: 'Bad_Bucket' }, /AWS_S3_BUCKET/],
     ['rate limiting off in production', { NODE_ENV: 'production', RATE_LIMIT_ENABLED: 'false' }, /RATE_LIMIT_ENABLED: must be true/],
     ['a wildcard CORS origin in production', { NODE_ENV: 'production', CORS_ORIGINS: '*' }, /exact https origins/],
     ['a plain-http CORS origin in production', { NODE_ENV: 'production', CORS_ORIGINS: 'https://app.example.com,http://app.example.com' }, /exact https origins \(got http:/],
@@ -218,6 +221,11 @@ describe('Storage and upload-policy configuration', () => {
     ['a size above the hard ceiling', { DOCTOR_PHOTO_ALLOWED_TYPES: 'image/png', DOCTOR_PHOTO_MAX_BYTES: '99999999' }, /DOCTOR_PHOTO_MAX_BYTES/],
   ])('refuses to start with %s', (_n, override, message) => {
     expect(() => validateEnv({ ...base, ...override })).toThrow(message);
+  });
+
+  it('accepts S3 storage with a region and bucket and needs no local directory', () => {
+    const env = validateEnv({ ...base, STORAGE_PROVIDER: 's3', STORAGE_LOCAL_DIR: undefined, AWS_REGION: 'ap-south-1', AWS_S3_BUCKET: 'meraapnadoc-documents-prod' });
+    expect(env).toMatchObject({ STORAGE_PROVIDER: 's3', AWS_REGION: 'ap-south-1', AWS_S3_BUCKET: 'meraapnadoc-documents-prod' });
   });
 });
 

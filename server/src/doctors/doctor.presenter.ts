@@ -14,12 +14,13 @@ export function stripDoctorPrefix(name: string): string {
 
 /** The doctor's own view of their profile. Never includes the password hash or full account number. */
 /** Relations the profile needs — use with Prisma `include` wherever a doctor profile is returned. */
-export const DOCTOR_PROFILE_INCLUDE = { bankDetails: true, photoFile: true, signatureFile: true } as const;
+export const DOCTOR_PROFILE_INCLUDE = { bankDetails: true, photoFile: true, signatureFile: true, registrationCertificateFile: true } as const;
 
 type DoctorWithProfile = Doctor & {
   bankDetails: DoctorBankDetails | null;
   photoFile?: StoredFile | null;
   signatureFile?: StoredFile | null;
+  registrationCertificateFile?: StoredFile | null;
 };
 
 export function toDoctorProfile(doctor: DoctorWithProfile): DoctorProfileResponse {
@@ -48,10 +49,19 @@ export function toDoctorProfile(doctor: DoctorWithProfile): DoctorProfileRespons
           accountNumberLast4: doctor.bankDetails.accountNumberLast4,
           ifsc: doctor.bankDetails.ifsc,
           bankName: doctor.bankDetails.bankName,
+          upiId: doctor.bankDetails.upiId,
         }
       : null,
     photo: doctor.photoFile ? toDoctorFileView('photo', doctor.photoFile) : null,
     signature: doctor.signatureFile ? toDoctorFileView('signature', doctor.signatureFile) : null,
+    registrationCertificate: doctor.registrationCertificateFile ? toDoctorFileView('certificate', doctor.registrationCertificateFile) : null,
+    dateOfBirth: doctor.dateOfBirth ? doctor.dateOfBirth.toISOString().slice(0, 10) : null,
+    gender: doctor.gender,
+    qualifications: doctor.qualifications,
+    clinicName: doctor.clinicName,
+    clinicAddress: doctor.clinicAddress,
+    clinicPhone: doctor.clinicPhone,
+    additionalLanguage: doctor.additionalLanguage,
     pendingProfileItems,
     createdAt: doctor.createdAt.toISOString(),
   };

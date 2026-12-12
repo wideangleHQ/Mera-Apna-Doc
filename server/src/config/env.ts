@@ -62,11 +62,19 @@ export const envSchema = z.object({
   DOCTOR_TRIAL_DAYS: z.coerce.number().int().positive().default(30),
 
   // --- File storage (Phase 3) ---
-  // No storage vendor has been selected yet. "local" = files on this server's disk (development only).
-  STORAGE_PROVIDER: z.enum(['local'], {
-    error: 'STORAGE_PROVIDER is required. Supported: "local" (development only).',
+  // "s3" = AWS S3 (production; credentials come from the SDK default chain, i.e. the EC2 instance role).
+  // "local" = files on this server's disk (development only).
+  STORAGE_PROVIDER: z.enum(['local', 's3'], {
+    error: 'STORAGE_PROVIDER is required. Supported: "s3" (production) and "local" (development only).',
   }),
   STORAGE_LOCAL_DIR: z.string().trim().min(1).optional(),
+  AWS_REGION: z.string().trim().regex(/^[a-z]{2}(-[a-z]+)+-\d$/, 'AWS_REGION must look like ap-south-1').optional().or(z.literal('').transform(() => undefined)),
+  AWS_S3_BUCKET: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'AWS_S3_BUCKET is not a valid bucket name')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
 
   // Upload policies — PENDING CLIENT DECISION (OI-13 / UPL-06). No built-in defaults: a category without a
   // policy has uploads disabled. Types are comma-separated MIME types from file-types.ts.
@@ -74,6 +82,9 @@ export const envSchema = z.object({
   DOCTOR_PHOTO_MAX_BYTES: optionalMaxBytes,
   DOCTOR_SIGNATURE_ALLOWED_TYPES: optionalTypeList,
   DOCTOR_SIGNATURE_MAX_BYTES: optionalMaxBytes,
+  // Registration certificate: images or PDF.
+  DOCTOR_CERTIFICATE_ALLOWED_TYPES: optionalTypeList,
+  DOCTOR_CERTIFICATE_MAX_BYTES: optionalMaxBytes,
 
   // --- Referrals & patients (Phase 5) ---
   // Base URL of the patient web app; referral links are <PATIENT_APP_URL>/r/<code>.
@@ -217,6 +228,9 @@ export const envSchema = z.object({
   CONTENT_CHECK_PROVIDER: z.enum(['none']).default('none'),
   // BR-19: days a patient has to submit results for a test request before the consultation auto-closes.
   TEST_RESULTS_WINDOW_DAYS: z.coerce.number().int().min(1).max(60).default(7),
+  // Confirmed rule: a consultation waiting for test results stays open until the patient uploads them. Set to true only
+  // to bring back the automatic close (and the closing of the upload window) after TEST_RESULTS_WINDOW_DAYS.
+  TEST_RESULTS_TIMEOUT_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // How long a closed consultation stays on the doctor's dashboard and its files stay viewable to the doctor.
   DOCTOR_CLOSED_VISIBILITY_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // BR-19 auto-close is a recurring background job (Phase 12). false = the job is not scheduled.
@@ -242,12 +256,16 @@ export type Env = z.infer<typeof envSchema>;
 /** Cross-field rules that a single field schema cannot express. */
 function crossFieldIssues(env: Env): string[] {
   const issues: string[] = [];
+  if (env.STORAGE_PROVIDER === 's3') {
+    if (!env.AWS_REGION) issues.push('AWS_REGION: required when STORAGE_PROVIDER=s3');
+    if (!env.AWS_S3_BUCKET) issues.push('AWS_S3_BUCKET: required when STORAGE_PROVIDER=s3');
+  }
   if (env.STORAGE_PROVIDER === 'local') {
     if (!env.STORAGE_LOCAL_DIR) issues.push('STORAGE_LOCAL_DIR: required when STORAGE_PROVIDER=local');
     if (env.NODE_ENV === 'production') {
       issues.push(
         'STORAGE_PROVIDER: "local" is not allowed in production — files would live on one server\'s disk ' +
-          'with no redundancy or backups. Select and configure a cloud object-storage provider first.',
+          'with no redundancy or backups. Use STORAGE_PROVIDER=s3.',
       );
     }
   }
@@ -262,13 +280,13 @@ function crossFieldIssues(env: Env): string[] {
   if (env.RAZORPAY_KEY_SECRET && env.RAZORPAY_KEY_SECRET === env.RAZORPAY_WEBHOOK_SECRET) {
     issues.push('RAZORPAY_WEBHOOK_SECRET must differ from RAZORPAY_KEY_SECRET');
   }
-  for (const prefix of ['DOCTOR_PHOTO', 'DOCTOR_SIGNATURE', 'PATIENT_DOCUMENT'] as const) {
+  for (const prefix of ['DOCTOR_PHOTO', 'DOCTOR_SIGNATURE', 'DOCTOR_CERTIFICATE', 'PATIENT_DOCUMENT'] as const) {
     const types = env[`${prefix}_ALLOWED_TYPES`];
     const max = env[`${prefix}_MAX_BYTES`];
     if ((types === undefined) !== (max === undefined)) {
       issues.push(`${prefix}_ALLOWED_TYPES and ${prefix}_MAX_BYTES must be set together (or both left unset)`);
     }
-    if (prefix !== 'PATIENT_DOCUMENT' && types?.some((t) => !isImageType(t))) {
+    if (prefix !== 'PATIENT_DOCUMENT' && prefix !== 'DOCTOR_CERTIFICATE' && types?.some((t) => !isImageType(t))) {
       issues.push(`${prefix}_ALLOWED_TYPES: only image types are allowed`);
     }
   }

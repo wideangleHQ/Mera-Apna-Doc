@@ -19,7 +19,7 @@ import { NmcService } from './nmc.service';
 @ApiTags('Backend: NMC verification')
 @ApiBearerAuth()
 @ApiForbiddenResponse({ type: ErrorResponse, description: 'Not a verifier or owner' })
-@Roles(UserRole.VERIFIER, UserRole.OWNER)
+@Roles(UserRole.ADMIN)
 @Controller('admin/doctors')
 export class NmcController {
   constructor(private readonly nmc: NmcService) {}

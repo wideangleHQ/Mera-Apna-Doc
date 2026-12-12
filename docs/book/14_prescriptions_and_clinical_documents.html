@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-834f5e53.js";
+            window.path_to_searchindex_js = "searchindex-21d62404.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -234,6 +234,39 @@
 <li>Patient is notified in-software (<code>NOT-06</code>).</li>
 <li>Patient views, downloads or shares the PDF; cannot edit (<code>CON-10</code>).</li>
 </ol>
+<p><strong>Letterhead.</strong> There is one MeraApnaDoc prescription layout. Each doctor edits their own letterhead for it at <code>/doctor/account/letterhead</code> (<strong>Profile → Create / Edit Prescription Letterhead</strong>). There are no selectable templates.</p>
+<h3 id="editor"><a class="header" href="#editor">Editor</a></h3>
+<p>Three steps beside a live A4 portrait preview (below the editor on phones; <strong>Preview</strong> jumps to it). The preview uses a sample patient and medicine.</p>
+<ol>
+<li><strong>Your Details</strong>, in this order: Name, Specialization, Qualification, Position, Fellowship, Award, Registration Number, Email, Location, Contact Number 1, Contact Number 2, Signature Text. Qualification, Position, Fellowship and Award repeat (up to 10 each, 150 characters), with Add and Remove, and print in the order entered.</li>
+<li><strong>Standard Text</strong>: Advice, Investigations (one per line), Follow-up.</li>
+<li><strong>Preview</strong>: show or hide fields, doctor-details alignment, section spacing and dividers, logo position and size, signature placement, footer text. <strong>Name and registration number are always printed.</strong></li>
+</ol>
+<p><strong>Save</strong> keeps a working copy. <strong>Publish / Update</strong> makes it the letterhead for new prescriptions. <strong>Reset</strong> returns to the last saved copy. Leaving with unsaved changes asks first. A new letterhead starts from the <a href="07_doctor_registration.html">profile</a>; later profile edits do not change a saved letterhead. With nothing published, prescriptions print the profile details.</p>
+<p>The letterhead name and registration number are editable and can differ from the NMC-verified values, which stay unchanged on the profile. <em>Whether this should be restricted is pending confirmation.</em></p>
+<h3 id="standard-text"><a class="header" href="#standard-text">Standard text</a></h3>
+<p>A new prescription (no draft, nothing issued) starts with the published Advice, Investigations and Follow-up. The doctor changes them per patient. Changing the defaults never changes a saved or issued prescription, and editing a prescription never changes the defaults.</p>
+<h3 id="a4-placement"><a class="header" href="#a4-placement">A4 placement</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Order</th><th>Block</th><th>Content</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>Identity</td><td>Name (largest), specialization, qualifications, positions, fellowships, awards, registration number; logo at the side</td></tr>
+<tr><td>2</td><td>Contact</td><td>Email, location, contact numbers</td></tr>
+<tr><td>3</td><td>Patient</td><td>Patient name, age, sex, patient ID, consultation date, consultation ID. From the records; the letterhead cannot change them; missing values are left out</td></tr>
+<tr><td>4</td><td>Clinical impression</td><td>Always shown, with writing space</td></tr>
+<tr><td>5</td><td>Rx</td><td>Numbered medicines: name, strength, dosage, frequency, timing, route, duration, instructions</td></tr>
+<tr><td>6</td><td>Advice, Investigations, Follow-up</td><td>Consultation’s own text</td></tr>
+<tr><td>7</td><td>Signature</td><td>Signature image, signature text, name, first position, registration number; bottom right by default</td></tr>
+<tr><td>8</td><td>Footer</td><td>Optional doctor text, MeraApnaDoc branding, issue record, page number</td></tr>
+</tbody>
+</table>
+</div>
+<p>Patient ID is <code>PT-</code> plus the first eight characters of the patient’s internal identifier. Long prescriptions continue on further pages, each identifying doctor, patient and consultation.</p>
+<h3 id="snapshot-and-limits"><a class="header" href="#snapshot-and-limits">Snapshot and limits</a></h3>
+<p>The published letterhead is copied into the version’s header when it is issued, with the patient ID and consultation date. Issued versions and their PDFs never change. The server PDF is the authoritative copy: English, Latin characters only, signature text in Times Italic (the on-screen preview uses a device cursive font), footer text limited to two lines. Self-consultation age and sex are not collected, so they are omitted. Saves are audited without values; only the signed-in doctor can read or change their letterhead.</p>
 <h2 id="alternate-workflows"><a class="header" href="#alternate-workflows">Alternate workflows</a></h2>
 <div class="table-wrapper">
 <table>
@@ -280,7 +313,7 @@
 <p>Doctor: create/edit own. Patient: read, download, share (90 days). Doctor read after closure: 7 days.</p>
 <h2 id="open-questions"><a class="header" href="#open-questions">Open questions</a></h2>
 <ul>
-<li>PDF layout, mandatory fields (doctor name, registration number, signature), letterhead — not specified. The Telemedicine Practice Guidelines (<code>NFR-06</code>) may impose content; <strong>requires legal review</strong>.</li>
+<li>PDF layout, mandatory fields (doctor name, registration number, signature) — not specified (the app uses the layout above). The Telemedicine Practice Guidelines (<code>NFR-06</code>) may impose content; <strong>requires legal review</strong>.</li>
 <li>Does each edited version get re-sent and re-notified? Not specified.</li>
 <li>“Share” — native share sheet, link, or file? Not specified.</li>
 </ul>
@@ -322,22 +355,6 @@
         <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
         <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
 
-        <!-- Livereload script (if served using the cli tool) -->
-        <script>
-            const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const wsAddress = wsProtocol + "//" + location.host + "/" + "__livereload";
-            const socket = new WebSocket(wsAddress);
-            socket.onmessage = function (event) {
-                if (event.data === "reload") {
-                    socket.close();
-                    location.reload();
-                }
-            };
-
-            window.onbeforeunload = function() {
-                socket.close();
-            }
-        </script>
 
 
         <script>
@@ -354,8 +371,8 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="mermaid-35374ef1.min.js"></script>
-        <script src="mermaid-init-864f47f6.js"></script>
+        <script src="mermaid-eefea253.min.js"></script>
+        <script src="mermaid-init-53b67c53.js"></script>
 
 
 

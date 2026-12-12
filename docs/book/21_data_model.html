@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-834f5e53.js";
+            window.path_to_searchindex_js = "searchindex-21d62404.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -383,9 +383,14 @@
 <tr><td>email</td><td>Not specified</td><td>Not specified</td><td>—</td><td>Monthly ZIP recipient</td></tr>
 <tr><td>registration number</td><td>Not specified</td><td><strong>Yes</strong> (<code>REG-02</code>)</td><td>—</td><td>Medical registration number</td></tr>
 <tr><td>state / authority</td><td>Not specified</td><td><strong>Yes</strong> (<code>REG-02</code>)</td><td>—</td><td>Registration authority</td></tr>
-<tr><td>signature</td><td>Not specified</td><td>Not specified</td><td>—</td><td></td></tr>
-<tr><td>photo</td><td>Not specified</td><td>Not specified</td><td>—</td><td>Shown in patient history (<code>PRO-04</code>)</td></tr>
-<tr><td>bank details</td><td>Not specified</td><td>No — reminders (<code>REG-04</code>)</td><td>—</td><td>Sub-fields not specified</td></tr>
+<tr><td>signature</td><td>File pointer</td><td>No</td><td>Private stored file (<code>DOCTOR_SIGNATURE</code>)</td><td>Uploaded image; printed on new prescriptions</td></tr>
+<tr><td>photo</td><td>File pointer</td><td>No</td><td>Private stored file (<code>DOCTOR_PHOTO</code>)</td><td>Shown in patient history (<code>PRO-04</code>)</td></tr>
+<tr><td>registration certificate</td><td>File pointer</td><td>No</td><td>Private stored file (<code>DOCTOR_REGISTRATION_CERTIFICATE</code>), unique per doctor</td><td>Image or PDF; visible to the doctor and, audited, the backend team</td></tr>
+<tr><td>date of birth, gender</td><td>Date, enum</td><td>No</td><td>—</td><td>Doctor-maintained profile (Phase 3)</td></tr>
+<tr><td>qualifications, clinic name, clinic address, clinic phone</td><td>Text</td><td>No</td><td>—</td><td>Doctor-maintained; copied into each new prescription’s header. Clinic name and address, or date of birth and gender, must be present after a profile update</td></tr>
+<tr><td>additional language</td><td>Language code</td><td>No</td><td>—</td><td>Doctor’s one extra language besides English (<code>doctors.additional_language</code>)</td></tr>
+<tr><td>letterhead draft, letterhead</td><td>JSON</td><td>No</td><td>—</td><td>Saved and published <a href="14_prescriptions_and_clinical_documents.html">letterhead</a> (<code>doctors.letterhead_draft</code>, <code>doctors.letterhead</code>); the published one is copied into each issued version header</td></tr>
+<tr><td>bank details</td><td>Holder, encrypted account number, IFSC, bank name, UPI ID (<code>upi_id</code>, optional, plain text)</td><td>No — reminders (<code>REG-04</code>)</td><td>—</td><td>Editable in the profile; only the last four digits are ever returned</td></tr>
 <tr><td>password hash</td><td>Not specified</td><td>Implied</td><td>Salted hash <code>[R]</code> (<code>NFR-03</code>)</td><td></td></tr>
 <tr><td>status</td><td>Not specified</td><td>Implied</td><td>Values not enumerated; see S1 §8.3 <code>TRIAL/ACTIVE/BUFFER/HARD_PAUSED/DELETED</code></td><td>Account state</td></tr>
 <tr><td>trial and plan dates</td><td>Not specified</td><td>Implied</td><td>—</td><td></td></tr>
@@ -467,13 +472,27 @@
 </thead>
 <tbody>
 <tr><td>consultation ID</td><td>Not specified</td><td>Yes</td><td>References <code>CONSULTATION</code></td></tr>
-<tr><td>requested tests</td><td>Not specified</td><td>Yes</td><td>Format not specified</td></tr>
+<tr><td>requested tests</td><td><code>TEST_REQUEST_ITEM</code> list</td><td>Yes</td><td>Name, optional note, position, and an optional link to the catalogue (<code>TEST_CATALOG_ITEM</code>); no link means a custom test</td></tr>
+<tr><td>instructions</td><td>Text</td><td>No</td><td>Up to 1,000 characters</td></tr>
 <tr><td>requested date</td><td>Not specified</td><td>Yes</td><td></td></tr>
-<tr><td>due date</td><td>Not specified</td><td>Yes</td><td>7 days from a start point pending <code>OI-06</code></td></tr>
+<tr><td>due date</td><td>Date</td><td>Yes</td><td>Stored but not enforced unless the optional timeout is on</td></tr>
 <tr><td>result files</td><td>Not specified</td><td>No</td><td>Patient uploads</td></tr>
 </tbody>
 </table>
 </div>
+<h3 id="test_catalog_item"><a class="header" href="#test_catalog_item">TEST_CATALOG_ITEM</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td>name</td><td>Text</td><td>Yes</td><td>Unique ignoring case; seeded by migration <code>20261214090000_test_catalog</code> with common investigations</td></tr>
+<tr><td>active</td><td>Boolean</td><td>Yes</td><td>Inactive rows are not offered and are refused on submission</td></tr>
+</tbody>
+</table>
+</div>
+<p>Each <code>TEST_REQUEST_ITEM</code> may point at one catalogue row; deleting catalogue rows is blocked while items reference them.</p>
 <h3 id="prescription"><a class="header" href="#prescription">PRESCRIPTION</a></h3>
 <div class="table-wrapper">
 <table>
@@ -589,22 +608,6 @@
         <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
         <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
 
-        <!-- Livereload script (if served using the cli tool) -->
-        <script>
-            const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const wsAddress = wsProtocol + "//" + location.host + "/" + "__livereload";
-            const socket = new WebSocket(wsAddress);
-            socket.onmessage = function (event) {
-                if (event.data === "reload") {
-                    socket.close();
-                    location.reload();
-                }
-            };
-
-            window.onbeforeunload = function() {
-                socket.close();
-            }
-        </script>
 
 
         <script>
@@ -621,8 +624,8 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="mermaid-35374ef1.min.js"></script>
-        <script src="mermaid-init-864f47f6.js"></script>
+        <script src="mermaid-eefea253.min.js"></script>
+        <script src="mermaid-init-53b67c53.js"></script>
 
 
 

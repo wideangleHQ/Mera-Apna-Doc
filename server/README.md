@@ -697,22 +697,22 @@ period format, window, non-negative counts, GENERATED requires an archive, curre
 - How long monthly ZIPs are kept (RPT-01: kept, no deletion).
 - HOI-04 eligibility interpretation (above); whether rejected/deleted doctors should still get a final ZIP.
 - Email with link vs. attachment (link chosen for RK-07).
-- Admin recipient = all active owners ("Deepak Sir" is not hard-coded).
+- Admin recipient = the Backend Team admin ("Deepak Sir" is not hard-coded).
 - Legally held documents are withheld and listed — confirm.
 - No refunds column (refunds are not built); test requests appear as a count (no doctor-generated test PDFs exist).
 - The Phase 14 brief was received truncated at section 18 (API design); anything after that was not seen.
 
 ## Staff accounts
 
-There is no public sign-up for the backend team. Create accounts from the command line:
+There is exactly one Backend Team account, with the fixed role `ADMIN`, and no public sign-up. Create it once, with the
+values in the environment (the password is never printed):
 
 ```powershell
-npm run staff:create -- --role OWNER --email owner@example.com --name "Deepak Rohella"
-npm run staff:create -- --role VERIFIER --email verifier@example.com --name "Verifier 1"
+$env:ADMIN_EMAIL="admin@example.com"; $env:ADMIN_NAME="Your Name"; $env:ADMIN_PASSWORD="<12+ characters>"; npm run admin:bootstrap
 ```
 
-A strong password is generated and printed once (or set `STAFF_PASSWORD` first). Re-running for the same
-email resets the password and re-activates the account. Every active `OWNER` receives the new-registration alert.
+Running it again changes nothing. A forgotten password is reset from the sign-in page by email link (needs an email
+provider), and the link signs out every session.
 
 Interactive docs: **http://localhost:3000/api/docs** · OpenAPI JSON: `/api/docs/openapi.json` (share this with the frontend).
 

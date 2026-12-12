@@ -172,7 +172,7 @@ export class PaymentWebhookController {
 /** Backend operations: payment look-over queue (OPS-02) and reconciliation. Verifier and owner only. */
 @ApiTags('Backend: payments')
 @ApiBearerAuth()
-@Roles(UserRole.VERIFIER, UserRole.OWNER)
+@Roles(UserRole.ADMIN)
 @Controller('admin/payments')
 export class AdminPaymentsController {
   constructor(

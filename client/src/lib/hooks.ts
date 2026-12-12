@@ -89,3 +89,13 @@ const noop = () => () => {};
 /** False during server rendering and hydration, true afterwards. */
 export const useIsClient = () => useSyncExternalStore(noop, () => true, () => false);
 
+
+/** The value, once it has stopped changing for `ms`. Shared by every search box. */
+export function useDebounced<T>(value: T, ms = 350) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return debounced;
+}

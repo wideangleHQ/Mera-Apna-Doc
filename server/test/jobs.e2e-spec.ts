@@ -149,7 +149,7 @@ describe("Background jobs (e2e)", () => {
     const hash = await new PasswordService().hash("Staff-Passw0rd-123");
     const owner = await prisma.staffUser.create({
       data: {
-        role: "OWNER",
+        role: "ADMIN",
         name: "Jobs Owner",
         email: `jobs-owner-${run}@test.local`,
         passwordHash: hash,

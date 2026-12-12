@@ -89,6 +89,7 @@ export class DoctorAuthService {
                     accountNumberLast4: dto.bankDetails.accountNumber.slice(-4),
                     ifsc: dto.bankDetails.ifsc,
                     bankName: dto.bankDetails.bankName ?? null,
+                    upiId: dto.bankDetails.upiId ?? null,
                   },
                 }
               : undefined,

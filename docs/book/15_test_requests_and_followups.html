@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-834f5e53.js";
+            window.path_to_searchindex_js = "searchindex-21d62404.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4538147b.js"></script>
@@ -177,11 +177,11 @@
                     <main>
                         <h1 id="test-requests-and-follow-ups"><a class="header" href="#test-requests-and-follow-ups">Test Requests and Follow-ups</a></h1>
 <blockquote>
-<p><strong>Summary.</strong> A doctor can request tests with or without a prescription. The patient is notified and has <strong>7 days</strong> to upload results. If results arrive, the doctor reviews them and may ask for more tests in the same consultation. If nothing arrives in 7 days, the consultation closes automatically and the patient is told in-app. When the 7 days start, and whether they restart for additional tests, is undecided.</p>
+<p><strong>Summary.</strong> A doctor can request tests with or without a prescription. The patient is notified and the consultation <strong>stays open until the patient uploads the results</strong>. There is no automatic timeout. If results arrive, the doctor reviews them and may ask for more tests in the same consultation.</p>
 </blockquote>
 <p><strong>Requirements:</strong> <code>CON-05</code>, <code>CON-06</code>, <code>CON-07</code>, <code>CON-13</code>, <code>BR-19</code>, <code>NOT-05</code>, <code>NOT-07</code> · <strong>Sources:</strong> S1 §4.5 (pp. 8–9), S2 F03 Part 1 (p. 4) · <strong>Implementation not verified.</strong></p>
 <div class="callout conflict">
-<p><strong><code>CF-02</code>.</strong> The brief says a test-requested consultation stays open <em>indefinitely</em>. S1 <code>BR-19</code>/<code>CON-07</code> and S2 F03 (25 Nov 2026) confirm a <strong>7-day</strong> window with auto-close. The 7-day rule is applied. Resolved 26 Nov 2026: project owner confirmed the SRS is current (<code>DL-35</code>).</p>
+<p><strong><code>CF-02</code>.</strong> Resolved by the Phase 1 brief (Dec 2026): a test-requested consultation stays open <em>indefinitely</em>. This replaces the 7-day window of S1 <code>BR-19</code>/<code>CON-07</code>. The server keeps the old auto-close behind <code>TEST_RESULTS_TIMEOUT_ENABLED</code> (default <code>false</code>).</p>
 </div>
 
 <h2 id="module-purpose"><a class="header" href="#module-purpose">Module purpose</a></h2>
@@ -207,15 +207,15 @@
 </pre>
 
 <ol>
-<li>Doctor requests tests, with or without a prescription (<code>CON-04</code>).</li>
+<li>Doctor opens <strong>New Test Order</strong> (<code>/doctor/consultations/{id}/tests</code>), picks tests from the investigation catalogue or types a custom test, adds clinical notes and submits (<code>CON-04</code>). The screen shows the patient’s name, age and gender. Catalogue tests and custom tests are marked differently; the same test cannot be added twice (checked on screen and on the server, ignoring case); an order holds 1 to 20 tests.</li>
 <li>Consultation enters <code>AWAITING_RESULTS</code>.</li>
 <li>Patient receives an in-software notification (<code>CON-05</code>, <code>NOT-05</code>).</li>
-<li>A 7-day upload window opens (start point pending).</li>
+<li>No upload deadline starts.</li>
 <li>Patient uploads results; each file passes upload validation.</li>
 <li>Doctor reviews the results (<code>CON-06</code>).</li>
 <li>More tests needed → doctor requests them in the <strong>same consultation and file</strong>; back to step 3.</li>
 <li>No more tests → doctor prepares the final prescription.</li>
-<li><strong>No upload within 7 days</strong> → consultation auto-closes (<code>CLOSED_AUTO</code>); patient notified in-app (<code>CON-07</code>, <code>NOT-07</code>).</li>
+<li><strong>No upload</strong> → the consultation stays open; nothing closes it automatically.</li>
 </ol>
 <h3 id="sequence"><a class="header" href="#sequence">Sequence</a></h3>
 <pre class="mermaid">sequenceDiagram
@@ -246,16 +246,15 @@
   end
 </pre>
 
-<h2 id="the-7-day-window"><a class="header" href="#the-7-day-window">The 7-day window</a></h2>
+<h2 id="no-upload-deadline"><a class="header" href="#no-upload-deadline">No upload deadline</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Question</th><th>Answer</th><th>Status</th></tr>
 </thead>
 <tbody>
-<tr><td>Duration</td><td>7 days</td><td><code>[C]</code> <code>BR-19</code></td></tr>
-<tr><td>Starts at</td><td>Not specified — test-request time? notification time?</td><td><strong>Pending</strong> <code>OI-06</code> / <code>CON-13</code></td></tr>
-<tr><td>Restarts on additional test request?</td><td>S2 diagram shows “restart: pending”</td><td><strong>Pending</strong> <code>OI-06</code> / <code>CON-13</code></td></tr>
+<tr><td>Duration</td><td>None: open until the patient uploads</td><td>Phase 1 decision</td></tr>
+<tr><td>Starts at / restarts</td><td>Not applicable</td><td><code>OI-06</code> / <code>CON-13</code> closed</td></tr>
 <tr><td>Partial upload stops the clock?</td><td>Not specified</td><td>—</td></tr>
 <tr><td>Timezone / day boundary</td><td>Not specified</td><td>—</td></tr>
 <tr><td>What happens at expiry</td><td>Auto-close + in-app notice</td><td><code>[C]</code></td></tr>
@@ -266,11 +265,13 @@
 <h2 id="business-rules"><a class="header" href="#business-rules">Business rules</a></h2>
 <ul>
 <li>Additional tests stay in the same consultation/file (<code>CON-06</code>).</li>
-<li>No separate closure confirmation for auto-close (<code>BR-20</code>).</li>
-<li>Auto-close is a closure: retention starts (see <a href="18_document_retention_and_deletion.html">18</a>).</li>
+<li>Only the consulting doctor can order tests, and only while the consultation is open (another doctor gets 404).</li>
+<li>A test order never closes or completes a consultation; it moves <code>ACTIVE</code> to <code>AWAITING_RESULTS</code> and leaves it there.</li>
+<li>Catalogue tests take the catalogue’s name on the server; a custom name is stored as typed and marked custom.</li>
+<li>Optional auto-close (<code>TEST_RESULTS_TIMEOUT_ENABLED</code>, off by default) is a closure: retention starts (see <a href="18_document_retention_and_deletion.html">18</a>).</li>
 </ul>
 <h2 id="inputs"><a class="header" href="#inputs">Inputs</a></h2>
-<p>Requested tests (free text or list — not specified); result files.</p>
+<p>Requested tests: a list of 1–20 items, each a catalogue test (<code>catalogItemId</code>) or a custom name (up to 200 characters, optional note), plus optional instructions (up to 1,000 characters); result files.</p>
 <h2 id="outputs"><a class="header" href="#outputs">Outputs</a></h2>
 <p><code>TEST_REQUEST</code> (consultation ID, requested tests, requested date, due date, result files); state changes; notifications.</p>
 <h2 id="notifications"><a class="header" href="#notifications">Notifications</a></h2>
@@ -292,7 +293,7 @@
 <h2 id="data-entities"><a class="header" href="#data-entities">Data entities</a></h2>
 <p><code>TEST_REQUEST</code>, <code>CONSULTATION</code>, <code>SUBMISSION_AND_FILES</code>, <code>NOTIFICATION</code>.</p>
 <h2 id="api-interactions"><a class="header" href="#api-interactions">API interactions</a></h2>
-<p><code>OP-20</code> request tests · <code>OP-16</code> upload results · <code>JOB-01</code> window expiry.</p>
+<p><code>OP-20</code> request tests (<code>POST /doctors/me/consultations/{id}/test-requests</code>) · <code>OP-20a</code> search the catalogue (<code>GET /doctors/me/consultations/test-catalog?q=</code>, at most 20 results) · <code>OP-16</code> upload results · <code>JOB-01</code> window expiry (off by default).</p>
 <h2 id="permissions"><a class="header" href="#permissions">Permissions</a></h2>
 <p>Doctor: request tests on own consultations. Patient: upload results to own consultations while <code>AWAITING_RESULTS</code>.</p>
 <h2 id="open-questions"><a class="header" href="#open-questions">Open questions</a></h2>
@@ -335,22 +336,6 @@
         <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
         <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
 
-        <!-- Livereload script (if served using the cli tool) -->
-        <script>
-            const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const wsAddress = wsProtocol + "//" + location.host + "/" + "__livereload";
-            const socket = new WebSocket(wsAddress);
-            socket.onmessage = function (event) {
-                if (event.data === "reload") {
-                    socket.close();
-                    location.reload();
-                }
-            };
-
-            window.onbeforeunload = function() {
-                socket.close();
-            }
-        </script>
 
 
         <script>
@@ -367,8 +352,8 @@
         <script src="book-609e4cb8.js"></script>
 
         <!-- Custom JS scripts -->
-        <script src="mermaid-35374ef1.min.js"></script>
-        <script src="mermaid-init-864f47f6.js"></script>
+        <script src="mermaid-eefea253.min.js"></script>
+        <script src="mermaid-init-53b67c53.js"></script>
 
 
 

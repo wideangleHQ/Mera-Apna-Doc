@@ -1,4 +1,5 @@
 // Local master data. No translation service is used anywhere.
+// Only English and Odia have translated labels; the other languages carry digits and month names and show English labels marked (EN).
 // The Odia labels have NOT been clinically verified, and the medicines are fictional demo records.
 import type { Instruction, InstructionCategory, Language, Medicine } from "./types.ts";
 
@@ -14,6 +15,76 @@ export const LANGUAGE_MASTER: Language[] = [
     languageCode: "or", languageName: "Odia", nativeLanguageName: "ଓଡ଼ିଆ", digitMapping: "୦୧୨୩୪୫୬୭୮୯",
     formattingRules: {
       months: ["ଜାନୁଆରୀ", "ଫେବୃଆରୀ", "ମାର୍ଚ୍ଚ", "ଅପ୍ରେଲ", "ମଇ", "ଜୁନ", "ଜୁଲାଇ", "ଅଗଷ୍ଟ", "ସେପ୍ଟେମ୍ବର", "ଅକ୍ଟୋବର", "ନଭେମ୍ବର", "ଡିସେମ୍ବର"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "hi", languageName: "Hindi", nativeLanguageName: "हिन्दी", digitMapping: "०१२३४५६७८९",
+    formattingRules: {
+      months: ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "bn", languageName: "Bengali", nativeLanguageName: "বাংলা", digitMapping: "০১২৩৪৫৬৭৮৯",
+    formattingRules: {
+      months: ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "mr", languageName: "Marathi", nativeLanguageName: "मराठी", digitMapping: "०१२३४५६७८९",
+    formattingRules: {
+      months: ["जानेवारी", "फेब्रुवारी", "मार्च", "एप्रिल", "मे", "जून", "जुलै", "ऑगस्ट", "सप्टेंबर", "ऑक्टोबर", "नोव्हेंबर", "डिसेंबर"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "te", languageName: "Telugu", nativeLanguageName: "తెలుగు", digitMapping: "౦౧౨౩౪౫౬౭౮౯",
+    formattingRules: {
+      months: ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జూలై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "ta", languageName: "Tamil", nativeLanguageName: "தமிழ்", digitMapping: "0123456789",
+    formattingRules: {
+      months: ["ஜனவரி", "பிப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "gu", languageName: "Gujarati", nativeLanguageName: "ગુજરાતી", digitMapping: "૦૧૨૩૪૫૬૭૮૯",
+    formattingRules: {
+      months: ["જાન્યુઆરી", "ફેબ્રુઆરી", "માર્ચ", "એપ્રિલ", "મે", "જૂન", "જુલાઈ", "ઑગસ્ટ", "સપ્ટેમ્બર", "ઑક્ટોબર", "નવેમ્બર", "ડિસેમ્બર"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "kn", languageName: "Kannada", nativeLanguageName: "ಕನ್ನಡ", digitMapping: "೦೧೨೩೪೫೬೭೮೯",
+    formattingRules: {
+      months: ["ಜನವರಿ", "ಫೆಬ್ರವರಿ", "ಮಾರ್ಚ್", "ಏಪ್ರಿಲ್", "ಮೇ", "ಜೂನ್", "ಜುಲೈ", "ಆಗಸ್ಟ್", "ಸೆಪ್ಟೆಂಬರ್", "ಅಕ್ಟೋಬರ್", "ನವೆಂಬರ್", "ಡಿಸೆಂಬರ್"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "ml", languageName: "Malayalam", nativeLanguageName: "മലയാളം", digitMapping: "0123456789",
+    formattingRules: {
+      months: ["ജനുവരി", "ഫെബ്രുവരി", "മാർച്ച്", "ഏപ്രിൽ", "മേയ്", "ജൂൺ", "ജൂലൈ", "ഓഗസ്റ്റ്", "സെപ്റ്റംബർ", "ഒക്ടോബർ", "നവംബർ", "ഡിസംബർ"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "pa", languageName: "Punjabi", nativeLanguageName: "ਪੰਜਾਬੀ", digitMapping: "੦੧੨੩੪੫੬੭੮੯",
+    formattingRules: {
+      months: ["ਜਨਵਰੀ", "ਫ਼ਰਵਰੀ", "ਮਾਰਚ", "ਅਪ੍ਰੈਲ", "ਮਈ", "ਜੂਨ", "ਜੁਲਾਈ", "ਅਗਸਤ", "ਸਤੰਬਰ", "ਅਕਤੂਬਰ", "ਨਵੰਬਰ", "ਦਸੰਬਰ"],
+      datePattern: "D MMM YYYY",
+    },
+  },
+  {
+    languageCode: "as", languageName: "Assamese", nativeLanguageName: "অসমীয়া", digitMapping: "০১২৩৪৫৬৭৮৯",
+    formattingRules: {
+      months: ["জানুৱাৰী", "ফেব্ৰুৱাৰী", "মাৰ্চ", "এপ্ৰিল", "মে", "জুন", "জুলাই", "আগষ্ট", "ছেপ্তেম্বৰ", "অক্টোবৰ", "নৱেম্বৰ", "ডিচেম্বৰ"],
       datePattern: "D MMM YYYY",
     },
   },
@@ -53,6 +124,8 @@ export const INSTRUCTION_MASTER: Instruction[] = [
     ["investigations", "Tests recommended", "ପରାମର୍ଶିତ ପରୀକ୍ଷା"], ["advice", "Advice", "ପରାମର୍ଶ"], ["followUp", "Follow-up", "ପୁନଃ ସାକ୍ଷାତ"],
     ["signature", "Doctor's signature", "ଡାକ୍ତରଙ୍କ ସ୍ୱାକ୍ଷର"], ["inEnglish", "Written in English", "ଇଂରାଜୀରେ ଲିଖିତ"],
     ["page", "Page", "ପୃଷ୍ଠା"], ["phone", "Phone", "ଫୋନ"],
+    ["age", "Age", "ବୟସ"], ["sex", "Sex", "ଲିଙ୍ଗ"], ["patientName", "Patient name", "ରୋଗୀଙ୍କ ନାମ"], ["patientId", "Patient ID", "ରୋଗୀ ସଂଖ୍ୟା"], ["consultationDate", "Consultation date", "ପରାମର୍ଶ ତାରିଖ"], ["timing", "Timing", "ସମୟ"], ["patientDetails", "Patient details", "ରୋଗୀ ବିବରଣୀ"],
+    ["consultationDetails", "Consultation details", "ପରାମର୍ଶ ବିବରଣୀ"], ["continued", "Continued", "ଜାରି"], ["food", "Food", "ଖାଦ୍ୟ"],
   ]),
 ];
 

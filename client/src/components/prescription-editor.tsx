@@ -1,23 +1,30 @@
 "use client";
 
-import { useState } from "react";
-import { api, usingBackend } from "@/lib/api";
+import { useRef, useState } from "react";
+import { api, signatureDataUrl, usingBackend } from "@/lib/api";
 import { useAction, useDraft, useQuery, useUnsavedWarning } from "@/lib/hooks";
 import { buildSnapshot, emptyRx } from "@/lib/rx/format";
 import { MEDICINE_MASTER, byCategory } from "@/lib/rx/masters";
-import { defaultTemplate, prescriptionName } from "@/lib/rx/template";
-import type { InstructionCategory, LetterheadTemplate, MedicineEntry, RxContent } from "@/lib/rx/types";
+import { defaultTemplate, patientRef, prescriptionName } from "@/lib/rx/template";
+import type { InstructionCategory, Letterhead, MedicineEntry, RxContent } from "@/lib/rx/types";
 import type { ConsultationView, Doctor } from "@/lib/types";
+import { date } from "@/lib/rules";
 import { QueryView } from "./interactive";
 import { PrescriptionPreview } from "./rx-document";
-import { Alert, Button, Card, Input, LinkButton, Select, Textarea } from "./ui";
+import { Alert, Button, Card, Input, Select, Textarea } from "./ui";
 
 const DOSE_UNITS = ["tablet", "capsule", "ml", "drop", "application", "puff"];
 const AMOUNT = /^\d+([./-]\d+)?$/;
+const FOLLOW_UP = ["After 1 week", "After 2 weeks", "After 1 month", "After 3 months"];
+const followMode = (v: string) => (!v.trim() ? "none" : FOLLOW_UP.includes(v) ? v : v.startsWith("On ") ? "custom" : "other");
 
 export function PrescriptionEditor({ c }: { c: ConsultationView }) {
-  const query = useQuery("rx-setup", async () => ({ doctor: await api.getDoctor(), templates: await api.listTemplates() }));
-  return <QueryView query={query}>{(d) => <Editor c={c} doctor={d.doctor} templates={d.templates} />}</QueryView>;
+  const query = useQuery("rx-setup", async () => {
+    const doctor = await api.getDoctor();
+    const letterhead = (await api.getLetterhead()).published;
+    return { doctor, letterhead, signature: await signatureDataUrl(doctor) };
+  });
+  return <QueryView query={query}>{(d) => <Editor c={c} {...d} />}</QueryView>;
 }
 
 const options = (category: InstructionCategory, empty: string) => [
@@ -56,26 +63,32 @@ function Checks({ category, selected, onChange }: { category: InstructionCategor
   );
 }
 
-function Editor({ c, doctor, templates }: { c: ConsultationView; doctor: Doctor; templates: LetterheadTemplate[] }) {
+function Editor({ c, doctor, letterhead, signature }: {
+  c: ConsultationView; doctor: Doctor; letterhead: Letterhead | null; signature?: string;
+}) {
   const action = useAction();
   const last = c.versions.at(-1);
   const from = c.draft ?? last;
   const [form, set, clear] = useDraft(`rx2-${c.id}`, {
     prescription: from?.prescription ?? "",
-    advice: from?.advice ?? "",
-    followUp: from?.followUp ?? "",
-    rx: from?.rx ?? emptyRx(),
+    // A new prescription starts from the doctor's standard text; a saved one keeps its own.
+    advice: from ? from.advice : (letterhead?.advice ?? ""),
+    followUp: from ? from.followUp : (letterhead?.followUp ?? ""),
+    rx: from?.rx ?? { ...emptyRx(), investigations: from ? "" : (letterhead?.investigations ?? "") },
   });
   const [status, setStatus] = useState("");
   const [dirty, setDirty] = useState(false);
   const [tried, setTried] = useState(false);
   const [preview, setPreview] = useState(false);
   const [search, setSearch] = useState("");
+  const [mode, setMode] = useState(() => followMode(form.followUp));
+  const [customDate, setCustomDate] = useState("");
+  const confirm = useRef<HTMLDialogElement>(null);
   useUnsavedWarning(dirty);
 
   const rx: RxContent = form.rx;
-  const template = templates.find((t) => t.id === rx.templateId) ?? templates.find((t) => t.isDefault) ?? defaultTemplate(doctor);
-  const content = { ...form, rx: { ...rx, templateId: template.id } };
+  const template = defaultTemplate(doctor, signature, letterhead);
+  const content = { ...form, rx };
 
   const change = (patch: Partial<typeof form>) => {
     set(patch);
@@ -107,7 +120,7 @@ function Editor({ c, doctor, templates }: { c: ConsultationView; doctor: Doctor;
   // Backend rule (PRESCRIPTION_REQUIRES_NMC_VERIFIED / _SIGNATURE): issuing needs both. Drafts are always allowed.
   const blockers = usingBackend ? [
     doctor.nmc !== "VERIFIED" && "your NMC registration is verified",
-    !doctor.signatureName && "you upload your signature in Account",
+    !doctor.signatureName && "you upload your signature in your profile",
   ].filter(Boolean) as string[] : [];
 
   return (
@@ -124,22 +137,17 @@ function Editor({ c, doctor, templates }: { c: ConsultationView; doctor: Doctor;
             Prescriptions can be sent once {blockers.join(" and ")}.
           </Alert>
         )}
-        {templates.length === 0 ? (
-          <Alert tone="warning" title="You have not saved a letterhead yet.">
-            <LinkButton variant="ghost" href="/doctor/account/prescription">Set up your letterhead</LinkButton>
-          </Alert>
-        ) : (
-          <Select label="Letterhead" value={template.id} onChange={(e) => changeRx({ templateId: e.target.value })}>
-            {templates.map((t) => <option key={t.id} value={t.id}>{t.name}{t.isDefault ? " (default)" : ""}</option>)}
-          </Select>
-        )}
+        
         <Textarea label="Diagnosis / clinical impression" optional rows={2} value={rx.diagnosis}
           onChange={(e) => changeRx({ diagnosis: e.target.value })} />
 
         <div className="space-y-3">
-          <h3 className="font-semibold">Medicines</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-semibold">Medicines</h3>
+            <Button variant="secondary" onClick={() => document.getElementById("medicine-search")?.focus()}>+ Add Medication</Button>
+          </div>
           <Alert tone="warning">The medicine list holds fictional demo records only.</Alert>
-          <Input label="Search medicines" type="search" hint="By name, generic or brand. Try “demo”." value={search}
+          <Input id="medicine-search" label="Search medicines" type="search" hint="By name, generic or brand. Try “demo”." value={search}
             onChange={(e) => setSearch(e.target.value)} />
           {term && (
             <ul className="divide-y divide-line rounded-xl border border-line">
@@ -182,9 +190,16 @@ function Editor({ c, doctor, templates }: { c: ConsultationView; doctor: Doctor;
                     <div className="flex">
                       <Button variant="ghost" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</Button>
                       <Button variant="ghost" aria-label={`Move ${name} down`} disabled={i === rx.medicines.length - 1} onClick={() => move(i, 1)}>↓</Button>
-                      <Button variant="ghost" aria-label={`Remove ${name}`} onClick={() => changeRx({ medicines: rx.medicines.filter((x) => x.key !== m.key) })}>Remove</Button>
+                      <Button variant="ghost" aria-label={`Remove ${name}`} onClick={() => { if (window.confirm(`Remove ${name} from this prescription?`)) changeRx({ medicines: rx.medicines.filter((x) => x.key !== m.key) }); }}>Remove</Button>
                     </div>
                   </div>
+                  <details open>
+                  <summary className="mb-3 cursor-pointer text-sm font-semibold">
+                    {[m.dose && `${m.dose} ${byCategory("form").find((f) => f.code === m.doseUnit)?.labels.en ?? ""}`.trim(),
+                      m.frequency && byCategory("frequency").find((f) => f.code === m.frequency)?.labels.en,
+                      m.duration && `${m.duration} ${byCategory("duration").find((d) => d.code === m.durationUnit)?.labels.en ?? ""}`.trim(),
+                    ].filter(Boolean).join(" · ") || "Dose, frequency and duration"}
+                  </summary>
                   <div className="grid gap-3 @md:grid-cols-2 @2xl:grid-cols-4">
                     <Input label="Dose" inputMode="decimal" {...edit("dose")} />
                     <Select label="Dose unit" {...edit("doseUnit")}>
@@ -198,12 +213,13 @@ function Editor({ c, doctor, templates }: { c: ConsultationView; doctor: Doctor;
                     </Select>
                     <Select label="Route" {...edit("route")}>{options("route", "Not specified")}</Select>
                   </div>
-                  <details>
+                  <details className="mt-3">
                     <summary className="cursor-pointer text-sm font-semibold">Additional instructions and remarks</summary>
                     <div className="mt-2 space-y-2">
                       <Checks category="advice" selected={m.instructions} onChange={(instructions) => changeEntry(m.key, { instructions })} />
                       <Textarea label="Remarks" optional rows={2} hint="Not translated: the patient sees your English text." {...edit("remarks")} />
                     </div>
+                  </details>
                   </details>
                   {tried && problem(m) && <p role="alert" className="text-sm text-error">{problem(m)}</p>}
                 </li>
@@ -222,30 +238,68 @@ function Editor({ c, doctor, templates }: { c: ConsultationView; doctor: Doctor;
           <Checks category="advice" selected={rx.adviceCodes} onChange={(adviceCodes) => changeRx({ adviceCodes })} />
         </fieldset>
         <Textarea label="Advice" optional rows={3} value={form.advice} onChange={(e) => change({ advice: e.target.value })} />
-        <Textarea label="Follow-up" optional rows={2} value={form.followUp} onChange={(e) => change({ followUp: e.target.value })} />
+        <div className="grid gap-3 @md:grid-cols-2">
+          <Select label="Follow-up" optional value={mode} onChange={(e) => {
+            const v = e.target.value;
+            setMode(v);
+            if (v === "none") change({ followUp: "" });
+            else if (FOLLOW_UP.includes(v)) change({ followUp: v });
+            else if (v === "custom") change({ followUp: customDate ? `On ${date(customDate)}` : "" });
+          }}>
+            <option value="none">None</option>
+            {FOLLOW_UP.map((o) => <option key={o} value={o}>{o.replace("After ", "")}</option>)}
+            <option value="custom">Custom date</option>
+            {mode === "other" && <option value="other">As written: {form.followUp}</option>}
+          </Select>
+          {mode === "custom" && (
+            <Input label="Follow-up date" type="date" min={new Date().toISOString().slice(0, 10)} value={customDate}
+              onChange={(e) => { setCustomDate(e.target.value); change({ followUp: e.target.value ? `On ${date(e.target.value)}` : "" }); }} />
+          )}
+        </div>
 
         {action.error && <Alert tone="error" title={action.error} />}
         {tried && invalid && <Alert tone="error" title="Complete the highlighted medicines before sending." />}
         {status && <Alert tone="success" title={status} />}
-        <div className="flex flex-wrap gap-2">
+        <div className="sticky bottom-[var(--bottom-nav,0px)] -mx-1 flex flex-wrap gap-2 border-t border-line bg-surface px-1 py-3">
           <Button pending={action.pending} disabled={empty || blockers.length > 0} onClick={() => {
             setTried(true);
-            if (!invalid) persist(() => api.sendPrescription(c.id, content), "Prescription sent to the patient.");
+            if (!invalid) {
+              setPreview(true);
+              confirm.current?.showModal();
+            }
           }}>
-            Send to patient
+            Submit &amp; Share Prescription
           </Button>
           <Button variant="secondary" disabled={action.pending}
             onClick={() => persist(() => api.savePrescriptionDraft(c.id, content), "Draft saved.")}>
-            Save draft
+            Save Draft
           </Button>
           <Button variant="ghost" aria-expanded={preview} onClick={() => setPreview(!preview)}>
-            {preview ? "Hide preview" : "Preview A4"}
+            {preview ? "Edit" : "Preview"}
           </Button>
         </div>
+        <dialog ref={confirm} aria-labelledby="confirm-title"
+          className="m-auto w-[min(92vw,28rem)] card p-5 text-ink backdrop:bg-black/40">
+          <h3 id="confirm-title" className="text-lg font-semibold">Submit this prescription?</h3>
+          <p className="mt-2 text-sm text-ink-2">
+            Submitting finalises it. The patient receives the prescription in English and their saved language, and it is
+            saved to the consultation&apos;s prescription history. The issued copy never changes.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" disabled={action.pending} onClick={() => confirm.current?.close()}>Back to Edit</Button>
+            <Button pending={action.pending} onClick={async () => {
+              await persist(() => api.sendPrescription(c.id, content), "Prescription sent to the patient.");
+              confirm.current?.close();
+            }}>Submit &amp; Send</Button>
+          </div>
+        </dialog>
         {preview && (
           <PrescriptionPreview snapshot={buildSnapshot({
             template, languageCode: c.patientLanguage, issuedAt: new Date().toISOString(),
-            patient: { forName: prescriptionName(c), consultationId: c.publicId ?? "" },
+            patient: {
+              forName: prescriptionName(c), consultationId: c.publicId ?? "", age: c.patientInfo?.age, gender: c.patientInfo?.gender,
+              patientId: patientRef(c.patientId), consultationDate: c.createdAt,
+            },
             text: { prescription: form.prescription, advice: form.advice, followUp: form.followUp }, rx: content.rx,
           })} />
         )}

@@ -3,159 +3,200 @@
 /* eslint-disable @next/next/no-img-element -- letterhead images are local data URLs */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { describeEntry, formatDate, formatNumber, label, toDigits } from "@/lib/rx/format";
-import type { Language, PrescriptionSnapshot, SectionId } from "@/lib/rx/types";
+import type { Language, PrescriptionSnapshot } from "@/lib/rx/types";
 import { Button } from "./ui";
 
 const PX_PER_MM = 96 / 25.4;
 const PAGE_WIDTH = 210 * PX_PER_MM;
-const ACCENT = { teal: "#1b6a71", burgundy: "#6c2539", black: "#14181a" };
-const GAP = { compact: 6, normal: 12, relaxed: 18 };
+const NAVY = "#12385f";
+const TEAL = "#1b6a71";
+const LINE = "#cfdde8";
+const MUTED = "#5b6b7b";
+const GAP = 12;
+const MARGIN_MM = 15;
 const ODIA_FONTS = '"Noto Sans Oriya", "Nirmala UI", "Oriya Sangam MN", Kalinga';
+const label7: CSSProperties = { fontSize: "0.7em", letterSpacing: "0.08em", textTransform: "uppercase", color: TEAL, fontWeight: 700 };
 
 /** Splits long free text so it can flow across pages. Joined back, it is the original text. */
 const chunks = (text: string) =>
   text.split("\n").flatMap((line) => line.match(/.{1,1500}(\s|$)|.{1,1500}/g) ?? [" "]);
 
+const ALIGN_ITEMS = { left: "flex-start", center: "center", right: "flex-end" } as const;
+const LOGO_PX = { small: 46, medium: 64, large: 86 };
+const SPACE = { compact: 8, normal: GAP, relaxed: 18 };
+const CURSIVE = '"Segoe Script", "Snell Roundhand", "Apple Chancery", "Dancing Script", cursive';
+
+/**
+ * One layout for every doctor: their letterhead choices only move and hide things within it. The A4 order is
+ * identity, contact, patient panel, impression, Rx, advice, investigations, follow-up, signature, footer.
+ */
 function parts(s: PrescriptionSnapshot, language: Language) {
   const { template: tpl, rx, text } = s;
   const t = (code: string) => label(s.instructions, code, language);
-  const accent = ACCENT[tpl.accent];
   const translated = language.languageCode !== "en";
+  const align = tpl.align ?? "left";
+  const gap = SPACE[tpl.spacing ?? "normal"];
+  const line = (tpl.dividers ?? true) ? `1px solid ${LINE}` : "1px solid transparent";
 
-  const heading = (title: string) => (
-    <h3 style={{ color: accent, fontWeight: 700, fontSize: "1.05em", marginBottom: 2 }}>{title}</h3>
-  );
+  const heading = (title: string) => <h3 style={{ ...label7, marginBottom: 3 }}>{title}</h3>;
 
   /** The doctor's own words: identical in every language, and marked as English. */
   const free = (title: string, value: string, key: string): ReactNode[] =>
     value.trim()
-      ? chunks(value).map((line, i) => (
+      ? chunks(value).map((piece, i) => (
           <div key={`${key}-${i}`}>
             {i === 0 && (
               <>
                 {heading(title)}
-                {translated && <p style={{ fontSize: "0.85em", color: "#555" }}>{t("inEnglish")} · Written in English</p>}
+                {translated && <p style={{ fontSize: "0.85em", color: MUTED }}>{t("inEnglish")}</p>}
               </>
             )}
             <p lang="en" style={{ whiteSpace: "pre-wrap", ...(translated && { borderLeft: "2px dashed #999", paddingLeft: 8 }) }}>
-              {line}
+              {piece}
             </p>
           </div>
         ))
       : [];
 
-  const facts: [boolean, string, string][] = [
-    [tpl.patientFields.forName, t("patient"), s.patient.forName === "Self" ? t("self") : s.patient.forName],
-    [tpl.patientFields.consultationId, t("consultationId"), s.patient.consultationId],
-    [tpl.patientFields.date, t("date"), formatDate(s.issuedAt, language)],
-    [tpl.patientFields.language, t("language"), s.language.nativeLanguageName],
-  ];
-
-  const sections: Record<SectionId, () => ReactNode[]> = {
-    patient: () => [
-      <div key="patient" style={{ display: "flex", flexWrap: "wrap", columnGap: 24, borderBottom: "1px solid #ccc", paddingBottom: 6 }}>
-        {facts.filter(([show]) => show).map(([, term, value]) => (
-          <p key={term}><span style={{ color: "#555" }}>{term}: </span><b>{value}</b></p>
-        ))}
-      </div>,
-    ],
-    diagnosis: () => free(t("diagnosis"), rx.diagnosis, "dx"),
-    medicines: () => [
-      ...rx.medicines.map((entry, i) => {
-        const d = describeEntry(entry, s, language);
-        return (
-          <div key={entry.key}>
-            {i === 0 && heading(t("medicines"))}
-            <p><b>{formatNumber(i + 1, language)}. {d.title}</b></p>
-            <div style={{ paddingLeft: 18 }}>
-              <p style={{ color: "#555" }}>{t("generic")}: {d.generic} · {d.brand}</p>
-              <p style={{ display: "flex", flexWrap: "wrap", columnGap: 16 }}>
-                {d.facts.map(([term, value]) => <span key={term}>{term}: <b>{value}</b></span>)}
-              </p>
-              {d.instructions.length > 0 && <p>{t("instructions")}: {d.instructions.join(" · ")}</p>}
-              {entry.remarks.trim() && (
-                <p>
-                  {t("remarks")}{translated && " (English)"}: <span lang="en" style={{ whiteSpace: "pre-wrap" }}>{entry.remarks}</span>
-                </p>
-              )}
-            </div>
-          </div>
-        );
-      }),
-      ...free(rx.medicines.length ? t("notes") : t("title"), text.prescription, "notes"),
-    ],
-    investigations: () => free(t("investigations"), rx.investigations, "inv"),
-    advice: () => [
-      ...(rx.adviceCodes.length
-        ? [
-            <div key="codes">
-              {heading(t("advice"))}
-              <ul style={{ listStyle: "disc", paddingLeft: 18 }}>
-                {rx.adviceCodes.map((code) => <li key={code}>{t(code)}</li>)}
-              </ul>
-            </div>,
-          ]
-        : []),
-      ...free(t("advice"), text.advice, "advice"),
-    ],
-    followUp: () => free(t("followUp"), text.followUp, "follow"),
-    signature: () => [
-      <div key="sign" style={{ display: "flex", justifyContent: "flex-end", alignItems: "flex-end", gap: 24, paddingTop: 16 }}>
-        {tpl.stamp && <img src={tpl.stamp} alt="Stamp" style={{ maxWidth: 96, maxHeight: 96 }} />}
-        <div style={{ textAlign: "center", minWidth: 160 }}>
-          {tpl.signature
-            ? <img src={tpl.signature} alt="Signature" style={{ maxWidth: 180, maxHeight: 64, margin: "0 auto" }} />
-            : <div style={{ height: 40 }} />}
-          <p style={{ borderTop: "1px solid #999" }}><b>{tpl.doctorName}</b></p>
-          <p style={{ color: "#555" }}>{t("signature")}</p>
-        </div>
-      </div>,
-    ],
-  };
-
-  const header = (
-    <div style={{ borderBottom: `2px solid ${accent}`, paddingBottom: 8, marginBottom: GAP[tpl.spacing], textAlign: tpl.align }}>
-      {tpl.logo && (
-        <img src={tpl.logo} alt="" style={{
-          maxWidth: 160, maxHeight: 64, marginBottom: 4, display: "block",
-          marginLeft: tpl.align === "left" ? 0 : "auto", marginRight: tpl.align === "right" ? 0 : "auto",
-        }} />
-      )}
-      {tpl.clinicName && <p style={{ fontSize: "1.5em", fontWeight: 700, color: accent }}>{tpl.clinicName}</p>}
-      <p style={{ fontSize: "1.2em", fontWeight: 700 }}>{tpl.doctorName}</p>
-      <p>{[tpl.qualifications, tpl.specialization].filter(Boolean).join(" · ")}</p>
-      <p>{t("registration")}: <b>{tpl.registrationNumber}</b> · {tpl.council}</p>
-      {tpl.address && <p style={{ whiteSpace: "pre-wrap" }}>{tpl.address}</p>}
-      {(tpl.phone || tpl.email) && (
-        <p>{[tpl.phone && `${t("phone")}: ${tpl.phone}`, tpl.email].filter(Boolean).join(" · ")}</p>
-      )}
-      {tpl.headerText && <p style={{ whiteSpace: "pre-wrap", color: "#555" }}>{tpl.headerText}</p>}
+  const gender = s.patient.gender ? s.patient.gender.charAt(0) + s.patient.gender.slice(1).toLowerCase() : "";
+  const age = s.patient.age != null ? toDigits(String(s.patient.age), language) : "";
+  const contact = [tpl.email, [tpl.clinicName, tpl.address].filter(Boolean).join(", "), tpl.phone, tpl.phone2].filter(Boolean);
+  const facts = (entries: [code: string, value: string][]) => (
+    <div style={{ flex: "1 1 180px" }}>
+      {entries.filter(([, value]) => value).map(([code, value]) => (
+        <p key={code} style={{ color: NAVY }}>
+          <span style={{ color: MUTED }}>{t(code)}: </span><b>{value}</b>
+        </p>
+      ))}
     </div>
   );
 
+  const header = (
+    <div style={{ marginBottom: gap }}>
+      <div style={{ display: "flex", flexDirection: tpl.logoSide === "left" ? "row-reverse" : "row", gap: 16, alignItems: "flex-start" }}>
+        <div style={{ flex: 1, minWidth: 0, textAlign: align, overflowWrap: "anywhere" }}>
+          <p style={{ fontSize: "1.7em", fontWeight: 700, color: NAVY, lineHeight: 1.15 }}>{tpl.doctorName}</p>
+          {tpl.specialization && <p style={{ fontWeight: 700, color: NAVY }}>{tpl.specialization}</p>}
+          {tpl.qualifications && <p style={{ color: NAVY }}>{tpl.qualifications}</p>}
+          {[tpl.positions, tpl.fellowships, tpl.awards].map((group, i) =>
+            group?.length ? <p key={i} style={{ color: MUTED, fontSize: "0.85em" }}>{group.join("; ")}</p> : null)}
+          <p style={{ color: NAVY }}>{t("registration")}: <b>{tpl.registrationNumber}</b> ({tpl.council})</p>
+        </div>
+        {tpl.logo && <img src={tpl.logo} alt="" style={{ width: LOGO_PX[tpl.logoSize ?? "medium"], height: LOGO_PX[tpl.logoSize ?? "medium"], objectFit: "contain" }} />}
+      </div>
+      {contact.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: ALIGN_ITEMS[align], gap: "4px 20px", borderTop: line, borderBottom: line, padding: "6px 0", marginTop: 8, fontSize: "0.85em", color: NAVY }}>
+          {contact.map((value) => <p key={value} style={{ whiteSpace: "pre-wrap", minWidth: 0, overflowWrap: "anywhere" }}>{value}</p>)}
+        </div>
+      )}
+      {tpl.headerText && <p style={{ whiteSpace: "pre-wrap", color: MUTED, marginTop: 4 }}>{tpl.headerText}</p>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 24px", background: "#eef5fa", borderRadius: 6, padding: "8px 12px", marginTop: 8 }}>
+        {facts([["patientName", s.patient.forName === "Self" ? t("self") : s.patient.forName], ["age", age], ["sex", gender]])}
+        {facts([["patientId", s.patient.patientId ?? ""], ["consultationDate", formatDate(s.patient.consultationDate ?? s.issuedAt, language)], ["consultationId", s.patient.consultationId]])}
+      </div>
+    </div>
+  );
+
+  const fact = (term: string, value: string) => (
+    <span key={term} style={{ minWidth: 60 }}>
+      <span style={{ display: "block", fontSize: "0.7em", color: MUTED }}>{term}</span>
+      <b style={{ color: NAVY }}>{value}</b>
+    </span>
+  );
+
+  const blocks: ReactNode[] = [
+    // Always present, with room to write, even when nothing was typed.
+    ...(rx.diagnosis.trim() ? free(t("diagnosis"), rx.diagnosis, "dx") : [<div key="dx" style={{ minHeight: 48 }}>{heading(t("diagnosis"))}</div>]),
+    ...rx.medicines.map((entry, i) => {
+      const d = describeEntry(entry, s, language);
+      const food = entry.food ? t(entry.food) : "";
+      const extra = entry.instructions.map(t);
+      return (
+        <div key={entry.key} style={{ borderBottom: `1px solid ${LINE}`, paddingBottom: 6 }}>
+          {i === 0 && (
+            <h3 style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
+              <span style={{ fontFamily: "Georgia, serif", fontSize: "1.8em", color: NAVY }}>Rx</span>
+              <span style={label7}>{t("title")}</span>
+            </h3>
+          )}
+          <div style={{ display: "flex", gap: 10 }}>
+            <span style={{ flex: "none", width: 24, height: 24, borderRadius: 12, background: "#e1edf6", color: NAVY, fontWeight: 700, fontSize: "0.85em", display: "grid", placeItems: "center" }}>
+              {formatNumber(i + 1, language)}
+            </span>
+            <div style={{ flex: "1 1 160px", minWidth: 0 }}>
+              <p style={{ fontWeight: 700, color: NAVY }}>{d.title}</p>
+              <p style={{ color: MUTED, fontSize: "0.85em" }}>{d.generic} · {d.brand}</p>
+            </div>
+            <div style={{ flex: "1 1 200px", display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
+              {d.facts.slice(0, 2).map(([term, value]) => fact(term, value))}
+              {food && fact(t("timing"), food)}
+              {d.facts.slice(2).map(([term, value]) => fact(term, value))}
+            </div>
+          </div>
+          {(extra.length > 0 || entry.remarks.trim()) && (
+            <p style={{ paddingLeft: 34, fontSize: "0.9em", color: MUTED }}>
+              {extra.join(" · ")}
+              {entry.remarks.trim() && <> {extra.length > 0 && "· "}<span lang="en" style={{ whiteSpace: "pre-wrap" }}>{entry.remarks}</span></>}
+            </p>
+          )}
+        </div>
+      );
+    }),
+    ...free(t("notes"), text.prescription, "notes"),
+    ...(rx.adviceCodes.length || text.advice.trim()
+      ? [
+          <div key="adv">
+            {heading(t("advice"))}
+            {rx.adviceCodes.length > 0 && (
+              <ul style={{ listStyle: "disc", paddingLeft: 18 }}>
+                {rx.adviceCodes.map((code) => <li key={code}>{t(code)}</li>)}
+              </ul>
+            )}
+            {text.advice.trim() && <p lang="en" style={{ whiteSpace: "pre-wrap" }}>{text.advice}</p>}
+          </div>,
+        ]
+      : []),
+    ...free(t("investigations"), rx.investigations, "tests"),
+    ...free(t("followUp"), text.followUp, "follow"),
+    <div key="sign" style={{ display: "flex", justifyContent: ALIGN_ITEMS[tpl.signatureAlign ?? "right"], alignItems: "flex-end", gap: 24, paddingTop: 16 }}>
+      {tpl.stamp && <img src={tpl.stamp} alt="Stamp" style={{ maxWidth: 96, maxHeight: 96 }} />}
+      <div style={{ minWidth: 170 }}>
+        {tpl.signature
+          ? <img src={tpl.signature} alt="Signature" style={{ maxWidth: 180, maxHeight: 64 }} />
+          : <div style={{ height: 40 }} />}
+        {tpl.signatureText && <p style={{ fontFamily: CURSIVE, fontSize: "1.5em", color: NAVY }}>{tpl.signatureText}</p>}
+        <p style={{ fontWeight: 700, color: NAVY }}>{tpl.doctorName}</p>
+        {tpl.positions?.[0] && <p style={{ fontSize: "0.85em", color: MUTED }}>{tpl.positions[0]}</p>}
+        <p style={{ fontSize: "0.85em", color: MUTED }}>{t("registration")}: {tpl.registrationNumber} ({tpl.council})</p>
+      </div>
+    </div>,
+  ];
+
   const footer = (page: number, total: number) => (
-    <div style={{ borderTop: "1px solid #ccc", paddingTop: 6, display: "flex", justifyContent: "space-between", gap: 16, fontSize: "0.85em", color: "#555" }}>
-      <p style={{ whiteSpace: "pre-wrap", minWidth: 0 }}>{tpl.footerText}</p>
+    <div style={{ borderTop: line, paddingTop: 6, display: "flex", justifyContent: "space-between", gap: 16, fontSize: "0.8em", color: MUTED }}>
+      <div style={{ minWidth: 0 }}>
+        {tpl.footerText && <p style={{ whiteSpace: "pre-wrap" }}>{tpl.footerText}</p>}
+        <p style={{ fontWeight: 700, color: TEAL }}>MeraApnaDoc</p>
+      </div>
       <p style={{ whiteSpace: "nowrap" }}>{t("page")} {toDigits(`${page}/${total}`, language)}</p>
     </div>
   );
 
-  const blocks = tpl.sections.filter((x) => x.visible).flatMap((x) => sections[x.id]());
-  return { header, footer, blocks };
+  return { header, footer, blocks, continued: t("continued") };
 }
 
 /** One language of a snapshot as real text on A4 pages. */
 function A4Document({ snapshot, language, zoom }: { snapshot: PrescriptionSnapshot; language: Language; zoom: number }) {
-  const { template: tpl } = snapshot;
-  const { header, footer, blocks } = parts(snapshot, language);
+  const { header, footer, blocks, continued } = parts(snapshot, language);
+  const gap = SPACE[snapshot.template.spacing ?? "normal"];
   const measure = useRef<HTMLDivElement>(null);
   const [breaks, setBreaks] = useState<number[]>([0]);
 
   const style: CSSProperties = {
-    fontFamily: `${tpl.font === "serif" ? "Georgia, 'Times New Roman'" : "var(--font-manrope)"}, ${ODIA_FONTS}, sans-serif`,
-    fontSize: `${tpl.fontSize}pt`,
+    fontFamily: `var(--font-manrope), ${ODIA_FONTS}, sans-serif`,
+    fontSize: "10.5pt",
   };
-  const block = { display: "flow-root", paddingBottom: GAP[tpl.spacing] };
+  const block = { display: "flow-root", paddingBottom: gap };
 
   // Greedy pagination from real heights, so the screen preview and the print agree.
   useLayoutEffect(() => {
@@ -164,7 +205,7 @@ function A4Document({ snapshot, language, zoom }: { snapshot: PrescriptionSnapsh
     const paginate = () => {
       if (!root.offsetHeight) return; // hidden while printing: keep the screen pagination
       const [head, foot, ...body] = [...root.children] as HTMLElement[];
-      const room = (297 - 2 * tpl.marginMm) * PX_PER_MM - head.offsetHeight - GAP[tpl.spacing] - foot.offsetHeight - 4;
+      const room = (297 - 2 * MARGIN_MM) * PX_PER_MM - head.offsetHeight - gap - foot.offsetHeight - 28;
       const next = [0];
       let used = 0;
       body.forEach((el, i) => {
@@ -186,7 +227,7 @@ function A4Document({ snapshot, language, zoom }: { snapshot: PrescriptionSnapsh
   return (
     <div lang={language.languageCode} className="rx-frame min-w-0">
       <div aria-hidden className="no-print relative h-0 w-0 overflow-hidden">
-        <div ref={measure} className="rx-sheet invisible absolute" style={{ ...style, width: `${210 - 2 * tpl.marginMm}mm`, height: "auto", display: "block" }}>
+        <div ref={measure} className="rx-sheet invisible absolute" style={{ ...style, width: `${210 - 2 * MARGIN_MM}mm`, height: "auto", display: "block" }}>
           <div style={{ display: "flow-root" }}>{header}</div>
           <div style={{ display: "flow-root" }}>{footer(total, total)}</div>
           {blocks.map((node, i) => <div key={i} style={block}>{node}</div>)}
@@ -194,9 +235,10 @@ function A4Document({ snapshot, language, zoom }: { snapshot: PrescriptionSnapsh
       </div>
       <div className="rx-frame space-y-4" style={{ zoom }}>
         {breaks.map((start, page) => (
-          <article key={page} className="rx-sheet shadow-md" style={{ ...style, padding: `${tpl.marginMm}mm` }}
+          <article key={page} className="rx-sheet shadow-md" style={{ ...style, padding: `${MARGIN_MM}mm` }}
             aria-label={`${language.languageName} prescription, page ${page + 1} of ${total}`}>
             {header}
+            {page > 0 && <p style={{ ...label7, marginBottom: 6 }}>Rx {continued}</p>}
             <div style={{ flex: 1, minHeight: 0 }}>
               {blocks.slice(start, breaks[page + 1]).map((node, i) => <div key={i} style={block}>{node}</div>)}
             </div>

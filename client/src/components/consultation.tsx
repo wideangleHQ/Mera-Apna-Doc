@@ -82,9 +82,16 @@ export function TestList({ tests }: { tests: TestRequest[] }) {
       <ul className="space-y-2">
         {tests.map((t) => (
           <li key={t.id} className="rounded-xl bg-surface-2 p-3 text-sm">
-            <p className="whitespace-pre-wrap">{t.tests}</p>
+            {t.items ? (
+              <ul className="space-y-1">
+                {t.items.map((i) => (
+                  <li key={i.name}>{i.name}{i.notes && ` (${i.notes})`} {i.custom && <Badge tone="warning">Custom</Badge>}</li>
+                ))}
+              </ul>
+            ) : <p className="whitespace-pre-wrap">{t.tests}</p>}
+            {t.instructions && <p className="mt-1 whitespace-pre-wrap text-ink-2">Instructions: {t.instructions}</p>}
             <p className="mt-1 text-muted tabular-nums">
-              Requested {date(t.requestedAt)} · {t.resultsAt ? `Results received ${date(t.resultsAt)}` : `Upload by ${date(t.dueAt)}`}
+              Requested {date(t.requestedAt)} · {t.resultsAt ? `Results received ${date(t.resultsAt)}` : "Waiting for the patient"}
               {t.status === "REVIEWED" && " · Reviewed by the doctor"}
             </p>
           </li>

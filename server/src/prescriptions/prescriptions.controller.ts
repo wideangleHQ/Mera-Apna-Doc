@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Query, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Res, StreamableFile } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -17,12 +17,29 @@ import type { Readable } from 'node:stream';
 import type { AuthUser, RequestContext } from '../auth/auth.types';
 import { CurrentUser, ReqContext, Roles } from '../auth/decorators';
 import { ErrorResponse } from '../auth/dto/auth-responses.dto';
-import { IssuePrescriptionDto, SaveDraftDto } from './prescriptions.dto';
+import { IssuePrescriptionDto, PrescriptionHistoryQuery, SaveDraftDto } from './prescriptions.dto';
 import { PrescriptionsService } from './prescriptions.service';
 
 function pdfResponse(opened: { stream: Readable; sizeBytes: number; fileName: string }, res: Response) {
   res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
   return new StreamableFile(opened.stream, { type: 'application/pdf', length: opened.sizeBytes, disposition: `attachment; filename="${opened.fileName}"` });
+}
+
+/** The doctor's issued prescriptions across their own consultations. */
+@ApiTags('Doctor: prescriptions')
+@ApiBearerAuth()
+@ApiForbiddenResponse({ type: ErrorResponse, description: 'Not a doctor' })
+@Roles(UserRole.DOCTOR)
+@Controller('doctors/me/prescriptions')
+export class DoctorPrescriptionHistoryController {
+  constructor(private readonly prescriptions: PrescriptionsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Prescription history: search by patient mobile or name, date range, sort' })
+  @ApiBadRequestResponse({ type: ErrorResponse, description: 'INVALID_DATE_RANGE' })
+  history(@CurrentUser() u: AuthUser, @Query() q: PrescriptionHistoryQuery) {
+    return this.prescriptions.historyForDoctor(u.id, q);
+  }
 }
 
 /** The consulting doctor writes, issues and amends the prescription. Other doctors get 404. */
@@ -71,9 +88,10 @@ export class DoctorPrescriptionsController {
     @CurrentUser() u: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('versionNo', ParseIntPipe) versionNo: number,
+    @ReqContext() ctx: RequestContext,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return pdfResponse(await this.prescriptions.pdfForDoctor(u.id, id, versionNo), res);
+    return pdfResponse(await this.prescriptions.pdfForDoctor(u.id, id, versionNo, ctx), res);
   }
 }
 
@@ -101,8 +119,9 @@ export class PatientPrescriptionsController {
     @CurrentUser() u: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('versionNo', ParseIntPipe) versionNo: number,
+    @ReqContext() ctx: RequestContext,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return pdfResponse(await this.prescriptions.pdfForPatient(u.id, id, versionNo), res);
+    return pdfResponse(await this.prescriptions.pdfForPatient(u.id, id, versionNo, ctx), res);
   }
 }

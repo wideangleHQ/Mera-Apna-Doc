@@ -1,12 +1,12 @@
 # Test Requests and Follow-ups
 
-> **Summary.** A doctor can request tests with or without a prescription. The patient is notified and has **7 days** to upload results. If results arrive, the doctor reviews them and may ask for more tests in the same consultation. If nothing arrives in 7 days, the consultation closes automatically and the patient is told in-app. When the 7 days start, and whether they restart for additional tests, is undecided.
+> **Summary.** A doctor can request tests with or without a prescription. The patient is notified and the consultation **stays open until the patient uploads the results**. There is no automatic timeout. If results arrive, the doctor reviews them and may ask for more tests in the same consultation.
 
 **Requirements:** `CON-05`, `CON-06`, `CON-07`, `CON-13`, `BR-19`, `NOT-05`, `NOT-07` · **Sources:** S1 §4.5 (pp. 8–9), S2 F03 Part 1 (p. 4) · **Implementation not verified.**
 
 <div class="callout conflict">
 
-**`CF-02`.** The brief says a test-requested consultation stays open *indefinitely*. S1 `BR-19`/`CON-07` and S2 F03 (25 Nov 2026) confirm a **7-day** window with auto-close. The 7-day rule is applied. Resolved 26 Nov 2026: project owner confirmed the SRS is current (`DL-35`).
+**`CF-02`.** Resolved by the Phase 1 brief (Dec 2026): a test-requested consultation stays open *indefinitely*. This replaces the 7-day window of S1 `BR-19`/`CON-07`. The server keeps the old auto-close behind `TEST_RESULTS_TIMEOUT_ENABLED` (default `false`).
 
 </div>
 
@@ -28,15 +28,15 @@ Consultation `ACTIVE`; doctor has reviewed the submission.
 {{#include diagrams/test_request_loop.mmd}}
 ```
 
-1. Doctor requests tests, with or without a prescription (`CON-04`).
+1. Doctor opens **New Test Order** (`/doctor/consultations/{id}/tests`), picks tests from the investigation catalogue or types a custom test, adds clinical notes and submits (`CON-04`). The screen shows the patient's name, age and gender. Catalogue tests and custom tests are marked differently; the same test cannot be added twice (checked on screen and on the server, ignoring case); an order holds 1 to 20 tests.
 2. Consultation enters `AWAITING_RESULTS`.
 3. Patient receives an in-software notification (`CON-05`, `NOT-05`).
-4. A 7-day upload window opens (start point pending).
+4. No upload deadline starts.
 5. Patient uploads results; each file passes upload validation.
 6. Doctor reviews the results (`CON-06`).
 7. More tests needed → doctor requests them in the **same consultation and file**; back to step 3.
 8. No more tests → doctor prepares the final prescription.
-9. **No upload within 7 days** → consultation auto-closes (`CLOSED_AUTO`); patient notified in-app (`CON-07`, `NOT-07`).
+9. **No upload** → the consultation stays open; nothing closes it automatically.
 
 ### Sequence
 
@@ -44,13 +44,12 @@ Consultation `ACTIVE`; doctor has reviewed the submission.
 {{#include diagrams/test_request_sequence.mmd}}
 ```
 
-## The 7-day window
+## No upload deadline
 
 | Question | Answer | Status |
 |---|---|---|
-| Duration | 7 days | `[C]` `BR-19` |
-| Starts at | Not specified — test-request time? notification time? | **Pending** `OI-06` / `CON-13` |
-| Restarts on additional test request? | S2 diagram shows "restart: pending" | **Pending** `OI-06` / `CON-13` |
+| Duration | None: open until the patient uploads | Phase 1 decision |
+| Starts at / restarts | Not applicable | `OI-06` / `CON-13` closed |
 | Partial upload stops the clock? | Not specified | — |
 | Timezone / day boundary | Not specified | — |
 | What happens at expiry | Auto-close + in-app notice | `[C]` |
@@ -60,12 +59,14 @@ S1 §7 lists "7-day window dates" on `CONSULTATION` and "requested date, due dat
 ## Business rules
 
 - Additional tests stay in the same consultation/file (`CON-06`).
-- No separate closure confirmation for auto-close (`BR-20`).
-- Auto-close is a closure: retention starts (see [18](18_document_retention_and_deletion.md)).
+- Only the consulting doctor can order tests, and only while the consultation is open (another doctor gets 404).
+- A test order never closes or completes a consultation; it moves `ACTIVE` to `AWAITING_RESULTS` and leaves it there.
+- Catalogue tests take the catalogue's name on the server; a custom name is stored as typed and marked custom.
+- Optional auto-close (`TEST_RESULTS_TIMEOUT_ENABLED`, off by default) is a closure: retention starts (see [18](18_document_retention_and_deletion.md)).
 
 ## Inputs
 
-Requested tests (free text or list — not specified); result files.
+Requested tests: a list of 1–20 items, each a catalogue test (`catalogItemId`) or a custom name (up to 200 characters, optional note), plus optional instructions (up to 1,000 characters); result files.
 
 ## Outputs
 
@@ -90,7 +91,7 @@ Requested tests (free text or list — not specified); result files.
 
 ## API interactions
 
-`OP-20` request tests · `OP-16` upload results · `JOB-01` window expiry.
+`OP-20` request tests (`POST /doctors/me/consultations/{id}/test-requests`) · `OP-20a` search the catalogue (`GET /doctors/me/consultations/test-catalog?q=`, at most 20 results) · `OP-16` upload results · `JOB-01` window expiry (off by default).
 
 ## Permissions
 

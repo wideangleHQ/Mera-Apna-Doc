@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { QueryView } from "@/components/interactive";
+import { SubscriptionHistory } from "@/components/subscription-history";
 import { Alert, Badge, Button, Card, Metric, PageHeader, Pending } from "@/components/ui";
 import { api, usingBackend } from "@/lib/api";
 import { useAction, useQuery } from "@/lib/hooks";
@@ -90,6 +91,7 @@ function Billing({ doctor }: { doctor: Doctor }) {
             : <Pending id="OI-07">The payment gateway for doctor fees is not decided, so payments here are simulated.</Pending>}
         </div>
       </Card>
+      <SubscriptionHistory />
     </>
   );
 }

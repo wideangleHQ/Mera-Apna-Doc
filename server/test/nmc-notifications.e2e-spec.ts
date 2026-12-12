@@ -62,7 +62,7 @@ describe('NMC verification + notifications (e2e)', () => {
     await app.init();
     prisma = app.get(PrismaService);
 
-    const owner = await createStaff(StaffRole.OWNER);
+    const owner = await createStaff(StaffRole.ADMIN);
     const verifier = await createStaff(StaffRole.VERIFIER);
     ownerId = owner.id;
     verifierId = verifier.id;

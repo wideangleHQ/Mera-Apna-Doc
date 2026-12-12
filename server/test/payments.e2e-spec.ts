@@ -63,7 +63,7 @@ describe('Payments (e2e)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     const staff = await prisma.staffUser.create({
-      data: { role: 'OWNER', name: 'Pay Owner', email: `pay-owner-${run}@test.local`, passwordHash: await new PasswordService().hash('Staff-Passw0rd-123') },
+      data: { role: 'ADMIN', name: 'Pay Owner', email: `pay-owner-${run}@test.local`, passwordHash: await new PasswordService().hash('Staff-Passw0rd-123') },
     });
     ownerId = staff.id;
     staffToken = (await http().post(`${api}/auth/staff/login`).send({ email: staff.email, password: 'Staff-Passw0rd-123' }).expect(200)).body.tokens.accessToken;

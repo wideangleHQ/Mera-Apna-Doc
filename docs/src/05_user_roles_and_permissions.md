@@ -86,6 +86,6 @@ Legend: ✅ allowed · ❌ forbidden by a source rule · — not applicable · �
 ## Open questions
 
 - Verifier and owner authentication and provisioning — not specified.
-- Whether the doctor sees the patient's mobile number — not specified.
+- Doctor sees the mobile number of their own patients in search and prescription history (Phase 2 design); no other doctor can reach it.
 - Whether a doctor can upload files into a consultation — not specified (S2 §11.1: "Doctors create clinical documents").
 - Whether the verifier/owner may view consultation content — not specified; `NFR-02` suggests not.
